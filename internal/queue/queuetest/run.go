@@ -29,8 +29,10 @@ type Env struct {
 	// Broker is the implementation under test.
 	Broker queue.Broker
 
-	// AckWait is the lease used when BackOff is empty, and the lease
-	// InProgress resets to. Advance must move broker time by d, not by less.
+	// AckWait is the lease used when BackOff is empty. When BackOff is
+	// set it equals BackOff[0], because nats-server checkConfig forces
+	// that and pedantic mode rejects anything else. Advance must move
+	// broker time by d, not by less.
 	AckWait time.Duration
 
 	// BackOff is the automatic redelivery schedule. Index n-1 is the
@@ -72,9 +74,9 @@ type Env struct {
 	Close func()
 }
 
-// AttemptWait is the automatic redelivery delay after delivered hand-outs.
-// It is BackOff[delivered-1] when BackOff is set, and AckWait otherwise.
-// The last BackOff entry repeats.
+// AttemptWait is the lease for a job that has been handed out delivered
+// times. It is BackOff[delivered-1] (checkPending's BackOff[rdc]), clamped
+// to the last entry, or AckWait when BackOff is empty.
 func (e *Env) AttemptWait(delivered uint64) time.Duration {
 	if e == nil || len(e.BackOff) == 0 {
 		if e == nil {
@@ -89,6 +91,25 @@ func (e *Env) AttemptWait(delivered uint64) time.Duration {
 		idx++
 	}
 	return e.BackOff[idx]
+}
+
+// NakWait is how long a positive Nak on that attempt stays ineligible.
+// It is delay on the first delivery. On a later delivery it is
+// delay+BackOff[rdc]-BackOff[0], which cannot be shorter than
+// BackOff[rdc]-BackOff[0]. A zero delay is immediate and is not this
+// formula. With no BackOff the wait is delay.
+func (e *Env) NakWait(delay time.Duration, delivered uint64) time.Duration {
+	if delay <= 0 {
+		return 0
+	}
+	if e == nil || len(e.BackOff) == 0 {
+		return delay
+	}
+	wait := delay + e.AttemptWait(delivered) - e.BackOff[0]
+	if wait < 0 {
+		return 0
+	}
+	return wait
 }
 
 // Run executes the broker contract. newEnv is called for each behaviour

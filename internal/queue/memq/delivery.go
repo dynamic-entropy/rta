@@ -51,7 +51,9 @@ func (d *jobDelivery) InProgress(ctx context.Context) error {
 	if err := d.aliveLocked(now); err != nil {
 		return err
 	}
-	d.deadline = now.Add(d.q.ackWait)
+	// progressUpdate stores now. checkPending still expires at BackOff[rdc]
+	// for this attempt (rdc = NumDelivered-1), not at a separate AckWait.
+	d.deadline = now.Add(d.q.leaseFor(d.n))
 	d.q.armLocked()
 	return nil
 }
@@ -97,15 +99,19 @@ func (d *jobDelivery) Nak(ctx context.Context, delay time.Duration) error {
 		d.q.armLocked()
 		return nil
 	}
-	// delay 0 is ready now and sits at the front of the retry queue,
-	// ahead of jobs that have not been delivered yet.
-	if delay == 0 {
+	// Nak(0) is a plain -NAK: processNak queues it immediately.
+	// A positive delay is timestamp = now-AckWait+delay, and checkPending
+	// fires when the age reaches BackOff[rdc]. The wait is therefore
+	// delay+BackOff[rdc]-AckWait, and AckWait is BackOff[0].
+	wait := d.q.nakWait(delay, d.msg.deliveries)
+	if wait == 0 {
 		d.msg.readyAt = time.Time{}
 	} else {
-		d.msg.readyAt = now.Add(delay)
+		d.msg.readyAt = now.Add(wait)
 	}
 	lane := d.msg.job.Lane
-	d.q.retries[lane] = append([]*message{d.msg}, d.q.retries[lane]...)
+	// addToRedeliverQueue appends. The oldest due retry stays in front.
+	d.q.retries[lane] = append(d.q.retries[lane], d.msg)
 	d.q.broadcastLocked()
 	d.q.armLocked()
 	return nil

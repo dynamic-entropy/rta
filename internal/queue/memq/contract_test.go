@@ -34,11 +34,12 @@ func TestContract(t *testing.T) {
 
 func newContractEnv(t *testing.T) *queuetest.Env {
 	t.Helper()
-	// Design §4.1: AckWait 120s, BackOff 30s / 2m / 5m, MaxDeliver 5.
-	// The fake clock makes those delays exact. CancelTTL is long enough
-	// that ordinary lease advances do not purge tombstones.
-	ackWait := 120 * time.Second
+	// nats-server v2.15.3 checkConfig sets AckWait = BackOff[0] and
+	// pedantic mode rejects a consumer where they differ. The schedule
+	// is the design's 30s, 2m, 5m. CancelTTL stays longer than a lease
+	// step so ordinary advances do not purge tombstones.
 	backOff := []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minute}
+	ackWait := backOff[0]
 	const (
 		maxDeliver = 5
 		cancelTTL  = time.Hour

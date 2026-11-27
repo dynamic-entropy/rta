@@ -33,6 +33,11 @@ const (
 	requestID   = "b4d2e8f0a1c2436590ab12cd34ef5678"
 
 	fetchTimeout = 5 * time.Second
+
+	// leaseSlack is wider than nats-server ackWaitDelay (1ms), added by
+	// ackWait before the pending timer fires. A lease is still live at
+	// deadline-leaseSlack and can be gone by deadline+leaseSlack.
+	leaseSlack = 5 * time.Millisecond
 )
 
 var (

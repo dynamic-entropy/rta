@@ -95,9 +95,12 @@ type Delivery interface {
 	// out, including this attempt. The first delivery is 1.
 	NumDelivered() uint64
 
-	// InProgress resets the lease to one AckWait measured from now.
-	// It is the heartbeat. The reset is AckWait even when BackOff
-	// scheduled the original lease.
+	// InProgress is the heartbeat. It refreshes the lease to this
+	// attempt's window, measured from now: BackOff[rdc] when BackOff
+	// is set, otherwise AckWait. rdc is the redelivery count, one less
+	// than NumDelivered. It does not jump to a longer AckWait.
+	// nats-server v2.15.3 progressUpdate only stores a new timestamp;
+	// checkPending still expires that entry at BackOff[rdc].
 	InProgress(ctx context.Context) error
 
 	// Ack records a confirmed acknowledgement. The job is not delivered
@@ -105,12 +108,18 @@ type Delivery interface {
 	// means this attempt was already finished.
 	Ack(ctx context.Context) error
 
-	// Nak returns the job for redelivery after delay. A zero delay makes
-	// it eligible immediately, ahead of jobs that have never been
-	// delivered. The delay is the caller's; it is not the BackOff
-	// schedule. This is the design's Release and JetStream's NakWithDelay.
-	// Once the job has been delivered MaxDeliver times, Nak terminates it
-	// instead of queueing it again.
+	// Nak returns the job for redelivery. A zero delay is a plain NAK:
+	// the job is eligible immediately, ahead of work that has never been
+	// delivered. A positive delay follows nats-server v2.15.3 processNak
+	// and checkPending. processNak sets the pending timestamp to
+	// now-AckWait+delay, and checkPending fires when the age reaches
+	// BackOff[rdc]. With BackOff configured, checkConfig sets
+	// AckWait = BackOff[0], so the wait is
+	// delay+BackOff[rdc]-BackOff[0]. On the first delivery rdc is 0 and
+	// the wait equals delay. On later deliveries a positive delay cannot
+	// be shorter than BackOff[rdc]-BackOff[0]; Nak(0) is the only
+	// immediate retry. This is the design's Release. Once the job has
+	// been delivered MaxDeliver times, Nak terminates it.
 	Nak(ctx context.Context, delay time.Duration) error
 
 	// Term stops redelivery. The job will not be fetched again.
@@ -121,15 +130,24 @@ type Delivery interface {
 //
 // Fetch is lane-aware: the caller chooses the priority lane, and the
 // broker does not pull work from the others. Never-delivered jobs in a
-// lane stay in publish order. A due retry, from Nak or from lease
-// expiry, is served before any of those. That is the JetStream
-// redelivery queue: it is drained before a new stream message.
+// lane stay in publish order. A due retry is served before any of
+// those. nats-server v2.15.3 getNextMsg drains the redelivery queue
+// (rdq) before loading a new stream message. addToRedeliverQueue
+// appends, and getNextToRedeliver pops the front, so the oldest due
+// retry is next. checkPending sorts one expiry batch by sequence
+// before appending it, which leaves anything already queued ahead of
+// that batch.
 //
-// The lease on attempt n is BackOff[n-1] when the broker is configured
-// with the design BackOff of 30s, 2m, 5m, and the last entry repeats.
-// With no BackOff the lease is AckWait. Expiry redelivers when that
-// lease elapses. Spacing between explicit naks is the delay passed to
-// Nak, not BackOff.
+// The lease on attempt n is BackOff[n-1] (clamped to the last entry)
+// when BackOff is set, because checkPending expires a pending ack at
+// BackOff[rdc] and rdc is n-1. checkConfig forces AckWait = BackOff[0]
+// in that case; pedantic mode rejects a consumer where they differ.
+// With no BackOff the lease is AckWait. ackWait adds about 1ms
+// (ackWaitDelay) before the timer fires, so a lease is still live a
+// hair before the boundary and can already be gone a few milliseconds
+// after it. InProgress refreshes that same attempt window.
+// A positive Nak waits delay+BackOff[rdc]-BackOff[0], which is just
+// delay on the first attempt. Nak(0) is immediate on every attempt.
 //
 // PublishResult, WatchCancels, IsCancelled, and the state methods are the
 // rest of the design's broker, plus compare-and-swap and token refresh.

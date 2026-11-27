@@ -46,8 +46,9 @@ const (
 
 // Options configures a Queue. Zero AckWait and MaxDeliver select the defaults.
 type Options struct {
-	// AckWait is the lease length when BackOff is empty, and the length
-	// InProgress resets the lease to. Zero selects DefaultAckWait.
+	// AckWait is the lease length when BackOff is empty. When BackOff is
+	// set it must equal BackOff[0], matching nats-server checkConfig.
+	// Zero selects DefaultAckWait.
 	AckWait time.Duration
 
 	// BackOff replaces AckWait as the delay before an automatic
@@ -131,6 +132,12 @@ func New(opts Options) *Queue {
 	ackWait := opts.AckWait
 	if ackWait <= 0 {
 		ackWait = DefaultAckWait
+	}
+	// checkConfig overwrites AckWait with BackOff[0]. Pedantic mode
+	// rejects the consumer when they differ, so a configured backoff
+	// always runs with AckWait == BackOff[0].
+	if len(opts.BackOff) > 0 && opts.BackOff[0] > 0 {
+		ackWait = opts.BackOff[0]
 	}
 	maxDeliver := opts.MaxDeliver
 	if maxDeliver <= 0 {
@@ -353,15 +360,36 @@ func (q *Queue) expireLocked(now time.Time) bool {
 		return false
 	}
 	for lane, batch := range due {
-		// batch is in id order. It goes in front of retries already queued.
-		q.retries[lane] = append(batch, q.retries[lane]...)
+		// checkPending sorts the batch by sequence, then
+		// addToRedeliverQueue appends it. Anything already due stays ahead.
+		q.retries[lane] = append(q.retries[lane], batch...)
 	}
 	return true
 }
 
-// leaseFor is the automatic redelivery delay for a job that has just
-// been handed out delivered times. BackOff replaces AckWait; the last
-// backoff entry repeats.
+// nakWait is how long a positive Nak stays ineligible.
+// processNak (nats-server v2.15.3) sets the pending timestamp to
+// now-AckWait+delay. checkPending expires it when the age reaches
+// BackOff[rdc], and rdc is delivered-1 while this attempt is still
+// outstanding. checkConfig sets AckWait = BackOff[0], so the wait is
+// delay+BackOff[rdc]-BackOff[0]. On the first delivery that equals
+// delay. A zero delay is not this path: it is an immediate plain NAK.
+func (q *Queue) nakWait(delay time.Duration, delivered uint64) time.Duration {
+	if delay <= 0 {
+		return 0
+	}
+	if len(q.backOff) == 0 {
+		return delay
+	}
+	wait := delay + q.leaseFor(delivered) - q.backOff[0]
+	if wait < 0 {
+		return 0
+	}
+	return wait
+}
+
+// leaseFor is BackOff[rdc] from checkPending, with rdc = delivered-1,
+// clamped to the last entry. With no BackOff it is AckWait.
 func (q *Queue) leaseFor(delivered uint64) time.Duration {
 	if len(q.backOff) == 0 {
 		return q.ackWait
