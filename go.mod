@@ -2,6 +2,9 @@ module github.com/dynamic-entropy/rta
 
 go 1.27.4
 
-require github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+require (
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+	go.uber.org/goleak v1.3.0
+)
 
 require golang.org/x/text v0.14.0 // indirect
