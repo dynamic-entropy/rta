@@ -26,11 +26,12 @@ test:
 vet:
 	go vet ./...
 
-fmt:
-	gofmt -w .
+fmt: $(GOLANGCI_LINT)
+	$(GOLANGCI_LINT) fmt
 
 lint: $(GOLANGCI_LINT)
 	$(GOLANGCI_LINT) run ./...
+	$(GOLANGCI_LINT) fmt --diff
 
 $(GOLANGCI_LINT):
 	mkdir -p $(TOOLS)

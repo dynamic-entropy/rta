@@ -15,8 +15,8 @@ make fmt
 ```
 
 `make test` runs `go test -race ./...`. `make lint` installs golangci-lint
-v2.15.0 into `.tools/` on first use. `make fmt` rewrites Go sources with
-`gofmt`.
+v2.15.0 into `.tools/` on first use, then runs it and checks formatting.
+`make fmt` rewrites Go sources with `gofmt` and `goimports`.
 
 ## Dev NATS cluster
 
@@ -32,9 +32,10 @@ runs `nats server report jetstream` inside `nats-box` and checks that the
 meta group has 3 peers and a leader.
 
 The cluster config under `deploy/dev/` is for local development: plaintext
-on the Compose network, with the system user `sys` / `sys` and anonymous
-clients mapped to the `RTA` account. Production terminates TLS and
-encrypts JetStream at rest.
+on the Compose network, host ports on `127.0.0.1` only, system login
+`sys` / `dev-sys-pass` (bcrypt in the config), and anonymous clients
+mapped to the `RTA` account. Production terminates TLS and encrypts
+JetStream at rest.
 
 ## Pull requests
 

@@ -4,18 +4,21 @@
 set -eu
 
 server="${NATS_URL:-nats://nats-1:4222}"
-# Development system account. Keep this aligned with deploy/dev/nats.conf.
+# Development system account. The password matches deploy/dev/nats.conf,
+# where it is stored as a bcrypt hash.
 user="${NATS_USER:-sys}"
-password="${NATS_PASSWORD:-sys}"
+password="${NATS_PASSWORD:-dev-sys-pass}"
 
 i=0
 while [ "$i" -lt 20 ]; do
   err=$(mktemp)
   if out=$(nats --server "$server" --user "$user" --password "$password" server report jetstream 2>"$err"); then
     if printf '%s\n' "$out" | grep -q "No cluster meta leader found"; then
-      echo "jetstream meta leader missing" >&2
+      echo "jetstream meta leader missing; retrying" >&2
       rm -f "$err"
-      exit 1
+      i=$((i + 1))
+      sleep 1
+      continue
     fi
     # The RAFT meta group lists every peer. The leader row is marked yes.
     # Require each server name, not a line count: the summary and the

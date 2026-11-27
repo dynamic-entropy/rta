@@ -50,15 +50,20 @@ Once the cluster is up, the nodes are reachable on the host:
 Inside Compose the client URLs are `nats://nats-1:4222`,
 `nats://nats-2:4222`, and `nats://nats-3:4222`. A client that presents
 no credentials joins the `RTA` account, which has JetStream enabled.
-Operator commands use the system account (`sys` / `sys`):
+Host ports are bound to `127.0.0.1` only.
+
+`make dev-smoke` runs the JetStream report from `nats-box`. The same
+command, with the dev system login `sys` / `dev-sys-pass`:
 
 ```bash
-nats --user sys --password sys --server nats://127.0.0.1:4222 server report jetstream
+docker compose -f deploy/dev/docker-compose.yml exec nats-box \
+  nats --user sys --password dev-sys-pass --server nats://nats-1:4222 server report jetstream
 ```
 
-The dev config speaks plaintext NATS on the Compose network, and those
-credentials exist only for that local cluster. Production terminates TLS
-and encrypts JetStream at rest.
+The dev config speaks plaintext NATS on the Compose network. Passwords
+in `deploy/dev/nats.conf` are bcrypt hashes, and the system user can
+only request JetStream server info. Production terminates TLS and
+encrypts JetStream at rest.
 
 ## Layout
 
