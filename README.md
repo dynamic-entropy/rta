@@ -12,8 +12,9 @@ so scaling out means running more of the same process. The HTTP listener
 is an optional Prometheus `/metrics` endpoint, bound locally and off
 unless configured.
 
-Message types and the queue broker are in place. The copy engine and
-the Rucio transfertool land in later changes.
+Configuration is loaded from YAML and the environment. Message types
+and the queue broker are in place. The copy engine and the Rucio
+transfertool land in later changes.
 
 ## Requirements
 
@@ -26,6 +27,7 @@ the Rucio transfertool land in later changes.
 ```bash
 make build          # writes bin/rta and prints the version
 ./bin/rta --version
+./bin/rta config check --config deploy/rta.example.yaml
 
 make test           # go test -race ./...
 make lint           # golangci-lint, installed into .tools/ on first use
@@ -72,11 +74,64 @@ in `deploy/dev/nats.conf` are bcrypt hashes, and the system user can
 only request JetStream server info. Production terminates TLS and
 encrypts JetStream at rest.
 
+## Configuration
+
+`rta config check` loads a YAML file, applies environment overrides, and
+exits non-zero when the result cannot be used. `--config` wins over
+`RTA_CONFIG`. With neither, the built-in defaults are checked.
+
+```bash
+rta config check --config deploy/rta.example.yaml
+RTA_AGENT_MAX_ACTIVE=500 rta config check --config deploy/rta.example.yaml
+```
+
+Precedence is the default, then the file, then the environment. Every
+field has one variable: `RTA_` plus the YAML path in uppercase, with
+dots written as underscores. `deploy/rta.example.yaml` lists each
+variable next to the field. Lists are comma-separated. `password` and
+`token` are kept exactly as written.
+
+Durations take Go units plus `d` for 24h (`300s`, `10m`, `7d`), or a
+bare number of seconds. The shortest accepted duration is 1s.
+
+| Setting | Default |
+| --- | --- |
+| `nats.servers` | required |
+| `agent.max_active` | 2000 |
+| `agent.lanes` high / normal / low | 60 / 30 / 10 |
+| `agent.fetch_batch` | 256 |
+| `agent.heartbeat_interval` | 30s |
+| `agent.drain_timeout` | 10m |
+| `limits.per_host`, `limits.per_link` | 0, unlimited |
+| `limits.holding_queue` | 2000 |
+| `timeouts.base` + `timeouts.sec_per_mib` | 600s + 2s per MiB |
+| `timeouts.marker_idle`, `timeouts.no_progress` | 300s, 600s |
+| `http.ca_path` | `/etc/grid-security/certificates` |
+| `token.margin` | 300s |
+| `token.request_timeout`, `token.request_retries` | 5s, 2 |
+| `metrics.enabled`, `metrics.listen` | false, `127.0.0.1:9464` |
+| `jetstream.replicas` | 3 |
+| `jetstream.consumer.ack_wait` | 120s |
+
+Lane slots are `floor(weight / sum * max_active)`. At the default
+weights, low is guaranteed `floor(0.10 * max_active)` slots. Two
+heartbeat intervals must fit in `ack_wait` minus 30s, so a lost lease
+is aborted before the server redelivers the job. `jetstream.cancel_ttl`
+must be at least `jetstream.jobs.max_age` plus `jetstream.cancel_margin`
+(default 168h, the transfer-time headroom). Every NATS URL uses
+`nats://` when TLS is off and `tls://` when it is on. Bools are only
+`true` or `false`. An empty `RTA_` value for a password, token, TLS
+file, or host map is rejected; unset the variable to keep the file.
+
+The example file targets the dev cluster in `deploy/dev/` (plaintext,
+user `rta`). Production enables `nats.tls` and injects the password or
+a creds file through the environment.
+
 ## Layout
 
 ```
-cmd/rta/              process entrypoint (rta --version in this skeleton)
-internal/config/      YAML and environment configuration
+cmd/rta/              process entrypoint (rta --version, rta config check)
+internal/config/      YAML and environment configuration (deploy/rta.example.yaml)
 internal/msg/         v1 message types and validation
 schema/v1/            JSON Schemas shared with Rucio, plus examples
 internal/queue/       Broker interface, memq fake, and queuetest
@@ -93,6 +148,7 @@ test/integration/     multi-container end-to-end environment
 deploy/dev/           3-node NATS JetStream cluster for local development
 ```
 
+`internal/config` loads and validates the agent configuration.
 `internal/msg` implements the v1 messages. `internal/queue` is the
 broker the agent uses to fetch jobs, publish results, watch cancels,
 and store transfer state. `internal/queue/memq` is an in-memory broker

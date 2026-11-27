@@ -12,7 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package config loads agent configuration from a YAML file and the
-// environment: concurrency caps, lane weights, timeouts, the CA bundle,
-// and the optional metrics listener.
+// Package config loads rta settings from YAML and the environment.
+//
+// Defaults match the v1 design. Parse lays a YAML document over those
+// defaults, applies RTA_ environment variables, and validates. Every
+// YAML field has one variable: RTA_ plus the dotted field path in
+// uppercase, with dots written as underscores. Load and LoadFile
+// return a config only when validation succeeds.
+//
+// The rta config check command is the command-line wrapper.
 package config
