@@ -55,13 +55,13 @@ func TestDefaultsMatchDesign(t *testing.T) {
 	if cfg.HTTP.MaxRedirects != 10 || cfg.HTTP.SessionCacheSize != 4096 {
 		t.Fatalf("redirects %d cache %d", cfg.HTTP.MaxRedirects, cfg.HTTP.SessionCacheSize)
 	}
-	if cfg.HTTP.CAPath != "/etc/grid-security/certificates" || cfg.HTTP.AppendSystemRoots || cfg.HTTP.IPPreference != IPAny {
+	if cfg.HTTP.CAPath != "/etc/grid-security/certificates" || bool(cfg.HTTP.AppendSystemRoots) || cfg.HTTP.IPPreference != IPAny {
 		t.Fatalf("trust: %+v", cfg.HTTP)
 	}
 	if cfg.Token.Margin != Duration(300*time.Second) || cfg.Token.RequestTimeout != Duration(5*time.Second) || cfg.Token.RequestRetries != 2 {
 		t.Fatalf("token: %+v", cfg.Token)
 	}
-	if cfg.Metrics.Enabled || cfg.Metrics.Listen != "127.0.0.1:9464" || cfg.Metrics.AggregateLinks {
+	if bool(cfg.Metrics.Enabled) || cfg.Metrics.Listen != "127.0.0.1:9464" || bool(cfg.Metrics.AggregateLinks) {
 		t.Fatalf("metrics: %+v", cfg.Metrics)
 	}
 	if cfg.Metrics.QueuePollInterval != Duration(15*time.Second) {
@@ -92,7 +92,7 @@ func TestDefaultsMatchDesign(t *testing.T) {
 	if cfg.JetStream.CancelTTL != Duration(14*24*time.Hour) || cfg.JetStream.CancelMargin != Duration(7*24*time.Hour) || cfg.JetStream.StateTTL != week {
 		t.Fatalf("ttl cancel %s state %s", cfg.JetStream.CancelTTL, cfg.JetStream.StateTTL)
 	}
-	if len(cfg.NATS.Servers) != 0 || cfg.NATS.User != "" || cfg.NATS.TLS.Enabled {
+	if len(cfg.NATS.Servers) != 0 || cfg.NATS.User != "" || bool(cfg.NATS.TLS.Enabled) {
 		t.Fatalf("nats should be unset: %+v", cfg.NATS)
 	}
 	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "nats.servers") {
@@ -228,7 +228,9 @@ func TestLogValueRedactsSecrets(t *testing.T) {
 	cfg.NATS.Password = "s3cret-pass"
 	cfg.NATS.Token = "s3cret-token"
 	var buf bytes.Buffer
-	slog.New(slog.NewJSONHandler(&buf, nil)).Info("cfg", "config", cfg)
+	logger := slog.New(slog.NewJSONHandler(&buf, nil))
+	logger.Info("cfg", "config", cfg)
+	logger.Info("n", "nats", cfg.NATS)
 	got := buf.String()
 	if strings.Contains(got, "s3cret-pass") || strings.Contains(got, "s3cret-token") {
 		t.Fatalf("secret leaked: %s", got)

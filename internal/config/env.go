@@ -31,11 +31,11 @@ var envSetters = map[string]func(*Config, string) error{
 	"RTA_NATS_PASSWORD":                      setNonEmpty(func(c *Config) *string { return &c.NATS.Password }, false),
 	"RTA_NATS_TOKEN":                         setNonEmpty(func(c *Config) *string { return &c.NATS.Token }, false),
 	"RTA_NATS_CREDS_FILE":                    setNonEmpty(func(c *Config) *string { return &c.NATS.CredsFile }, true),
-	"RTA_NATS_TLS_ENABLED":                   setBool(func(c *Config) *bool { return &c.NATS.TLS.Enabled }),
+	"RTA_NATS_TLS_ENABLED":                   setBool(func(c *Config) *Bool { return &c.NATS.TLS.Enabled }),
 	"RTA_NATS_TLS_CA_FILE":                   setNonEmpty(func(c *Config) *string { return &c.NATS.TLS.CAFile }, true),
 	"RTA_NATS_TLS_CERT_FILE":                 setNonEmpty(func(c *Config) *string { return &c.NATS.TLS.CertFile }, true),
 	"RTA_NATS_TLS_KEY_FILE":                  setNonEmpty(func(c *Config) *string { return &c.NATS.TLS.KeyFile }, true),
-	"RTA_NATS_TLS_INSECURE_SKIP_VERIFY":      setBool(func(c *Config) *bool { return &c.NATS.TLS.InsecureSkipVerify }),
+	"RTA_NATS_TLS_INSECURE_SKIP_VERIFY":      setBool(func(c *Config) *Bool { return &c.NATS.TLS.InsecureSkipVerify }),
 	"RTA_AGENT_ID":                           setString(func(c *Config) *string { return &c.Agent.ID }),
 	"RTA_AGENT_MAX_ACTIVE":                   setInt(func(c *Config) *int { return &c.Agent.MaxActive }),
 	"RTA_AGENT_FETCH_BATCH":                  setInt(func(c *Config) *int { return &c.Agent.FetchBatch }),
@@ -59,15 +59,15 @@ var envSetters = map[string]func(*Config, string) error{
 	"RTA_HTTP_MAX_REDIRECTS":                 setInt(func(c *Config) *int { return &c.HTTP.MaxRedirects }),
 	"RTA_HTTP_SESSION_CACHE_SIZE":            setInt(func(c *Config) *int { return &c.HTTP.SessionCacheSize }),
 	"RTA_HTTP_CA_PATH":                       setString(func(c *Config) *string { return &c.HTTP.CAPath }),
-	"RTA_HTTP_APPEND_SYSTEM_ROOTS":           setBool(func(c *Config) *bool { return &c.HTTP.AppendSystemRoots }),
+	"RTA_HTTP_APPEND_SYSTEM_ROOTS":           setBool(func(c *Config) *Bool { return &c.HTTP.AppendSystemRoots }),
 	"RTA_HTTP_IP_PREFERENCE":                 setString(func(c *Config) *string { return &c.HTTP.IPPreference }),
 	"RTA_HTTP_IP_PREFERENCE_HOSTS":           setHosts,
 	"RTA_TOKEN_MARGIN":                       setDuration(func(c *Config) *Duration { return &c.Token.Margin }),
 	"RTA_TOKEN_REQUEST_TIMEOUT":              setDuration(func(c *Config) *Duration { return &c.Token.RequestTimeout }),
 	"RTA_TOKEN_REQUEST_RETRIES":              setInt(func(c *Config) *int { return &c.Token.RequestRetries }),
-	"RTA_METRICS_ENABLED":                    setBool(func(c *Config) *bool { return &c.Metrics.Enabled }),
+	"RTA_METRICS_ENABLED":                    setBool(func(c *Config) *Bool { return &c.Metrics.Enabled }),
 	"RTA_METRICS_LISTEN":                     setString(func(c *Config) *string { return &c.Metrics.Listen }),
-	"RTA_METRICS_AGGREGATE_LINKS":            setBool(func(c *Config) *bool { return &c.Metrics.AggregateLinks }),
+	"RTA_METRICS_AGGREGATE_LINKS":            setBool(func(c *Config) *Bool { return &c.Metrics.AggregateLinks }),
 	"RTA_METRICS_QUEUE_POLL_INTERVAL":        setDuration(func(c *Config) *Duration { return &c.Metrics.QueuePollInterval }),
 	"RTA_JETSTREAM_REPLICAS":                 setInt(func(c *Config) *int { return &c.JetStream.Replicas }),
 	"RTA_JETSTREAM_JOBS_DUPLICATES":          setDuration(func(c *Config) *Duration { return &c.JetStream.Jobs.Duplicates }),
@@ -133,13 +133,13 @@ func setNonEmpty(sel func(*Config) *string, trim bool) func(*Config, string) err
 	}
 }
 
-func setBool(sel func(*Config) *bool) func(*Config, string) error {
+func setBool(sel func(*Config) *Bool) func(*Config, string) error {
 	return func(c *Config, v string) error {
 		b, err := parseBoolValue(v)
 		if err != nil {
 			return err
 		}
-		*sel(c) = b
+		*sel(c) = Bool(b)
 		return nil
 	}
 }

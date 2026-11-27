@@ -33,7 +33,7 @@ func TestParsePartialKeepsDefaults(t *testing.T) {
 	if cfg.Agent.MaxActive != 50 || cfg.Agent.FetchBatch != 256 || cfg.Timeouts.SecPerMiB != 2 {
 		t.Fatalf("%+v", cfg.Agent)
 	}
-	if cfg.Metrics.Listen != "127.0.0.1:9464" || cfg.Metrics.Enabled {
+	if cfg.Metrics.Listen != "127.0.0.1:9464" || bool(cfg.Metrics.Enabled) {
 		t.Fatalf("metrics %+v", cfg.Metrics)
 	}
 }
@@ -176,6 +176,16 @@ func TestParseBoolSpelling(t *testing.T) {
 	cfg, err := Parse([]byte(servers+"true\n"), nil)
 	if err != nil || !cfg.Metrics.Enabled {
 		t.Fatal(err)
+	}
+	for _, word := range []string{`"true"`, `'true'`, `"false"`, `'false'`} {
+		loaded, err := Parse([]byte(servers+word+"\n"), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", word, err)
+		}
+		want := word == `"true"` || word == `'true'`
+		if bool(loaded.Metrics.Enabled) != want {
+			t.Fatalf("%s: enabled %v", word, loaded.Metrics.Enabled)
+		}
 	}
 }
 

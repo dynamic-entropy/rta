@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 )
 
 const (
@@ -80,6 +82,34 @@ const (
 	mib           = 1024 * 1024
 )
 
+// Bool is a configuration flag. Unquoted true and false load as YAML
+// booleans. Quoted "true" and "false" load as strings. Both are
+// accepted. Any other spelling is rejected by the node walk, with the
+// field path, before decode.
+type Bool bool
+
+// UnmarshalYAML accepts the words true and false, quoted or not.
+// It does not fail those words: a failing Unmarshaler aborts the rest
+// of the document. Other spellings never reach this method.
+func (b *Bool) UnmarshalYAML(value *yaml.Node) error {
+	if b == nil {
+		return errors.New("bool is nil")
+	}
+	if value == nil {
+		return errors.New("must be true or false")
+	}
+	switch value.Value {
+	case "true":
+		*b = true
+		return nil
+	case "false":
+		*b = false
+		return nil
+	default:
+		return errors.New("must be true or false")
+	}
+}
+
 // Config is the agent's runtime configuration.
 //
 // Build one with Defaults, Parse, Load, or LoadFile. Validate reports
@@ -124,7 +154,7 @@ type NATS struct {
 type TLS struct {
 	// Enabled turns on TLS. Every server must use tls:// when it is true,
 	// and nats:// when it is false.
-	Enabled bool `yaml:"enabled"`
+	Enabled Bool `yaml:"enabled"`
 	// CAFile is an absolute path to a PEM CA bundle. Empty uses the system pool.
 	CAFile string `yaml:"ca_file"`
 	// CertFile is an absolute path to a client certificate. It must be set with KeyFile.
@@ -132,7 +162,7 @@ type TLS struct {
 	// KeyFile is an absolute path to the client private key.
 	KeyFile string `yaml:"key_file"`
 	// InsecureSkipVerify disables server verification. Leave it false in production.
-	InsecureSkipVerify bool `yaml:"insecure_skip_verify"`
+	InsecureSkipVerify Bool `yaml:"insecure_skip_verify"`
 }
 
 // Agent is the process-wide scheduler and lifecycle.
@@ -230,7 +260,7 @@ type HTTP struct {
 	CAPath string `yaml:"ca_path"`
 	// AppendSystemRoots adds the system pool after the IGTF CAs, for
 	// endpoints signed by a commercial CA. The default is false.
-	AppendSystemRoots bool `yaml:"append_system_roots"`
+	AppendSystemRoots Bool `yaml:"append_system_roots"`
 	// IPPreference is the default dial network: any, v4, or v6.
 	// The default is any.
 	IPPreference string `yaml:"ip_preference"`
@@ -255,13 +285,13 @@ type Token struct {
 // Metrics is the only HTTP listener. It is off unless Enabled is set.
 type Metrics struct {
 	// Enabled serves /metrics. The default is false.
-	Enabled bool `yaml:"enabled"`
+	Enabled Bool `yaml:"enabled"`
 	// Listen is host:port. The default is 127.0.0.1:9464. Set a pod IP
 	// to publish it. The listener still serves nothing but /metrics.
 	Listen string `yaml:"listen"`
 	// AggregateLinks drops src_rse from link metrics and keeps dst_rse.
 	// The default is false.
-	AggregateLinks bool `yaml:"aggregate_links"`
+	AggregateLinks Bool `yaml:"aggregate_links"`
 	// QueuePollInterval is how often consumer info is scraped. The default is 15s.
 	QueuePollInterval Duration `yaml:"queue_poll_interval"`
 }
@@ -408,18 +438,37 @@ func (c Config) Clone() Config {
 	return out
 }
 
-// LogValue implements slog.LogValuer. Password and token are redacted
-// so a log of the config does not record them.
+// LogValue implements slog.LogValuer. The NATS value redacts password
+// and token, including when that value is logged on its own.
+func (n NATS) LogValue() slog.Value {
+	safe := n
+	if n.Servers != nil {
+		safe.Servers = append([]string(nil), n.Servers...)
+	}
+	if safe.Password != "" {
+		safe.Password = "redacted"
+	}
+	if safe.Token != "" {
+		safe.Token = "redacted"
+	}
+	type plain NATS
+	return slog.AnyValue(plain(safe))
+}
+
+// LogValue implements slog.LogValuer for the whole configuration.
+// Password and token are redacted by NATS.LogValue.
 func (c Config) LogValue() slog.Value {
 	safe := c.Clone()
-	if safe.NATS.Password != "" {
-		safe.NATS.Password = "redacted"
-	}
-	if safe.NATS.Token != "" {
-		safe.NATS.Token = "redacted"
-	}
-	type plain Config
-	return slog.AnyValue(plain(safe))
+	return slog.GroupValue(
+		slog.Any("nats", safe.NATS),
+		slog.Any("agent", safe.Agent),
+		slog.Any("limits", safe.Limits),
+		slog.Any("timeouts", safe.Timeouts),
+		slog.Any("http", safe.HTTP),
+		slog.Any("token", safe.Token),
+		slog.Any("metrics", safe.Metrics),
+		slog.Any("jetstream", safe.JetStream),
+	)
 }
 
 // LaneSlots returns the guaranteed slot count for the high, normal, and

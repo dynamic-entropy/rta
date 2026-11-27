@@ -90,7 +90,7 @@ func TestEnvPrecedenceAndParseErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Agent.MaxActive != 80 || cfg.Metrics.Enabled || cfg.NATS.Servers[0] != "nats://file:4222" {
+	if cfg.Agent.MaxActive != 80 || bool(cfg.Metrics.Enabled) || cfg.NATS.Servers[0] != "nats://file:4222" {
 		t.Fatalf("%+v", cfg)
 	}
 
@@ -229,7 +229,7 @@ func envSample(path string, typ reflect.Type) (string, any) {
 	}
 	switch typ.Kind() {
 	case reflect.Bool:
-		return "true", true
+		return "true", Bool(true)
 	case reflect.Int:
 		return "4", 4
 	case reflect.String:

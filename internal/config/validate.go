@@ -96,7 +96,7 @@ func (c *Config) validateNATS() []error {
 		if !strings.HasPrefix(canon, wantScheme+"://") {
 			errs = add(errs, &FieldError{
 				Field: field,
-				Text:  "scheme must be " + wantScheme + " when nats.tls.enabled is " + strconv.FormatBool(c.NATS.TLS.Enabled),
+				Text:  "scheme must be " + wantScheme + " when nats.tls.enabled is " + strconv.FormatBool(bool(c.NATS.TLS.Enabled)),
 			})
 		}
 	}
@@ -126,11 +126,11 @@ func (c *Config) validateNATS() []error {
 	if (tls.CertFile == "") != (tls.KeyFile == "") {
 		errs = add(errs, &FieldError{Field: "nats.tls", Text: "cert_file and key_file must both be set or both be empty"})
 	}
-	if tls.InsecureSkipVerify && tls.CAFile != "" {
+	if bool(tls.InsecureSkipVerify) && tls.CAFile != "" {
 		errs = add(errs, &FieldError{Field: "nats.tls", Text: "insecure_skip_verify and ca_file are mutually exclusive"})
 	}
-	needsTLS := tls.CertFile != "" || tls.KeyFile != "" || tls.CAFile != "" || tls.InsecureSkipVerify
-	if needsTLS && !tls.Enabled {
+	needsTLS := tls.CertFile != "" || tls.KeyFile != "" || tls.CAFile != "" || bool(tls.InsecureSkipVerify)
+	if needsTLS && !bool(tls.Enabled) {
 		errs = add(errs, &FieldError{
 			Field: "nats.tls.enabled",
 			Text:  "must be true when a certificate, CA, or insecure_skip_verify is set",
