@@ -215,10 +215,12 @@ func (o Options) validate() error {
 // TransferJob is one HTTPS or WebDAV third-party copy.
 //
 // Decode wire JSON with ParseTransferJob or json.Unmarshal. Both ignore
-// unknown fields and validate. json.Marshal validates again. NewTransferJob
-// is the constructor for a value built in Go: a zero version becomes 1, a
-// zero copy mode becomes pull, zero streams becomes 1, and a zero IP
-// preference becomes any.
+// unknown fields and validate. json.Marshal does not validate; it writes
+// the redacted form, with every bearer token replaced by [redacted].
+// Encode validates and writes the bus payload, including raw tokens.
+// NewTransferJob is the constructor for a value built in Go: a zero version
+// becomes 1, a zero copy mode becomes pull, zero streams becomes 1, and a
+// zero IP preference becomes any.
 type TransferJob struct {
 	Version     int             `json:"v"`
 	TransferID  string          `json:"transfer_id"`
