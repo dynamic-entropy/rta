@@ -240,11 +240,18 @@ func TestExpAndSciTagBounds(t *testing.T) {
 	rejectInstance(t, compileSchema(t, "token_reply.json"), millis)
 
 	wide := mutate(t, example(t, "transfer_job.json"), func(obj map[string]any) {
-		jobOptions(obj)["scitag"] = 65536
+		jobOptions(obj)["scitag"] = int64(1) << 40
 	})
 	_, err = ParseTransferJob(wide)
 	requireValidation(t, err, "options.scitag")
 	rejectInstance(t, compileSchema(t, "transfer_job.json"), wide)
+
+	tooMany := mutate(t, example(t, "transfer_job.json"), func(obj map[string]any) {
+		jobOptions(obj)["streams"] = 17
+	})
+	_, err = ParseTransferJob(tooMany)
+	requireValidation(t, err, "options.streams")
+	rejectInstance(t, compileSchema(t, "transfer_job.json"), tooMany)
 }
 
 func TestSchemaAndGoAgree(t *testing.T) {

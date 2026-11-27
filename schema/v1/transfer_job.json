@@ -300,7 +300,8 @@
         "streams": {
           "type": "integer",
           "minimum": 1,
-          "description": "X-Number-Of-Streams hint. The Go constructor fills 1 when the field is the zero value."
+          "maximum": 16,
+          "description": "X-Number-Of-Streams hint. The Go constructor fills 1 when the field is the zero value. Values above 16 are rejected."
         },
         "timeout_s": {
           "type": "integer",

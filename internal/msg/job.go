@@ -61,6 +61,9 @@ const (
 // The label is exp_id << 6 | activity_id and fits in 16 bits.
 const MaxSciTag int64 = 65535
 
+// MaxStreams is the largest X-Number-Of-Streams hint accepted on a job.
+const MaxStreams int64 = 16
+
 func (m ChecksumMode) validate() error {
 	switch m {
 	case ChecksumNone, ChecksumSource, ChecksumTarget, ChecksumBoth:
@@ -196,8 +199,8 @@ func (o Options) validate() error {
 	if err := o.CopyMode.validate("options.copy_mode"); err != nil {
 		return err
 	}
-	if o.Streams < 1 {
-		return fieldErr("options.streams", "must be at least 1")
+	if o.Streams < 1 || o.Streams > MaxStreams {
+		return fieldErr("options.streams", "must be between 1 and 16")
 	}
 	if o.TimeoutSeconds < 0 {
 		return fieldErr("options.timeout_s", "must not be negative")

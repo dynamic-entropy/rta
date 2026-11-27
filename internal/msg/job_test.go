@@ -359,6 +359,7 @@ func TestTransferJobRejectsInvalid(t *testing.T) {
 		{name: "missing copy mode", mutate: func(obj map[string]any) { delete(jobOptions(obj), "copy_mode") }, field: "options.copy_mode"},
 		{name: "streams zero", mutate: func(obj map[string]any) { jobOptions(obj)["streams"] = 0 }, field: "options.streams"},
 		{name: "streams negative", mutate: func(obj map[string]any) { jobOptions(obj)["streams"] = -1 }, field: "options.streams"},
+		{name: "streams too high", mutate: func(obj map[string]any) { jobOptions(obj)["streams"] = 17 }, field: "options.streams"},
 		{name: "negative timeout", mutate: func(obj map[string]any) { jobOptions(obj)["timeout_s"] = -1 }, field: "options.timeout_s"},
 		{name: "negative scitag", mutate: func(obj map[string]any) { jobOptions(obj)["scitag"] = -1 }, field: "options.scitag"},
 		{name: "bad ip preference", mutate: func(obj map[string]any) { jobOptions(obj)["ip_preference"] = "ipv4" }, field: "options.ip_preference"},
