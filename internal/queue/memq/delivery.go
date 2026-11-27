@@ -104,14 +104,17 @@ func (d *jobDelivery) Nak(ctx context.Context, delay time.Duration) error {
 	// fires when the age reaches BackOff[rdc]. The wait is therefore
 	// delay+BackOff[rdc]-AckWait, and AckWait is BackOff[0].
 	wait := d.q.nakWait(delay, d.msg.deliveries)
-	if wait == 0 {
-		d.msg.readyAt = time.Time{}
-	} else {
-		d.msg.readyAt = now.Add(wait)
-	}
 	lane := d.msg.job.Lane
-	// addToRedeliverQueue appends. The oldest due retry stays in front.
-	d.q.retries[lane] = append(d.q.retries[lane], d.msg)
+	if wait == 0 {
+		// Plain -NAK. addToRedeliverQueue appends immediately.
+		d.msg.readyAt = time.Time{}
+		d.q.retries[lane] = append(d.q.retries[lane], d.msg)
+	} else {
+		// processNak takes a delayed sequence off rdq and returns.
+		// checkPending appends it only after the delay elapses.
+		d.msg.readyAt = now.Add(wait)
+		d.q.waiting[lane] = append(d.q.waiting[lane], d.msg)
+	}
 	d.q.broadcastLocked()
 	d.q.armLocked()
 	return nil

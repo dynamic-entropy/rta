@@ -47,6 +47,13 @@ type Env struct {
 	// must surface a purge.
 	CancelTTL time.Duration
 
+	// EarlyMargin is how far before a deadline the contract still expects
+	// the lease to be held. A fake clock can use a few milliseconds. A
+	// real clock needs more, because Advance sleeps for at least that
+	// long and can return late under parallel tests. A quarter of the
+	// shortest window, and at least 250ms, is enough for a loaded runner.
+	EarlyMargin time.Duration
+
 	// PublishJob enqueues a job on the lane stored in the message.
 	PublishJob func(ctx context.Context, job *msg.TransferJob) error
 
@@ -125,6 +132,7 @@ func Run(t *testing.T, newEnv func(t *testing.T) *Env) {
 	}{
 		{name: "Ack", fn: testAck},
 		{name: "NakDelay", fn: testNakDelay},
+		{name: "DelayedNakOrder", fn: testDelayedNakOrder},
 		{name: "RedeliveryOrder", fn: testRedeliveryOrder},
 		{name: "LeaseExpiry", fn: testLeaseExpiry},
 		{name: "Heartbeat", fn: testHeartbeat},
@@ -155,7 +163,16 @@ func requireEnv(t *testing.T, env *Env) {
 		env.WaitBlocked == nil || env.Close == nil {
 		t.Fatal("queuetest: incomplete env")
 	}
-	if env.AckWait <= 0 || env.MaxDeliver < 1 || env.CancelTTL <= 0 {
-		t.Fatalf("queuetest: AckWait %s MaxDeliver %d CancelTTL %s", env.AckWait, env.MaxDeliver, env.CancelTTL)
+	if env.AckWait <= 0 || env.MaxDeliver < 1 || env.CancelTTL <= 0 || env.EarlyMargin <= 0 {
+		t.Fatalf("queuetest: AckWait %s MaxDeliver %d CancelTTL %s EarlyMargin %s",
+			env.AckWait, env.MaxDeliver, env.CancelTTL, env.EarlyMargin)
+	}
+	if env.EarlyMargin >= env.AckWait {
+		t.Fatalf("queuetest: EarlyMargin %s must be inside AckWait %s", env.EarlyMargin, env.AckWait)
+	}
+	for _, step := range env.BackOff {
+		if env.EarlyMargin >= step {
+			t.Fatalf("queuetest: EarlyMargin %s must be inside backoff %s", env.EarlyMargin, step)
+		}
 	}
 }

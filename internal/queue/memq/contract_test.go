@@ -32,6 +32,10 @@ func TestContract(t *testing.T) {
 	queuetest.Run(t, newContractEnv)
 }
 
+func TestContractRealClock(t *testing.T) {
+	queuetest.Run(t, newRealClockEnv)
+}
+
 func newContractEnv(t *testing.T) *queuetest.Env {
 	t.Helper()
 	// nats-server v2.15.3 checkConfig sets AckWait = BackOff[0] and
@@ -62,6 +66,50 @@ func newContractEnv(t *testing.T) *queuetest.Env {
 		PutCancel:  q.PutCancel,
 		Advance:    clk.Advance,
 		Results:    q.Results,
+		SetTokenHandler: func(h func(context.Context, *msg.TokenRequest) (*msg.TokenReply, error)) {
+			q.SetTokenHandler(h)
+		},
+		WaitBlocked: q.waitBlocked,
+		EarlyMargin: 5 * time.Millisecond,
+		Close: func() {
+			if err := q.Close(); err != nil {
+				t.Errorf("close: %v", err)
+			}
+		},
+	}
+}
+
+func newRealClockEnv(t *testing.T) *queuetest.Env {
+	t.Helper()
+	// Short windows so a wall-clock run finishes, with an early margin
+	// a late time.Sleep can absorb: a quarter of the shortest lease, and
+	// at least 250ms.
+	backOff := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+	ackWait := backOff[0]
+	margin := max(ackWait/4, 250*time.Millisecond)
+	q := New(Options{
+		AckWait:    ackWait,
+		BackOff:    backOff,
+		MaxDeliver: 5,
+		CancelTTL:  time.Second,
+	})
+	return &queuetest.Env{
+		Broker:      q,
+		AckWait:     ackWait,
+		BackOff:     append([]time.Duration(nil), backOff...),
+		MaxDeliver:  5,
+		CancelTTL:   time.Second,
+		EarlyMargin: margin,
+		PublishJob:  q.PublishJob,
+		PutCancel:   q.PutCancel,
+		Advance: func(d time.Duration) {
+			// Sleep at least d, then apply expiries that the timer may
+			// not have run yet. Idle Fetch still wakes from the timer
+			// alone; this only makes Advance itself deterministic.
+			time.Sleep(d)
+			q.kick()
+		},
+		Results: q.Results,
 		SetTokenHandler: func(h func(context.Context, *msg.TokenRequest) (*msg.TokenReply, error)) {
 			q.SetTokenHandler(h)
 		},

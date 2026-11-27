@@ -15,6 +15,7 @@
 package memq
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -82,9 +83,13 @@ type Queue struct {
 	unlisten   func()
 	timer      *time.Timer
 
-	nextID   uint64
-	fresh    map[msg.Lane][]*message
-	retries  map[msg.Lane][]*message
+	nextID  uint64
+	fresh   map[msg.Lane][]*message
+	retries map[msg.Lane][]*message
+	// waiting holds positive-delay naks until readyAt. They are not on
+	// the redelivery queue yet. processNak removes a delayed sequence
+	// from rdq; checkPending appends it only once the delay has elapsed.
+	waiting  map[msg.Lane][]*message
 	inflight map[uint64]*jobDelivery
 	wake     chan struct{}
 	waiters  int
@@ -152,6 +157,7 @@ func New(opts Options) *Queue {
 		clock:       opts.Clock,
 		fresh:       lanes,
 		retries:     map[msg.Lane][]*message{msg.LaneHigh: nil, msg.LaneNormal: nil, msg.LaneLow: nil},
+		waiting:     map[msg.Lane][]*message{msg.LaneHigh: nil, msg.LaneNormal: nil, msg.LaneLow: nil},
 		inflight:    make(map[uint64]*jobDelivery),
 		wake:        make(chan struct{}),
 		jobDedup:    make(map[string]time.Time),
@@ -176,6 +182,7 @@ func (q *Queue) kick() {
 	// expiring, and expireLocked only requeues lost leases.
 	now := q.now()
 	q.expireLocked(now)
+	q.promoteDelayedLocked(now)
 	q.expireCancelsLocked(now)
 	q.broadcastLocked()
 	q.armLocked()
@@ -237,7 +244,7 @@ func (q *Queue) Fetch(ctx context.Context, lane msg.Lane, limit int) ([]queue.De
 			return nil, err
 		}
 		now := q.now()
-		if q.expireLocked(now) {
+		if q.expireLocked(now) || q.promoteDelayedLocked(now) {
 			q.broadcastLocked()
 		}
 		q.expireCancelsLocked(now)
@@ -367,6 +374,44 @@ func (q *Queue) expireLocked(now time.Time) bool {
 	return true
 }
 
+// promoteDelayedLocked appends positive-delay naks whose readyAt has
+// arrived. checkPending sorts one expiry batch before addToRedeliverQueue
+// appends it; here the sort key is the due time, then id, so a shorter
+// delay stays ahead of a longer one that was requested first.
+func (q *Queue) promoteDelayedLocked(now time.Time) bool {
+	woke := false
+	for _, lane := range []msg.Lane{msg.LaneHigh, msg.LaneNormal, msg.LaneLow} {
+		src := q.waiting[lane]
+		if len(src) == 0 {
+			continue
+		}
+		var due, keep []*message
+		for _, m := range src {
+			if m.readyAt.After(now) {
+				keep = append(keep, m)
+				continue
+			}
+			due = append(due, m)
+		}
+		q.waiting[lane] = keep
+		if len(due) == 0 {
+			continue
+		}
+		slices.SortFunc(due, func(a, b *message) int {
+			if c := a.readyAt.Compare(b.readyAt); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.id, b.id)
+		})
+		for _, m := range due {
+			m.readyAt = time.Time{}
+		}
+		q.retries[lane] = append(q.retries[lane], due...)
+		woke = true
+	}
+	return woke
+}
+
 // nakWait is how long a positive Nak stays ineligible.
 // processNak (nats-server v2.15.3) sets the pending timestamp to
 // now-AckWait+delay. checkPending expires it when the age reaches
@@ -473,6 +518,9 @@ func (q *Queue) nextWakeLocked() (time.Time, bool) {
 	}
 	for _, lane := range []msg.Lane{msg.LaneHigh, msg.LaneNormal, msg.LaneLow} {
 		for _, m := range q.retries[lane] {
+			consider(m.readyAt)
+		}
+		for _, m := range q.waiting[lane] {
 			consider(m.readyAt)
 		}
 	}

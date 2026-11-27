@@ -65,12 +65,12 @@ func testNakDelay(t *testing.T, env *Env) {
 			t.Fatalf("ack after nak %d: %v", attempt, err)
 		}
 		wait := env.NakWait(delay, attempt)
-		if wait <= leaseSlack {
-			t.Fatalf("nak wait %s is inside the slack", wait)
+		if wait <= env.EarlyMargin {
+			t.Fatalf("nak wait %s is inside the early margin %s", wait, env.EarlyMargin)
 		}
-		env.Advance(wait - leaseSlack)
+		env.Advance(wait - env.EarlyMargin)
 		fetchNone(t, env, msg.LaneNormal)
-		env.Advance(2 * leaseSlack)
+		env.Advance(env.EarlyMargin + leaseSlack)
 		d = fetchOne(t, env.Broker, msg.LaneNormal)
 		if d.Job().TransferID != "job-nak" {
 			t.Fatalf("redelivery %s", d.Job().TransferID)
@@ -80,6 +80,46 @@ func testNakDelay(t *testing.T, env *Env) {
 		t.Fatalf("after three naks delivered %d", d.NumDelivered())
 	}
 	ack(t, d)
+}
+
+func testDelayedNakOrder(t *testing.T, env *Env) {
+	ctx := context.Background()
+	publish(t, env, sampleJob(t, "job-delay-long", msg.LaneNormal, 3))
+	publish(t, env, sampleJob(t, "job-delay-short", msg.LaneNormal, 3))
+	publish(t, env, sampleJob(t, "job-delay-fresh", msg.LaneNormal, 3))
+	longJob := fetchOne(t, env.Broker, msg.LaneNormal)
+	shortJob := fetchOne(t, env.Broker, msg.LaneNormal)
+	if longJob.Job().TransferID != "job-delay-long" || shortJob.Job().TransferID != "job-delay-short" {
+		t.Fatalf("fetched %s %s", longJob.Job().TransferID, shortJob.Job().TransferID)
+	}
+	// The longer delay is requested first. Both are still off the
+	// redelivery queue, so the fresh job is next.
+	longDelay := env.AckWait * 2
+	shortDelay := env.AckWait
+	if err := longJob.Nak(ctx, longDelay); err != nil {
+		t.Fatalf("nak long: %v", err)
+	}
+	if err := shortJob.Nak(ctx, shortDelay); err != nil {
+		t.Fatalf("nak short: %v", err)
+	}
+	fresh := fetchOne(t, env.Broker, msg.LaneNormal)
+	if fresh.Job().TransferID != "job-delay-fresh" || fresh.NumDelivered() != 1 {
+		t.Fatalf("fresh while delayed %s #%d", fresh.Job().TransferID, fresh.NumDelivered())
+	}
+	ack(t, fresh)
+	// One step past both due times. checkPending orders the batch by
+	// when each delay elapses, so the shorter nak is ahead.
+	env.Advance(env.NakWait(longDelay, 1) + leaseSlack)
+	first := fetchOne(t, env.Broker, msg.LaneNormal)
+	second := fetchOne(t, env.Broker, msg.LaneNormal)
+	if first.Job().TransferID != "job-delay-short" || first.NumDelivered() != 2 {
+		t.Fatalf("first due %s #%d", first.Job().TransferID, first.NumDelivered())
+	}
+	if second.Job().TransferID != "job-delay-long" || second.NumDelivered() != 2 {
+		t.Fatalf("second due %s #%d", second.Job().TransferID, second.NumDelivered())
+	}
+	ack(t, first)
+	ack(t, second)
 }
 
 func testRedeliveryOrder(t *testing.T, env *Env) {
@@ -143,9 +183,9 @@ func testLeaseExpiry(t *testing.T, env *Env) {
 	if first.NumDelivered() != 1 {
 		t.Fatalf("delivered %d, want 1", first.NumDelivered())
 	}
-	env.Advance(env.AttemptWait(1) - leaseSlack)
+	env.Advance(env.AttemptWait(1) - env.EarlyMargin)
 	fetchNone(t, env, msg.LaneHigh)
-	env.Advance(2 * leaseSlack)
+	env.Advance(env.EarlyMargin + leaseSlack)
 	if err := first.InProgress(context.Background()); !errors.Is(err, queue.ErrLeaseLost) {
 		t.Fatalf("heartbeat after expiry: %v, want lease lost", err)
 	}
@@ -172,16 +212,16 @@ func testHeartbeat(t *testing.T, env *Env) {
 			t.Fatalf("heartbeat attempt %d delivered %d", attempt, d.NumDelivered())
 		}
 		window := env.AttemptWait(attempt)
-		if window <= leaseSlack {
-			t.Fatalf("window %s is inside the slack", window)
+		if window <= env.EarlyMargin {
+			t.Fatalf("window %s is inside the early margin %s", window, env.EarlyMargin)
 		}
-		env.Advance(window - leaseSlack)
+		env.Advance(window - env.EarlyMargin)
 		if err := d.InProgress(ctx); err != nil {
 			t.Fatalf("heartbeat %d: %v", attempt, err)
 		}
-		env.Advance(window - leaseSlack)
+		env.Advance(window - env.EarlyMargin)
 		fetchNone(t, env, msg.LaneNormal)
-		env.Advance(2 * leaseSlack)
+		env.Advance(env.EarlyMargin + leaseSlack)
 		next := fetchOne(t, env.Broker, msg.LaneNormal)
 		if next.Job().TransferID != "job-beat" || next.NumDelivered() != attempt+1 {
 			t.Fatalf("after heartbeat %s #%d", next.Job().TransferID, next.NumDelivered())
