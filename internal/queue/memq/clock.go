@@ -20,12 +20,19 @@ import (
 	"time"
 )
 
+type listener struct {
+	id int
+	fn func()
+}
+
 // Clock is a fake clock. Advance moves time forward and wakes every
 // queue that was created with this clock, so lease expiry is exact.
+// Close removes that queue's listener, so a closed queue is not retained.
 type Clock struct {
 	mu     sync.Mutex
 	now    time.Time
-	notify []func()
+	nextID int
+	notify []listener
 }
 
 // NewClock starts a clock at now. A zero time starts at the Unix epoch.
@@ -51,15 +58,32 @@ func (c *Clock) Advance(d time.Duration) {
 	}
 	c.mu.Lock()
 	c.now = c.now.Add(d)
-	fns := slices.Clone(c.notify)
+	fns := make([]func(), len(c.notify))
+	for i := range c.notify {
+		fns[i] = c.notify[i].fn
+	}
 	c.mu.Unlock()
 	for _, fn := range fns {
 		fn()
 	}
 }
 
-func (c *Clock) listen(fn func()) {
+// listen registers fn. The returned function removes it.
+func (c *Clock) listen(fn func()) func() {
 	c.mu.Lock()
-	c.notify = append(c.notify, fn)
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+	c.nextID++
+	id := c.nextID
+	c.notify = append(c.notify, listener{id: id, fn: fn})
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.notify = slices.DeleteFunc(c.notify, func(l listener) bool { return l.id == id })
+	}
+}
+
+func (c *Clock) listeners() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.notify)
 }

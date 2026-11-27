@@ -52,6 +52,7 @@ func (d *jobDelivery) InProgress(ctx context.Context) error {
 		return err
 	}
 	d.deadline = now.Add(d.q.ackWait)
+	d.q.armLocked()
 	return nil
 }
 
@@ -70,6 +71,7 @@ func (d *jobDelivery) Ack(ctx context.Context) error {
 	}
 	d.finishLocked()
 	d.msg.acked = true
+	d.q.armLocked()
 	return nil
 }
 
@@ -92,11 +94,20 @@ func (d *jobDelivery) Nak(ctx context.Context, delay time.Duration) error {
 	d.finishLocked()
 	if d.q.atCap(d.msg.deliveries) {
 		d.msg.terminated = true
+		d.q.armLocked()
 		return nil
 	}
-	d.msg.readyAt = now.Add(delay)
-	d.q.lanes[d.msg.job.Lane] = append(d.q.lanes[d.msg.job.Lane], d.msg)
+	// delay 0 is ready now and sits at the front of the retry queue,
+	// ahead of jobs that have not been delivered yet.
+	if delay == 0 {
+		d.msg.readyAt = time.Time{}
+	} else {
+		d.msg.readyAt = now.Add(delay)
+	}
+	lane := d.msg.job.Lane
+	d.q.retries[lane] = append([]*message{d.msg}, d.q.retries[lane]...)
 	d.q.broadcastLocked()
+	d.q.armLocked()
 	return nil
 }
 
@@ -115,6 +126,7 @@ func (d *jobDelivery) Term(ctx context.Context) error {
 	}
 	d.finishLocked()
 	d.msg.terminated = true
+	d.q.armLocked()
 	return nil
 }
 

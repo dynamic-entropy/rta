@@ -29,12 +29,21 @@ type Env struct {
 	// Broker is the implementation under test.
 	Broker queue.Broker
 
-	// AckWait is the lease the broker was configured with.
-	// Advance must move broker time by d, not by less.
+	// AckWait is the lease used when BackOff is empty, and the lease
+	// InProgress resets to. Advance must move broker time by d, not by less.
 	AckWait time.Duration
+
+	// BackOff is the automatic redelivery schedule. Index n-1 is the
+	// lease for delivery n. Nil means every automatic lease is AckWait.
+	// The design schedule is 30s, 2m, 5m.
+	BackOff []time.Duration
 
 	// MaxDeliver is the delivery cap the broker was configured with.
 	MaxDeliver int
+
+	// CancelTTL is how long a cancel tombstone lives. Advance(CancelTTL)
+	// must surface a purge.
+	CancelTTL time.Duration
 
 	// PublishJob enqueues a job on the lane stored in the message.
 	PublishJob func(ctx context.Context, job *msg.TransferJob) error
@@ -51,11 +60,35 @@ type Env struct {
 	Results func() []*msg.TransferResult
 
 	// SetTokenHandler installs the token responder. A nil handler means
-	// RequestToken waits until ctx ends.
+	// RequestToken returns ErrNoResponders.
 	SetTokenHandler func(func(context.Context, *msg.TokenRequest) (*msg.TokenReply, error))
+
+	// WaitBlocked returns once a Fetch is parked with nothing ready.
+	// It must not return before that Fetch has checked the lane. The
+	// success path does not sleep.
+	WaitBlocked func() error
 
 	// Close releases the broker. Run calls it when the subtest finishes.
 	Close func()
+}
+
+// AttemptWait is the automatic redelivery delay after delivered hand-outs.
+// It is BackOff[delivered-1] when BackOff is set, and AckWait otherwise.
+// The last BackOff entry repeats.
+func (e *Env) AttemptWait(delivered uint64) time.Duration {
+	if e == nil || len(e.BackOff) == 0 {
+		if e == nil {
+			return 0
+		}
+		return e.AckWait
+	}
+	idx := 0
+	var n uint64 = 1
+	for n < delivered && idx < len(e.BackOff)-1 {
+		n++
+		idx++
+	}
+	return e.BackOff[idx]
 }
 
 // Run executes the broker contract. newEnv is called for each behaviour
@@ -71,6 +104,7 @@ func Run(t *testing.T, newEnv func(t *testing.T) *Env) {
 	}{
 		{name: "Ack", fn: testAck},
 		{name: "NakDelay", fn: testNakDelay},
+		{name: "RedeliveryOrder", fn: testRedeliveryOrder},
 		{name: "LeaseExpiry", fn: testLeaseExpiry},
 		{name: "Heartbeat", fn: testHeartbeat},
 		{name: "Term", fn: testTerm},
@@ -96,10 +130,11 @@ func Run(t *testing.T, newEnv func(t *testing.T) *Env) {
 func requireEnv(t *testing.T, env *Env) {
 	t.Helper()
 	if env == nil || env.Broker == nil || env.PublishJob == nil || env.PutCancel == nil ||
-		env.Advance == nil || env.Results == nil || env.SetTokenHandler == nil || env.Close == nil {
+		env.Advance == nil || env.Results == nil || env.SetTokenHandler == nil ||
+		env.WaitBlocked == nil || env.Close == nil {
 		t.Fatal("queuetest: incomplete env")
 	}
-	if env.AckWait <= 0 || env.MaxDeliver < 1 {
-		t.Fatalf("queuetest: AckWait %s MaxDeliver %d", env.AckWait, env.MaxDeliver)
+	if env.AckWait <= 0 || env.MaxDeliver < 1 || env.CancelTTL <= 0 {
+		t.Fatalf("queuetest: AckWait %s MaxDeliver %d CancelTTL %s", env.AckWait, env.MaxDeliver, env.CancelTTL)
 	}
 }

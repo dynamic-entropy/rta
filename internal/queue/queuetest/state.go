@@ -21,6 +21,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/dynamic-entropy/rta/internal/queue"
 )
@@ -36,7 +37,7 @@ func testCAS(t *testing.T, env *Env) {
 	}
 
 	rev, err := env.Broker.CASState(ctx, id, sampleState("agent-seed"), 0)
-	if err != nil || rev != 1 {
+	if err != nil || rev == 0 {
 		t.Fatalf("create rev %d err %v", rev, err)
 	}
 	if _, err := env.Broker.CASState(ctx, id, sampleState("agent-other"), 0); !errors.Is(err, queue.ErrConflict) {
@@ -44,22 +45,24 @@ func testCAS(t *testing.T, env *Env) {
 	}
 
 	next := sampleState("agent-owner")
+	next.State = "copy&phase"
+	next.UpdatedAt = time.Date(2026, 11, 27, 10, 30, 0, 123456789, time.FixedZone("CET", 3600))
 	rev2, err := env.Broker.CASState(ctx, id, next, rev)
-	if err != nil || rev2 != 2 {
-		t.Fatalf("update rev %d err %v", rev2, err)
+	if err != nil || rev2 <= rev {
+		t.Fatalf("update rev %d after %d err %v", rev2, rev, err)
 	}
 	if _, err := env.Broker.CASState(ctx, id, sampleState("agent-stale"), rev); !errors.Is(err, queue.ErrConflict) {
 		t.Fatalf("stale cas: %v", err)
 	}
 	got, gotRev, err := env.Broker.GetState(ctx, id)
-	if err != nil || gotRev != 2 || got.AgentID != "agent-owner" || got.State != "copying" {
+	if err != nil || gotRev != rev2 || got.AgentID != "agent-owner" || got.State != "copy&phase" || !got.UpdatedAt.Equal(next.UpdatedAt) {
 		t.Fatalf("state %+v rev %d err %v", got, gotRev, err)
 	}
 
 	forced := sampleState("agent-forced")
 	rev3, err := env.Broker.SetState(ctx, id, forced)
-	if err != nil || rev3 != 3 {
-		t.Fatalf("set rev %d err %v", rev3, err)
+	if err != nil || rev3 <= rev2 {
+		t.Fatalf("set rev %d after %d err %v", rev3, rev2, err)
 	}
 	if _, err := env.Broker.CASState(ctx, id, sampleState("agent-stale"), rev2); !errors.Is(err, queue.ErrConflict) {
 		t.Fatalf("cas after set: %v", err)
@@ -94,7 +97,7 @@ func testCAS(t *testing.T, env *Env) {
 		t.Fatalf("cas winners %d, want 1", wins.Load())
 	}
 	got, gotRev, err = env.Broker.GetState(ctx, id)
-	if err != nil || gotRev != 4 || got.AgentID == "agent-forced" {
-		t.Fatalf("after race %+v rev %d err %v", got, gotRev, err)
+	if err != nil || gotRev <= rev3 || got.AgentID == "agent-forced" {
+		t.Fatalf("after race %+v rev %d after %d err %v", got, gotRev, rev3, err)
 	}
 }

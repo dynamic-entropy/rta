@@ -46,7 +46,17 @@ func TestLeaseBoundaryIsExact(t *testing.T) {
 	edge := mustFetch(t, q)
 	held := mustFetch(t, q)
 	clk.Advance(ackWait - time.Nanosecond)
-	if _, err := fetchFor(q, 30*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+	holdCtx, holdCancel := context.WithCancel(context.Background())
+	holdErr := make(chan error, 1)
+	go func() {
+		_, err := q.Fetch(holdCtx, msg.LaneNormal, 1)
+		holdErr <- err
+	}()
+	if err := q.waitBlocked(); err != nil {
+		t.Fatal(err)
+	}
+	holdCancel()
+	if err := <-holdErr; !errors.Is(err, context.Canceled) {
 		t.Fatalf("AckWait-1ns redelivered: %v", err)
 	}
 	if err := held.InProgress(ctx); err != nil {
@@ -155,6 +165,61 @@ func TestCloseStopsWatch(t *testing.T) {
 	}
 }
 
+func TestRealClockLeaseWakesFetch(t *testing.T) {
+	t.Parallel()
+	const ackWait = 100 * time.Millisecond
+	q := New(Options{AckWait: ackWait, MaxDeliver: 3})
+	t.Cleanup(func() {
+		if err := q.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	})
+	ctx := context.Background()
+	if err := q.PublishJob(ctx, clockJob(t, "job-wall")); err != nil {
+		t.Fatal(err)
+	}
+	first := mustFetch(t, q)
+	again := mustFetch(t, q)
+	if again.Job().TransferID != "job-wall" || again.NumDelivered() != 2 {
+		t.Fatalf("wall redelivery %s #%d", again.Job().TransferID, again.NumDelivered())
+	}
+	if err := first.Ack(ctx); !errors.Is(err, queue.ErrLeaseLost) {
+		t.Fatalf("stale ack: %v", err)
+	}
+	if err := again.Ack(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCloseDropsClockListener(t *testing.T) {
+	t.Parallel()
+	clk := NewClock(time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC))
+	q := New(Options{Clock: clk, AckWait: time.Second})
+	if clk.listeners() != 1 {
+		t.Fatalf("listeners %d", clk.listeners())
+	}
+	if err := q.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if clk.listeners() != 0 {
+		t.Fatalf("listeners after close %d", clk.listeners())
+	}
+	clk.Advance(time.Minute)
+	ctx := context.Background()
+	if _, err := q.Fetch(ctx, msg.LaneNormal, 1); !errors.Is(err, queue.ErrClosed) {
+		t.Fatalf("fetch after close: %v", err)
+	}
+	other := New(Options{Clock: clk, AckWait: time.Second})
+	t.Cleanup(func() {
+		if err := other.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	})
+	if clk.listeners() != 1 {
+		t.Fatalf("listeners for the live queue %d", clk.listeners())
+	}
+}
+
 func TestRejectsInvalidState(t *testing.T) {
 	t.Parallel()
 	q := New(Options{})
@@ -250,7 +315,7 @@ func fetchFor(q *Queue, d time.Duration) (queue.Delivery, error) {
 	return got[0], nil
 }
 
-func waitClosed(t *testing.T, ch <-chan msg.Cancel) {
+func waitClosed(t *testing.T, ch <-chan queue.CancelEvent) {
 	t.Helper()
 	timer := time.NewTimer(time.Second)
 	defer timer.Stop()

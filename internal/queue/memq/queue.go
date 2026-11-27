@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -45,17 +46,27 @@ const (
 
 // Options configures a Queue. Zero AckWait and MaxDeliver select the defaults.
 type Options struct {
-	// AckWait is the lease length. InProgress extends it by this much.
+	// AckWait is the lease length when BackOff is empty, and the length
+	// InProgress resets the lease to. Zero selects DefaultAckWait.
 	AckWait time.Duration
+
+	// BackOff replaces AckWait as the delay before an automatic
+	// redelivery. Index n-1 is the lease for delivery n. The last entry
+	// is reused once n runs past the slice. Nil means every lease is AckWait.
+	BackOff []time.Duration
 
 	// MaxDeliver caps how many times a job is fetched. Zero selects
 	// DefaultMaxDeliver.
 	MaxDeliver int
 
+	// CancelTTL is how long a cancel tombstone stays. Zero keeps it
+	// until the process drops it. Expiry is delivered as a purge.
+	CancelTTL time.Duration
+
 	// Clock, when set, is the time source. Advance wakes blocked fetches
-	// and expires leases at the new time. A nil Clock uses time.Now, and
-	// a lease is noticed on the next broker call rather than at the
-	// moment it expires.
+	// and expires leases at the new time. A nil Clock uses time.Now and
+	// arms a timer for the next lease, nak delay, or cancel TTL so an
+	// idle Fetch still wakes.
 	Clock *Clock
 }
 
@@ -63,11 +74,16 @@ type Options struct {
 type Queue struct {
 	mu         sync.Mutex
 	ackWait    time.Duration
+	backOff    []time.Duration
 	maxDeliver int
+	cancelTTL  time.Duration
 	clock      *Clock
+	unlisten   func()
+	timer      *time.Timer
 
 	nextID   uint64
-	lanes    map[msg.Lane][]*message
+	fresh    map[msg.Lane][]*message
+	retries  map[msg.Lane][]*message
 	inflight map[uint64]*jobDelivery
 	wake     chan struct{}
 	waiters  int
@@ -76,11 +92,13 @@ type Queue struct {
 	results     []*msg.TransferResult
 	resultDedup map[string]time.Time
 
-	cancels     map[string]msg.Cancel
+	cancels     map[string]*cancelRec
 	cancelOrder []string
+	cancelRev   uint64
 	watchers    []*watcher
 
-	states map[string]*stateEntry
+	states   map[string]*stateEntry
+	stateRev uint64
 
 	tokenHandler TokenHandler
 
@@ -103,8 +121,8 @@ type message struct {
 }
 
 type stateEntry struct {
-	value queue.State
-	rev   uint64
+	raw []byte
+	rev uint64
 }
 
 // New returns an empty broker. Close it when the test is done so watched
@@ -118,21 +136,25 @@ func New(opts Options) *Queue {
 	if maxDeliver <= 0 {
 		maxDeliver = DefaultMaxDeliver
 	}
+	lanes := map[msg.Lane][]*message{msg.LaneHigh: nil, msg.LaneNormal: nil, msg.LaneLow: nil}
 	q := &Queue{
 		ackWait:     ackWait,
+		backOff:     slices.Clone(opts.BackOff),
 		maxDeliver:  maxDeliver,
+		cancelTTL:   opts.CancelTTL,
 		clock:       opts.Clock,
-		lanes:       map[msg.Lane][]*message{msg.LaneHigh: nil, msg.LaneNormal: nil, msg.LaneLow: nil},
+		fresh:       lanes,
+		retries:     map[msg.Lane][]*message{msg.LaneHigh: nil, msg.LaneNormal: nil, msg.LaneLow: nil},
 		inflight:    make(map[uint64]*jobDelivery),
 		wake:        make(chan struct{}),
 		jobDedup:    make(map[string]time.Time),
 		resultDedup: make(map[string]time.Time),
-		cancels:     make(map[string]msg.Cancel),
+		cancels:     make(map[string]*cancelRec),
 		states:      make(map[string]*stateEntry),
 		closedCh:    make(chan struct{}),
 	}
 	if opts.Clock != nil {
-		opts.Clock.listen(q.kick)
+		q.unlisten = opts.Clock.listen(q.kick)
 	}
 	return q
 }
@@ -145,8 +167,11 @@ func (q *Queue) kick() {
 	}
 	// Always wake fetchers. A nak delay can become ready without a lease
 	// expiring, and expireLocked only requeues lost leases.
-	q.expireLocked(q.now())
+	now := q.now()
+	q.expireLocked(now)
+	q.expireCancelsLocked(now)
 	q.broadcastLocked()
+	q.armLocked()
 }
 
 // PublishJob validates job with msg.Encode and appends it to its lane.
@@ -175,7 +200,7 @@ func (q *Queue) PublishJob(ctx context.Context, job *msg.TransferJob) error {
 	}
 	q.jobDedup[parsed.TransferID] = now.Add(jobDuplicates)
 	q.nextID++
-	q.lanes[parsed.Lane] = append(q.lanes[parsed.Lane], &message{
+	q.fresh[parsed.Lane] = append(q.fresh[parsed.Lane], &message{
 		id:  q.nextID,
 		job: parsed,
 	})
@@ -208,7 +233,9 @@ func (q *Queue) Fetch(ctx context.Context, lane msg.Lane, limit int) ([]queue.De
 		if q.expireLocked(now) {
 			q.broadcastLocked()
 		}
+		q.expireCancelsLocked(now)
 		got := q.takeLocked(lane, limit, now)
+		q.armLocked()
 		if len(got) > 0 {
 			q.mu.Unlock()
 			return got, nil
@@ -252,8 +279,18 @@ func (q *Queue) Close() error {
 	q.closed = true
 	close(q.closedCh)
 	watchers := slices.Clone(q.watchers)
+	timer := q.timer
+	q.timer = nil
+	unlisten := q.unlisten
+	q.unlisten = nil
 	q.broadcastLocked()
 	q.mu.Unlock()
+	if unlisten != nil {
+		unlisten()
+	}
+	if timer != nil {
+		timer.Stop()
+	}
 	for _, w := range watchers {
 		<-w.done
 	}
@@ -296,7 +333,7 @@ func (q *Queue) expireLocked(now time.Time) bool {
 		return false
 	}
 	slices.Sort(ids)
-	woke := false
+	due := map[msg.Lane][]*message{}
 	for _, id := range ids {
 		d := q.inflight[id]
 		delete(q.inflight, id)
@@ -309,24 +346,54 @@ func (q *Queue) expireLocked(now time.Time) bool {
 			continue
 		}
 		d.msg.readyAt = time.Time{}
-		q.lanes[d.msg.job.Lane] = append(q.lanes[d.msg.job.Lane], d.msg)
-		woke = true
+		lane := d.msg.job.Lane
+		due[lane] = append(due[lane], d.msg)
 	}
-	return woke
+	if len(due) == 0 {
+		return false
+	}
+	for lane, batch := range due {
+		// batch is in id order. It goes in front of retries already queued.
+		q.retries[lane] = append(batch, q.retries[lane]...)
+	}
+	return true
+}
+
+// leaseFor is the automatic redelivery delay for a job that has just
+// been handed out delivered times. BackOff replaces AckWait; the last
+// backoff entry repeats.
+func (q *Queue) leaseFor(delivered uint64) time.Duration {
+	if len(q.backOff) == 0 {
+		return q.ackWait
+	}
+	idx := 0
+	var n uint64 = 1
+	for n < delivered && idx < len(q.backOff)-1 {
+		n++
+		idx++
+	}
+	return q.backOff[idx]
 }
 
 func (q *Queue) takeLocked(lane msg.Lane, limit int, now time.Time) []queue.Delivery {
-	src := q.lanes[lane]
+	var out []queue.Delivery
+	q.retries[lane] = q.drainLocked(q.retries[lane], limit, now, &out)
+	if len(out) < limit {
+		q.fresh[lane] = q.drainLocked(q.fresh[lane], limit, now, &out)
+	}
+	return out
+}
+
+func (q *Queue) drainLocked(src []*message, limit int, now time.Time, out *[]queue.Delivery) []*message {
 	if len(src) == 0 {
-		return nil
+		return src
 	}
 	kept := make([]*message, 0, len(src))
-	var out []queue.Delivery
 	for _, m := range src {
 		if m.acked || m.terminated {
 			continue
 		}
-		if m.holder != nil || m.readyAt.After(now) || len(out) == limit {
+		if m.holder != nil || m.readyAt.After(now) || len(*out) == limit {
 			kept = append(kept, m)
 			continue
 		}
@@ -335,14 +402,69 @@ func (q *Queue) takeLocked(lane msg.Lane, limit int, now time.Time) []queue.Deli
 			q:        q,
 			msg:      m,
 			n:        m.deliveries,
-			deadline: now.Add(q.ackWait),
+			deadline: now.Add(q.leaseFor(m.deliveries)),
 		}
 		m.holder = d
 		q.inflight[m.id] = d
-		out = append(out, d)
+		*out = append(*out, d)
 	}
-	q.lanes[lane] = kept
-	return out
+	return kept
+}
+
+// armLocked schedules the real-clock wakeup for the soonest future
+// deadline. A fake clock has no timer; Advance is the only wakeup.
+func (q *Queue) armLocked() {
+	if q.clock != nil || q.closed {
+		return
+	}
+	if q.timer != nil {
+		q.timer.Stop()
+		q.timer = nil
+	}
+	when, ok := q.nextWakeLocked()
+	if !ok {
+		return
+	}
+	q.timer = time.AfterFunc(max(when.Sub(q.now()), 0), q.kick)
+}
+
+func (q *Queue) nextWakeLocked() (time.Time, bool) {
+	var next time.Time
+	var ok bool
+	consider := func(t time.Time) {
+		if t.IsZero() || !t.After(q.now()) {
+			return
+		}
+		if !ok || t.Before(next) {
+			next = t
+			ok = true
+		}
+	}
+	for _, d := range q.inflight {
+		consider(d.deadline)
+	}
+	for _, lane := range []msg.Lane{msg.LaneHigh, msg.LaneNormal, msg.LaneLow} {
+		for _, m := range q.retries[lane] {
+			consider(m.readyAt)
+		}
+	}
+	for _, rec := range q.cancels {
+		consider(rec.expires)
+	}
+	return next, ok
+}
+
+func (q *Queue) waitBlocked() error {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if q.fetchWaiters() > 0 {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return errors.New("queue: fetch did not block")
+		}
+		runtime.Gosched()
+	}
 }
 
 func validLane(lane msg.Lane) bool {

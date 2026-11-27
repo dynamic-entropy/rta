@@ -34,16 +34,29 @@ func TestContract(t *testing.T) {
 
 func newContractEnv(t *testing.T) *queuetest.Env {
 	t.Helper()
+	// Design §4.1: AckWait 120s, BackOff 30s / 2m / 5m, MaxDeliver 5.
+	// The fake clock makes those delays exact. CancelTTL is long enough
+	// that ordinary lease advances do not purge tombstones.
+	ackWait := 120 * time.Second
+	backOff := []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minute}
 	const (
-		ackWait    = 10 * time.Second
-		maxDeliver = 3
+		maxDeliver = 5
+		cancelTTL  = time.Hour
 	)
 	clk := NewClock(time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC))
-	q := New(Options{Clock: clk, AckWait: ackWait, MaxDeliver: maxDeliver})
+	q := New(Options{
+		Clock:      clk,
+		AckWait:    ackWait,
+		BackOff:    backOff,
+		MaxDeliver: maxDeliver,
+		CancelTTL:  cancelTTL,
+	})
 	return &queuetest.Env{
 		Broker:     q,
 		AckWait:    ackWait,
+		BackOff:    backOff,
 		MaxDeliver: maxDeliver,
+		CancelTTL:  cancelTTL,
 		PublishJob: q.PublishJob,
 		PutCancel:  q.PutCancel,
 		Advance:    clk.Advance,
@@ -51,6 +64,7 @@ func newContractEnv(t *testing.T) *queuetest.Env {
 		SetTokenHandler: func(h func(context.Context, *msg.TokenRequest) (*msg.TokenReply, error)) {
 			q.SetTokenHandler(h)
 		},
+		WaitBlocked: q.waitBlocked,
 		Close: func() {
 			if err := q.Close(); err != nil {
 				t.Errorf("close: %v", err)

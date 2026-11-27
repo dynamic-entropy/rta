@@ -22,16 +22,24 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/dynamic-entropy/rta/internal/msg"
 	"github.com/dynamic-entropy/rta/internal/queue"
 )
 
+type cancelRec struct {
+	value   msg.Cancel
+	rev     uint64
+	expires time.Time
+}
+
 type watcher struct {
-	pending []msg.Cancel
+	pending []queue.CancelEvent
 	kick    chan struct{}
 	done    chan struct{}
+	ready   bool
 	dead    bool
 }
 
@@ -74,7 +82,8 @@ func (q *Queue) Results() []*msg.TransferResult {
 }
 
 // PutCancel stores a cancel tombstone under its transfer id and wakes
-// watches. The value is the msg.Encode form.
+// watches. The value is the msg.Encode form. A later put of the same id
+// replaces the value and refreshes the TTL.
 func (q *Queue) PutCancel(ctx context.Context, cancel *msg.Cancel) error {
 	if err := ctxOK(ctx); err != nil {
 		return err
@@ -92,46 +101,105 @@ func (q *Queue) PutCancel(ctx context.Context, cancel *msg.Cancel) error {
 	if q.closed {
 		return queue.ErrClosed
 	}
+	now := q.now()
+	q.expireCancelsLocked(now)
 	if _, ok := q.cancels[parsed.TransferID]; !ok {
 		q.cancelOrder = append(q.cancelOrder, parsed.TransferID)
 	}
-	q.cancels[parsed.TransferID] = *parsed
+	q.cancelRev++
+	var expires time.Time
+	if q.cancelTTL > 0 {
+		expires = now.Add(q.cancelTTL)
+	}
+	stored := *parsed
+	q.cancels[parsed.TransferID] = &cancelRec{value: stored, rev: q.cancelRev, expires: expires}
+	q.notifyLocked(queue.CancelEvent{
+		Op:       queue.CancelPut,
+		Key:      parsed.TransferID,
+		Value:    &stored,
+		Revision: q.cancelRev,
+	})
+	q.armLocked()
+	return nil
+}
+
+func (q *Queue) notifyLocked(ev queue.CancelEvent) {
 	for _, w := range q.watchers {
-		if w.dead {
+		if w.dead || !w.ready {
 			continue
 		}
-		w.pending = append(w.pending, *parsed)
+		w.pending = append(w.pending, ev)
 		select {
 		case w.kick <- struct{}{}:
 		default:
 		}
 	}
-	return nil
+}
+
+func (q *Queue) expireCancelsLocked(now time.Time) {
+	if q.cancelTTL <= 0 || len(q.cancels) == 0 {
+		return
+	}
+	var gone []string
+	for _, id := range q.cancelOrder {
+		rec := q.cancels[id]
+		if rec == nil || rec.expires.IsZero() || now.Before(rec.expires) {
+			continue
+		}
+		gone = append(gone, id)
+	}
+	if len(gone) == 0 {
+		return
+	}
+	for _, id := range gone {
+		delete(q.cancels, id)
+		q.cancelRev++
+		q.notifyLocked(queue.CancelEvent{Op: queue.CancelPurge, Key: id, Revision: q.cancelRev})
+	}
+	q.cancelOrder = slices.DeleteFunc(q.cancelOrder, func(id string) bool {
+		_, ok := q.cancels[id]
+		return !ok
+	})
 }
 
 // WatchCancels implements queue.Broker.
-func (q *Queue) WatchCancels(ctx context.Context) (<-chan msg.Cancel, error) {
+func (q *Queue) WatchCancels(ctx context.Context) (<-chan queue.CancelEvent, error) {
 	if err := ctxOK(ctx); err != nil {
 		return nil, err
 	}
-	out := make(chan msg.Cancel)
+	out := make(chan queue.CancelEvent)
 	w := &watcher{kick: make(chan struct{}, 1), done: make(chan struct{})}
 	q.mu.Lock()
 	if q.closed {
 		q.mu.Unlock()
 		return nil, queue.ErrClosed
 	}
-	w.pending = make([]msg.Cancel, 0, len(q.cancelOrder))
+	now := q.now()
+	q.expireCancelsLocked(now)
+	w.pending = make([]queue.CancelEvent, 0, len(q.cancelOrder)+1)
 	for _, id := range q.cancelOrder {
-		w.pending = append(w.pending, q.cancels[id])
+		rec := q.cancels[id]
+		w.pending = append(w.pending, queue.CancelEvent{
+			Op:       queue.CancelPut,
+			Key:      id,
+			Value:    cancelPtr(rec.value),
+			Revision: rec.rev,
+		})
 	}
+	w.pending = append(w.pending, queue.CancelEvent{Op: queue.CancelSnapshotDone})
+	w.ready = true
 	q.watchers = append(q.watchers, w)
 	q.mu.Unlock()
 	go runWatch(ctx, q, w, out)
 	return out, nil
 }
 
-func runWatch(ctx context.Context, q *Queue, w *watcher, out chan<- msg.Cancel) {
+func cancelPtr(c msg.Cancel) *msg.Cancel {
+	cp := c
+	return &cp
+}
+
+func runWatch(ctx context.Context, q *Queue, w *watcher, out chan<- queue.CancelEvent) {
 	defer close(w.done)
 	defer q.detach(w)
 	defer close(out)
@@ -141,13 +209,13 @@ func runWatch(ctx context.Context, q *Queue, w *watcher, out chan<- msg.Cancel) 
 		w.pending = nil
 		dead := w.dead || q.closed
 		q.mu.Unlock()
-		for _, cancel := range batch {
+		for _, ev := range batch {
 			select {
 			case <-ctx.Done():
 				return
 			case <-q.closedCh:
 				return
-			case out <- cancel:
+			case out <- ev:
 			}
 		}
 		if dead {
@@ -185,6 +253,7 @@ func (q *Queue) IsCancelled(ctx context.Context, transferID string) (bool, error
 	if q.closed {
 		return false, queue.ErrClosed
 	}
+	q.expireCancelsLocked(q.now())
 	_, ok := q.cancels[transferID]
 	return ok, nil
 }
@@ -206,7 +275,11 @@ func (q *Queue) GetState(ctx context.Context, transferID string) (queue.State, u
 	if !ok {
 		return queue.State{}, 0, queue.ErrNotFound
 	}
-	return entry.value, entry.rev, nil
+	state, err := decodeState(entry.raw)
+	if err != nil {
+		return queue.State{}, 0, err
+	}
+	return state, entry.rev, nil
 }
 
 // SetState implements queue.Broker.
@@ -217,7 +290,8 @@ func (q *Queue) SetState(ctx context.Context, transferID string, state queue.Sta
 	if err := state.Validate(transferID); err != nil {
 		return 0, err
 	}
-	if err := storeable(state); err != nil {
+	raw, err := encodeState(state)
+	if err != nil {
 		return 0, err
 	}
 	q.mu.Lock()
@@ -230,8 +304,9 @@ func (q *Queue) SetState(ctx context.Context, transferID string, state queue.Sta
 		entry = &stateEntry{}
 		q.states[transferID] = entry
 	}
-	entry.rev++
-	entry.value = state
+	q.stateRev++
+	entry.rev = q.stateRev
+	entry.raw = raw
 	return entry.rev, nil
 }
 
@@ -243,7 +318,8 @@ func (q *Queue) CASState(ctx context.Context, transferID string, state queue.Sta
 	if err := state.Validate(transferID); err != nil {
 		return 0, err
 	}
-	if err := storeable(state); err != nil {
+	raw, err := encodeState(state)
+	if err != nil {
 		return 0, err
 	}
 	q.mu.Lock()
@@ -256,8 +332,9 @@ func (q *Queue) CASState(ctx context.Context, transferID string, state queue.Sta
 		if entry != nil {
 			return 0, queue.ErrConflict
 		}
-		q.states[transferID] = &stateEntry{value: state, rev: 1}
-		return 1, nil
+		q.stateRev++
+		q.states[transferID] = &stateEntry{raw: raw, rev: q.stateRev}
+		return q.stateRev, nil
 	}
 	if entry == nil {
 		return 0, queue.ErrNotFound
@@ -265,13 +342,14 @@ func (q *Queue) CASState(ctx context.Context, transferID string, state queue.Sta
 	if entry.rev != revision {
 		return 0, queue.ErrConflict
 	}
-	entry.rev++
-	entry.value = state
+	q.stateRev++
+	entry.rev = q.stateRev
+	entry.raw = raw
 	return entry.rev, nil
 }
 
 // SetTokenHandler installs the responder used by RequestToken.
-// A nil handler makes RequestToken wait until ctx ends or the queue closes.
+// A nil handler makes RequestToken return ErrNoResponders.
 func (q *Queue) SetTokenHandler(h TokenHandler) {
 	q.mu.Lock()
 	q.tokenHandler = h
@@ -299,12 +377,7 @@ func (q *Queue) RequestToken(ctx context.Context, req *msg.TokenRequest) (*msg.T
 		return nil, queue.ErrClosed
 	}
 	if handler == nil {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-q.closedCh:
-			return nil, queue.ErrClosed
-		}
+		return nil, queue.ErrNoResponders
 	}
 	reply, err := handler(ctx, parsed)
 	if err != nil {
@@ -338,12 +411,20 @@ func isControl(r rune) bool {
 	return r < 0x20 || r == 0x7f
 }
 
-func storeable(state queue.State) error {
+func encodeState(state queue.State) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(state); err != nil {
-		return fmt.Errorf("queue: state: %w", err)
+		return nil, fmt.Errorf("queue: state: %w", err)
 	}
-	return nil
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
+func decodeState(raw []byte) (queue.State, error) {
+	var state queue.State
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return queue.State{}, fmt.Errorf("queue: state: %w", err)
+	}
+	return state, nil
 }

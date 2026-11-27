@@ -21,46 +21,64 @@ import (
 	"time"
 
 	"github.com/dynamic-entropy/rta/internal/msg"
+	"github.com/dynamic-entropy/rta/internal/queue"
 )
 
 func testRequestToken(t *testing.T, env *Env) {
 	req := sampleTokenRequest(t, "job-token")
 
-	timeout, cancelTimeout := context.WithTimeout(context.Background(), emptyTimeout)
-	defer cancelTimeout()
-	if _, err := env.Broker.RequestToken(timeout, req); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("timeout: %v, want deadline exceeded", err)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := env.Broker.RequestToken(ctx, req); !errors.Is(err, context.Canceled) {
+		t.Fatalf("already canceled: %v", err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	errc := make(chan error, 1)
-	go func() {
-		_, err := env.Broker.RequestToken(ctx, req)
-		errc <- err
-	}()
-	time.Sleep(20 * time.Millisecond)
-	cancel()
-	timer := time.NewTimer(2 * time.Second)
-	defer timer.Stop()
-	select {
-	case err := <-errc:
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("cancel: %v, want canceled", err)
-		}
-	case <-timer.C:
-		t.Fatal("RequestToken did not return on cancel")
+	if _, err := env.Broker.RequestToken(context.Background(), req); !errors.Is(err, queue.ErrNoResponders) {
+		t.Fatalf("no responder: %v", err)
 	}
 
 	invalidCtx, cancelInvalid := context.WithTimeout(context.Background(), time.Second)
 	defer cancelInvalid()
-	if _, err := env.Broker.RequestToken(invalidCtx, &msg.TokenRequest{}); err == nil || errors.Is(err, context.DeadlineExceeded) {
+	if _, err := env.Broker.RequestToken(invalidCtx, &msg.TokenRequest{}); err == nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, queue.ErrNoResponders) {
 		t.Fatalf("invalid request: %v", err)
+	}
+
+	started := make(chan struct{})
+	env.SetTokenHandler(func(hctx context.Context, got *msg.TokenRequest) (*msg.TokenReply, error) {
+		if got.TransferID != req.TransferID {
+			t.Errorf("handler request %s", got.TransferID)
+		}
+		close(started)
+		<-hctx.Done()
+		return nil, hctx.Err()
+	})
+
+	waitCtx, cancelWait := context.WithCancel(context.Background())
+	errc := make(chan error, 1)
+	go func() {
+		_, err := env.Broker.RequestToken(waitCtx, req)
+		errc <- err
+	}()
+	<-started
+	cancelWait()
+	if err := <-errc; !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancel: %v", err)
+	}
+
+	env.SetTokenHandler(func(hctx context.Context, _ *msg.TokenRequest) (*msg.TokenReply, error) {
+		<-hctx.Done()
+		return nil, hctx.Err()
+	})
+	timeout, cancelTimeout := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancelTimeout()
+	if _, err := env.Broker.RequestToken(timeout, req); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("timeout: %v", err)
 	}
 
 	const replyBearer = "sample-reply"
 	const exp int64 = 1795770000
-	env.SetTokenHandler(func(ctx context.Context, got *msg.TokenRequest) (*msg.TokenReply, error) {
-		if err := ctx.Err(); err != nil {
+	env.SetTokenHandler(func(hctx context.Context, got *msg.TokenRequest) (*msg.TokenReply, error) {
+		if err := hctx.Err(); err != nil {
 			return nil, err
 		}
 		if got.TransferID != req.TransferID || got.Role != msg.RoleDestination || got.MinValidSeconds != 3900 {

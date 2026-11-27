@@ -44,7 +44,7 @@ func testAck(t *testing.T, env *Env) {
 		t.Fatalf("second ack: %v, want settled", err)
 	}
 	env.Advance(env.AckWait * 2)
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	fetchNone(t, env, msg.LaneNormal)
 }
 
 func testNakDelay(t *testing.T, env *Env) {
@@ -59,9 +59,9 @@ func testNakDelay(t *testing.T, env *Env) {
 	if err := d.Ack(context.Background()); !errors.Is(err, queue.ErrSettled) {
 		t.Fatalf("ack after nak: %v, want settled", err)
 	}
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	fetchNone(t, env, msg.LaneNormal)
 	env.Advance(env.AckWait / 2)
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	fetchNone(t, env, msg.LaneNormal)
 	env.Advance(env.AckWait / 2)
 	again := fetchOne(t, env.Broker, msg.LaneNormal)
 	if again.Job().TransferID != "job-nak" || again.NumDelivered() != 2 {
@@ -70,13 +70,54 @@ func testNakDelay(t *testing.T, env *Env) {
 	ack(t, again)
 }
 
+func testRedeliveryOrder(t *testing.T, env *Env) {
+	ctx := context.Background()
+	publish(t, env, sampleJob(t, "job-retry-a", msg.LaneNormal, 3))
+	publish(t, env, sampleJob(t, "job-retry-b", msg.LaneNormal, 3))
+	first := fetchOne(t, env.Broker, msg.LaneNormal)
+	if first.Job().TransferID != "job-retry-a" {
+		t.Fatalf("first %s", first.Job().TransferID)
+	}
+	if err := first.Nak(ctx, 0); err != nil {
+		t.Fatalf("nak: %v", err)
+	}
+	again := fetchOne(t, env.Broker, msg.LaneNormal)
+	if again.Job().TransferID != "job-retry-a" || again.NumDelivered() != 2 {
+		t.Fatalf("nak redelivery %s #%d", again.Job().TransferID, again.NumDelivered())
+	}
+	second := fetchOne(t, env.Broker, msg.LaneNormal)
+	if second.Job().TransferID != "job-retry-b" || second.NumDelivered() != 1 {
+		t.Fatalf("fresh after retry %s #%d", second.Job().TransferID, second.NumDelivered())
+	}
+	ack(t, again)
+	ack(t, second)
+
+	publish(t, env, sampleJob(t, "job-retry-c", msg.LaneNormal, 3))
+	publish(t, env, sampleJob(t, "job-retry-d", msg.LaneNormal, 3))
+	expired := fetchOne(t, env.Broker, msg.LaneNormal)
+	if expired.Job().TransferID != "job-retry-c" {
+		t.Fatalf("expiry first %s", expired.Job().TransferID)
+	}
+	env.Advance(env.AttemptWait(1))
+	redelivered := fetchOne(t, env.Broker, msg.LaneNormal)
+	if redelivered.Job().TransferID != "job-retry-c" || redelivered.NumDelivered() != 2 {
+		t.Fatalf("expiry redelivery %s #%d", redelivered.Job().TransferID, redelivered.NumDelivered())
+	}
+	fresh := fetchOne(t, env.Broker, msg.LaneNormal)
+	if fresh.Job().TransferID != "job-retry-d" {
+		t.Fatalf("fresh after expiry %s", fresh.Job().TransferID)
+	}
+	ack(t, redelivered)
+	ack(t, fresh)
+}
+
 func testLeaseExpiry(t *testing.T, env *Env) {
 	publish(t, env, sampleJob(t, "job-expire", msg.LaneHigh, 3))
 	first := fetchOne(t, env.Broker, msg.LaneHigh)
 	if first.NumDelivered() != 1 {
 		t.Fatalf("delivered %d, want 1", first.NumDelivered())
 	}
-	env.Advance(env.AckWait)
+	env.Advance(env.AttemptWait(1))
 	if err := first.InProgress(context.Background()); !errors.Is(err, queue.ErrLeaseLost) {
 		t.Fatalf("heartbeat after expiry: %v, want lease lost", err)
 	}
@@ -88,19 +129,20 @@ func testLeaseExpiry(t *testing.T, env *Env) {
 		t.Fatalf("stale ack: %v, want lease lost", err)
 	}
 	ack(t, second)
-	env.Advance(env.AckWait)
-	fetchNone(t, env.Broker, msg.LaneHigh)
+	env.Advance(env.AttemptWait(2))
+	fetchNone(t, env, msg.LaneHigh)
 }
 
 func testHeartbeat(t *testing.T, env *Env) {
 	publish(t, env, sampleJob(t, "job-beat", msg.LaneNormal, 3))
 	d := fetchOne(t, env.Broker, msg.LaneNormal)
-	env.Advance(env.AckWait / 2)
+	half := env.AttemptWait(1) / 2
+	env.Advance(half)
 	if err := d.InProgress(context.Background()); err != nil {
 		t.Fatalf("heartbeat: %v", err)
 	}
-	env.Advance(env.AckWait / 2)
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	env.Advance(half)
+	fetchNone(t, env, msg.LaneNormal)
 	env.Advance(env.AckWait)
 	again := fetchOne(t, env.Broker, msg.LaneNormal)
 	if again.NumDelivered() != 2 || again.Job().TransferID != "job-beat" {
@@ -122,7 +164,7 @@ func testTerm(t *testing.T, env *Env) {
 		t.Fatalf("heartbeat after term: %v, want settled", err)
 	}
 	env.Advance(env.AckWait * 3)
-	fetchNone(t, env.Broker, msg.LaneLow)
+	fetchNone(t, env, msg.LaneLow)
 }
 
 func testMaxDeliver(t *testing.T, env *Env) {
@@ -144,7 +186,7 @@ func testMaxDeliver(t *testing.T, env *Env) {
 	if err := last.Nak(ctx, 0); err != nil {
 		t.Fatalf("nak at cap: %v", err)
 	}
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	fetchNone(t, env, msg.LaneNormal)
 
 	publish(t, env, sampleJob(t, "job-max-expire", msg.LaneNormal, 3))
 	for i := 1; i <= env.MaxDeliver; i++ {
@@ -152,7 +194,7 @@ func testMaxDeliver(t *testing.T, env *Env) {
 		if d.Job().TransferID != "job-max-expire" || d.NumDelivered() != uint64(i) {
 			t.Fatalf("expiry path %s #%d, want job-max-expire #%d", d.Job().TransferID, d.NumDelivered(), i)
 		}
-		env.Advance(env.AckWait)
+		env.Advance(env.AttemptWait(uint64(i)))
 	}
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	fetchNone(t, env, msg.LaneNormal)
 }

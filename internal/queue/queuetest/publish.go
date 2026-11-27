@@ -26,7 +26,7 @@ func testPublish(t *testing.T, env *Env) {
 	if err := env.PublishJob(ctx, &msg.TransferJob{}); err == nil {
 		t.Fatal("invalid job published")
 	}
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	fetchNone(t, env, msg.LaneNormal)
 
 	job := sampleJob(t, "job-dedup", msg.LaneNormal, 3)
 	publish(t, env, job)
@@ -37,7 +37,7 @@ func testPublish(t *testing.T, env *Env) {
 	}
 	ack(t, batch[0])
 	publish(t, env, job)
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	fetchNone(t, env, msg.LaneNormal)
 
 	result := sampleResult(t, job.TransferID)
 	if err := env.Broker.PublishResult(ctx, result); err != nil {

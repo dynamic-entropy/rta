@@ -36,13 +36,13 @@ func testLanes(t *testing.T, env *Env) {
 	if second.Job().TransferID != "job-high-new" {
 		t.Fatalf("second high %s", second.Job().TransferID)
 	}
-	fetchNone(t, env.Broker, msg.LaneHigh)
+	fetchNone(t, env, msg.LaneHigh)
 
 	low := fetchOne(t, env.Broker, msg.LaneLow)
 	if low.Job().TransferID != "job-low" {
 		t.Fatalf("low %s", low.Job().TransferID)
 	}
-	fetchNone(t, env.Broker, msg.LaneNormal)
+	fetchNone(t, env, msg.LaneNormal)
 	ack(t, first)
 	ack(t, second)
 	ack(t, low)

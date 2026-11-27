@@ -33,7 +33,6 @@ const (
 	requestID   = "b4d2e8f0a1c2436590ab12cd34ef5678"
 
 	fetchTimeout = 5 * time.Second
-	emptyTimeout = 50 * time.Millisecond
 )
 
 var (
@@ -181,16 +180,26 @@ func fetchOne(t *testing.T, b queue.Broker, lane msg.Lane) queue.Delivery {
 	return got[0]
 }
 
-func fetchNone(t *testing.T, b queue.Broker, lane msg.Lane) {
+func fetchNone(t *testing.T, env *Env, lane msg.Lane) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), emptyTimeout)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	got, err := b.Fetch(ctx, lane, 1)
-	if len(got) != 0 {
-		t.Fatalf("fetch %s: got %d jobs, want none", lane, len(got))
+	type result struct {
+		n   int
+		err error
 	}
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("fetch %s: %v, want deadline exceeded", lane, err)
+	ch := make(chan result, 1)
+	go func() {
+		got, err := env.Broker.Fetch(ctx, lane, 1)
+		ch <- result{len(got), err}
+	}()
+	if err := env.WaitBlocked(); err != nil {
+		t.Fatalf("fetch %s: %v", lane, err)
+	}
+	cancel()
+	got := <-ch
+	if got.n != 0 || !errors.Is(got.err, context.Canceled) {
+		t.Fatalf("fetch %s: %d jobs, err %v, want cancel with none", lane, got.n, got.err)
 	}
 }
 

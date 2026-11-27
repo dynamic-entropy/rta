@@ -44,7 +44,42 @@ var (
 
 	// ErrBadLane means the lane is not high, normal, or low.
 	ErrBadLane = errors.New("queue: unknown lane")
+
+	// ErrNoResponders means a token request found nobody listening.
+	// Core NATS returns this immediately when the responder queue group
+	// has no member. It is not a context timeout.
+	ErrNoResponders = errors.New("queue: no responders")
 )
+
+// CancelOp is one step in a cancel watch.
+type CancelOp int
+
+const (
+	// CancelPut is a new or replaced tombstone.
+	CancelPut CancelOp = iota + 1
+	// CancelDelete removes one tombstone.
+	CancelDelete
+	// CancelPurge removes a tombstone because its TTL elapsed or it was purged.
+	CancelPurge
+	// CancelSnapshotDone marks the end of the initial replay.
+	// It is sent after the latest value of every key that existed when
+	// the watch started, and also when the bucket was empty.
+	CancelSnapshotDone
+)
+
+// CancelEvent is one record from WatchCancels.
+//
+// Key, Value, and Revision describe a put, delete, or purge. Value is
+// nil for delete and purge. A CancelSnapshotDone event has an empty key
+// and a zero revision; it is the end-of-initial-data marker. Replay is
+// the latest value of each key, not the history. Order across keys is
+// not guaranteed. Order for a single key follows the bucket sequence.
+type CancelEvent struct {
+	Op       CancelOp
+	Key      string
+	Value    *msg.Cancel
+	Revision uint64
+}
 
 // Delivery is one attempt to run a job.
 //
@@ -60,8 +95,9 @@ type Delivery interface {
 	// out, including this attempt. The first delivery is 1.
 	NumDelivered() uint64
 
-	// InProgress extends the lease by one AckWait measured from now.
-	// It is the heartbeat. It does not add to whatever time is left.
+	// InProgress resets the lease to one AckWait measured from now.
+	// It is the heartbeat. The reset is AckWait even when BackOff
+	// scheduled the original lease.
 	InProgress(ctx context.Context) error
 
 	// Ack records a confirmed acknowledgement. The job is not delivered
@@ -69,10 +105,12 @@ type Delivery interface {
 	// means this attempt was already finished.
 	Ack(ctx context.Context) error
 
-	// Nak returns the job to its lane after delay. A zero delay makes it
-	// eligible immediately. This is the design's Release and JetStream's
-	// NakWithDelay. Once the job has been delivered MaxDeliver times, Nak
-	// terminates it instead of queueing it again.
+	// Nak returns the job for redelivery after delay. A zero delay makes
+	// it eligible immediately, ahead of jobs that have never been
+	// delivered. The delay is the caller's; it is not the BackOff
+	// schedule. This is the design's Release and JetStream's NakWithDelay.
+	// Once the job has been delivered MaxDeliver times, Nak terminates it
+	// instead of queueing it again.
 	Nak(ctx context.Context, delay time.Duration) error
 
 	// Term stops redelivery. The job will not be fetched again.
@@ -82,8 +120,17 @@ type Delivery interface {
 // Broker is how an agent talks to the durable queue.
 //
 // Fetch is lane-aware: the caller chooses the priority lane, and the
-// broker does not pull work from the others. Within a lane, jobs stay in
-// publish order, which is the order a JetStream work queue preserves.
+// broker does not pull work from the others. Never-delivered jobs in a
+// lane stay in publish order. A due retry, from Nak or from lease
+// expiry, is served before any of those. That is the JetStream
+// redelivery queue: it is drained before a new stream message.
+//
+// The lease on attempt n is BackOff[n-1] when the broker is configured
+// with the design BackOff of 30s, 2m, 5m, and the last entry repeats.
+// With no BackOff the lease is AckWait. Expiry redelivers when that
+// lease elapses. Spacing between explicit naks is the delay passed to
+// Nak, not BackOff.
+//
 // PublishResult, WatchCancels, IsCancelled, and the state methods are the
 // rest of the design's broker, plus compare-and-swap and token refresh.
 type Broker interface {
@@ -99,9 +146,10 @@ type Broker interface {
 	// not create a second result.
 	PublishResult(ctx context.Context, result *msg.TransferResult) error
 
-	// WatchCancels replays cancels stored before the call, then delivers
-	// each later put. The channel closes when ctx ends or the broker closes.
-	WatchCancels(ctx context.Context) (<-chan msg.Cancel, error)
+	// WatchCancels replays the latest cancel for each key, then sends
+	// CancelSnapshotDone, then delivers later puts, deletes, and purges.
+	// The channel closes when ctx ends or the broker closes.
+	WatchCancels(ctx context.Context) (<-chan CancelEvent, error)
 
 	// IsCancelled reports whether a cancel tombstone exists for transferID.
 	IsCancelled(ctx context.Context, transferID string) (bool, error)
@@ -111,7 +159,9 @@ type Broker interface {
 	GetState(ctx context.Context, transferID string) (State, uint64, error)
 
 	// SetState stores state under transferID, replacing any value, and
-	// returns the new revision. The first write is revision 1.
+	// returns the new revision. Revisions are the bucket sequence: each
+	// successful write is strictly greater than the previous revision of
+	// that bucket, and a second key can make the next number skip.
 	SetState(ctx context.Context, transferID string, state State) (uint64, error)
 
 	// CASState stores state when the current revision equals revision.
@@ -122,8 +172,10 @@ type Broker interface {
 	CASState(ctx context.Context, transferID string, state State, revision uint64) (uint64, error)
 
 	// RequestToken sends a token request and waits for the reply.
-	// The context bounds the wait. The request and the reply are
-	// validated with msg.Encode.
+	// The context bounds the wait when a responder is registered.
+	// With nobody listening it returns ErrNoResponders immediately.
+	// An already-canceled context returns ctx.Err() before that.
+	// The request and the reply are validated with msg.Encode.
 	RequestToken(ctx context.Context, req *msg.TokenRequest) (*msg.TokenReply, error)
 
 	// Close releases the broker. It is safe to call more than once.
