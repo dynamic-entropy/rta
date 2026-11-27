@@ -158,6 +158,8 @@ is the contract memq passes; the JetStream broker will run it too.
 Jobs, results, cancels, and token messages go through `msg.Encode`.
 `internal/tpc/perfmarker` parses the performance-marker stream on a
 TPC 202 response.
+`internal/httpclient` pools one transport per storage endpoint, loads
+the IGTF CA directory, and dials with the configured IP preference.
 
 The schemas in `schema/v1` are the wire contract, and
 `schema/v1/examples` holds the design examples. Other packages are
