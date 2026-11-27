@@ -35,7 +35,7 @@ var cancelKeys = []string{"v", "transfer_id", "request_id", "reason", "issued_at
 
 // ParseCancel decodes a Cancel. Unknown fields are ignored.
 func ParseCancel(data []byte) (*Cancel, error) {
-	data = foldIntegerFractions(data)
+	data = prepareWire(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err

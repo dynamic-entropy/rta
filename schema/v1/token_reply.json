@@ -18,6 +18,7 @@
           "pattern": "^\\S+$",
           "description": "Fresh bearer token. Do not log it."
         },
+        "error": false,
         "exp": {
           "type": "integer",
           "minimum": 1,
@@ -34,6 +35,8 @@
         "v": {
           "const": 1
         },
+        "token": false,
+        "exp": false,
         "error": {
           "type": "object",
           "additionalProperties": true,

@@ -16,9 +16,12 @@ package msg
 
 import (
 	"encoding/json"
+	"log/slog"
 	"maps"
+	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -158,8 +161,8 @@ func (f File) validate(mode ChecksumMode, algo string) error {
 	}
 	for _, name := range slices.Sorted(maps.Keys(f.Checksums)) {
 		path := "file.checksums." + name
-		if !isAlgo(name) {
-			return fieldErr(path, "algorithm must match [a-z][a-z0-9]*")
+		if !allowedChecksumAlgo(name) {
+			return fieldErr(path, "must be adler32, md5, sha256, or crc32")
 		}
 		if reason := digestReason(name, f.Checksums[name]); reason != "" {
 			return fieldErr(path, reason)
@@ -193,8 +196,8 @@ func (o Options) validate() error {
 	if err := o.ChecksumMode.validate(); err != nil {
 		return err
 	}
-	if !isAlgo(o.ChecksumAlgo) {
-		return fieldErr("options.checksum_algo", "algorithm must match [a-z][a-z0-9]*")
+	if !allowedChecksumAlgo(o.ChecksumAlgo) {
+		return fieldErr("options.checksum_algo", "must be adler32, md5, sha256, or crc32")
 	}
 	if err := o.CopyMode.validate("options.copy_mode"); err != nil {
 		return err
@@ -255,7 +258,7 @@ var optionKeys = []string{
 
 // ParseTransferJob decodes a TransferJob. Unknown fields are ignored.
 func ParseTransferJob(data []byte) (*TransferJob, error) {
-	data = foldIntegerFractions(data)
+	data = prepareWire(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err
@@ -431,6 +434,34 @@ func (j *TransferJob) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// LogValue is the slog form. It redacts every bearer token and does not
+// call MarshalJSON, which is the on-wire encoding and still contains them.
+// The JSON handler prefers LogValue over MarshalJSON.
+func (j TransferJob) LogValue() slog.Value {
+	src := make([]slog.Attr, len(j.Sources))
+	for i := range j.Sources {
+		src[i] = slog.Attr{Key: strconv.Itoa(i), Value: j.Sources[i].LogValue()}
+	}
+	return slog.GroupValue(
+		slog.Int("v", j.Version),
+		slog.String("transfer_id", j.TransferID),
+		slog.String("request_id", j.RequestID),
+		slog.Int64("attempt", j.Attempt),
+		slog.String("vo", j.VO),
+		slog.String("activity", j.Activity),
+		slog.Int64("priority", j.Priority),
+		slog.String("lane", string(j.Lane)),
+		slog.Time("created_at", j.CreatedAt),
+		slog.Time("expires_at", j.ExpiresAt),
+		slog.Attr{Key: "sources", Value: slog.GroupValue(src...)},
+		slog.Attr{Key: "destination", Value: j.Destination.LogValue()},
+		slog.String("file_scope", j.File.Scope),
+		slog.String("file_name", j.File.Name),
+		slog.Int64("file_size", j.File.Size),
+		slog.Any("metadata", j.Metadata),
+	)
+}
+
 // MarshalJSON validates j and encodes it.
 func (j *TransferJob) MarshalJSON() ([]byte, error) {
 	if j == nil {
@@ -439,5 +470,30 @@ func (j *TransferJob) MarshalJSON() ([]byte, error) {
 	if err := j.Validate(); err != nil {
 		return nil, err
 	}
-	return marshalValue(jobWire(*j))
+	wire := jobWire(*j)
+	// slog's JSON handler encodes a surrounding struct with encoding/json,
+	// which calls MarshalJSON and would otherwise publish the bearer tokens.
+	// A direct marshal, including msg.Marshal, is not on that stack and keeps them.
+	if loggingFromSlog() {
+		for i := range wire.Sources {
+			wire.Sources[i].Token = "redacted"
+		}
+		wire.Destination.Token = "redacted"
+	}
+	return marshalValue(wire)
+}
+
+func loggingFromSlog() bool {
+	var pcs [24]uintptr
+	n := runtime.Callers(2, pcs[:])
+	frames := runtime.CallersFrames(pcs[:n])
+	for {
+		frame, more := frames.Next()
+		if strings.HasPrefix(frame.Function, "log/slog.") {
+			return true
+		}
+		if !more {
+			return false
+		}
+	}
 }

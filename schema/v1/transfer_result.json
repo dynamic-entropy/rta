@@ -231,8 +231,7 @@
       "required": ["algo"],
       "properties": {
         "algo": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9]*$"
+          "enum": ["adler32", "md5", "sha256", "crc32"]
         },
         "source": {
           "type": "string",
@@ -267,6 +266,30 @@
             "properties": {
               "source": { "pattern": "^$|^[0-9a-f]{32}$" },
               "destination": { "pattern": "^$|^[0-9a-f]{32}$" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "algo": { "const": "sha256" } },
+            "required": ["algo"]
+          },
+          "then": {
+            "properties": {
+              "source": { "pattern": "^$|^[0-9a-f]{64}$" },
+              "destination": { "pattern": "^$|^[0-9a-f]{64}$" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "algo": { "const": "crc32" } },
+            "required": ["algo"]
+          },
+          "then": {
+            "properties": {
+              "source": { "pattern": "^$|^[0-9a-f]{8}$" },
+              "destination": { "pattern": "^$|^[0-9a-f]{8}$" }
             }
           }
         }
@@ -336,8 +359,7 @@
           "description": "Byte size. RAH-22 maps this to file_size for the FTS overwrite helpers. The wire name stays size."
         },
         "checksum_type": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9]*$"
+          "enum": ["adler32", "md5", "sha256", "crc32"]
         },
         "checksum_value": {
           "type": "string",
@@ -359,6 +381,20 @@
             "required": ["checksum_type"]
           },
           "then": { "properties": { "checksum_value": { "pattern": "^[0-9a-f]{32}$" } } }
+        },
+        {
+          "if": {
+            "properties": { "checksum_type": { "const": "sha256" } },
+            "required": ["checksum_type"]
+          },
+          "then": { "properties": { "checksum_value": { "pattern": "^[0-9a-f]{64}$" } } }
+        },
+        {
+          "if": {
+            "properties": { "checksum_type": { "const": "crc32" } },
+            "required": ["checksum_type"]
+          },
+          "then": { "properties": { "checksum_value": { "pattern": "^[0-9a-f]{8}$" } } }
         }
       ]
     }

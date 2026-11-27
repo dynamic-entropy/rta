@@ -376,7 +376,7 @@ var resultKeys = []string{
 
 // ParseTransferResult decodes a TransferResult. Unknown fields are ignored.
 func ParseTransferResult(data []byte) (*TransferResult, error) {
-	data = foldIntegerFractions(data)
+	data = prepareWire(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err

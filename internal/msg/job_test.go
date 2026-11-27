@@ -468,7 +468,7 @@ func TestTransferJobChecksumOrderIsStable(t *testing.T) {
 		t.Fatal(err)
 	}
 	job.File.Checksums["md5"] = "0123456789abcdef0123456789abcdef"
-	job.File.Checksums["sha256"] = "0123456789abcdef"
+	job.File.Checksums["sha256"] = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	a := mustMarshal(t, job)
 	b := mustMarshal(t, job)
 	if !bytes.Equal(a, b) {

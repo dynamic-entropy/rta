@@ -154,13 +154,14 @@ func TestTokensAreRedacted(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := string(job.Sources[0].Token)
-	if token == "" || token == "redacted" {
-		t.Fatal("fixture token missing")
+	if token == "" || token == "redacted" || !strings.Contains(string(mustMarshal(t, job)), token) {
+		t.Fatal("wire encoding dropped the token")
 	}
 	ep := job.Sources[0]
-	var log bytes.Buffer
-	slog.New(slog.NewTextHandler(&log, nil)).Info("job", "job", job, "ep", ep, "reply", reply)
-	for _, rendered := range []string{
+	type nest struct {
+		Job *TransferJob
+	}
+	rendered := []string{
 		fmt.Sprintf("%v", job),
 		fmt.Sprintf("%+v", job),
 		fmt.Sprintf("%#v", job),
@@ -172,15 +173,49 @@ func TestTokensAreRedacted(t *testing.T) {
 		fmt.Sprintf("%#v", reply),
 		fmt.Sprintf("%v", ep.Token),
 		fmt.Sprintf("%#v", ep.Token),
-		log.String(),
-	} {
-		if strings.Contains(rendered, token) || strings.Contains(rendered, string(reply.Token)) {
-			t.Fatalf("token leaked: %s", rendered)
+		fmt.Sprintf("%#v", nest{Job: job}),
+	}
+	var text, js bytes.Buffer
+	textLog := slog.New(slog.NewTextHandler(&text, nil))
+	jsonLog := slog.New(slog.NewJSONHandler(&js, nil))
+	args := []any{
+		"job", job,
+		"ep", ep,
+		"reply", reply,
+		"token", ep.Token,
+		"group", slog.GroupValue(slog.Any("job", job)),
+		"nest", nest{Job: job},
+	}
+	textLog.Info("redact", args...)
+	jsonLog.Info("redact", args...)
+	rendered = append(rendered, text.String(), js.String())
+	for _, line := range rendered {
+		if strings.Contains(line, token) || strings.Contains(line, string(reply.Token)) {
+			t.Fatalf("token leaked: %s", line)
 		}
 	}
-	encoded := mustMarshal(t, job)
-	if !bytes.Contains(encoded, []byte(token)) {
-		t.Fatal("json dropped the token")
+}
+
+func TestMetadataFractionIsNotFolded(t *testing.T) {
+	t.Parallel()
+	raw := bytes.Replace(example(t, "transfer_job.json"), []byte(`"metadata": {}`), []byte(`"metadata": {"n":1.0,"q":"a&b"}`), 1)
+	job, err := ParseTransferJob(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"n":1.0,"q":"a&b"}`
+	if string(job.Metadata) != want {
+		t.Fatalf("metadata folded: %s", job.Metadata)
+	}
+	encoded, err := Marshal(job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(encoded, []byte(want)) {
+		t.Fatalf("metadata rewritten: %s", encoded)
+	}
+	if job.Version != 1 || job.Priority != 3 {
+		t.Fatalf("numeric fields v=%d priority=%d", job.Version, job.Priority)
 	}
 }
 
@@ -278,6 +313,10 @@ func TestSchemaAndGoAgree(t *testing.T) {
 		{name: "expires before created", mutate: func(obj map[string]any) {
 			obj["expires_at"] = "2026-11-27T08:00:00Z"
 		}, goOnly: true},
+		{name: "sha256 missing from checksums", mutate: func(obj map[string]any) {
+			jobOptions(obj)["checksum_algo"] = "sha256"
+		}},
+		{name: "priority exponent", raw: strings.Replace(string(base), `"priority": 3`, `"priority": 3e0`, 1)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -302,6 +341,52 @@ func TestSchemaAndGoAgree(t *testing.T) {
 		})
 	}
 }
+
+func TestEverySchemaAgreesWithGo(t *testing.T) {
+	t.Parallel()
+	job := example(t, "transfer_job.json")
+	result := example(t, "transfer_result.json")
+	cancel := example(t, "cancel.json")
+	request := example(t, "token_request.json")
+	reply := example(t, "token_reply.json")
+	replyErr := example(t, "token_reply_error.json")
+	cases := []struct {
+		name   string
+		schema string
+		data   []byte
+		parse  func([]byte) error
+	}{
+		{"job example", "transfer_job.json", job, parseJobErr},
+		{"result example", "transfer_result.json", result, parseResultErr},
+		{"result bad state", "transfer_result.json", mutate(t, result, func(obj map[string]any) { obj["state"] = "NOPE" }), parseResultErr},
+		{"cancel example", "cancel.json", cancel, parseCancelErr},
+		{"cancel bad id", "cancel.json", mutate(t, cancel, func(obj map[string]any) { obj["transfer_id"] = "abc.def*" }), parseCancelErr},
+		{"token request example", "token_request.json", request, parseRequestErr},
+		{"token request audience", "token_request.json", mutate(t, request, func(obj map[string]any) { obj["audience"] = "https://se.example" }), parseRequestErr},
+		{"token reply example", "token_reply.json", reply, parseReplyErr},
+		{"token reply error example", "token_reply.json", replyErr, parseReplyErr},
+		{"token reply note", "token_reply.json", mutate(t, reply, func(obj map[string]any) { obj["note"] = "later" }), parseReplyErr},
+		{"success with null error", "token_reply.json", mutate(t, reply, func(obj map[string]any) { obj["error"] = nil }), parseReplyErr},
+		{"error reply with exp", "token_reply.json", mutate(t, replyErr, func(obj map[string]any) { obj["exp"] = 10 }), parseReplyErr},
+		{"error reply with empty token", "token_reply.json", mutate(t, replyErr, func(obj map[string]any) { obj["token"] = "" }), parseReplyErr},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			schemaErr := schemaError(t, compileSchema(t, tc.schema), tc.data)
+			goErr := tc.parse(tc.data)
+			if (schemaErr == nil) != (goErr == nil) {
+				t.Fatalf("schema %v go %v\n%s", schemaErr, goErr, tc.data)
+			}
+		})
+	}
+}
+
+func parseJobErr(b []byte) error     { _, err := ParseTransferJob(b); return err }
+func parseResultErr(b []byte) error  { _, err := ParseTransferResult(b); return err }
+func parseCancelErr(b []byte) error  { _, err := ParseCancel(b); return err }
+func parseRequestErr(b []byte) error { _, err := ParseTokenRequest(b); return err }
+func parseReplyErr(b []byte) error   { _, err := ParseTokenReply(b); return err }
 
 func schemaError(t *testing.T, sch interface{ Validate(any) error }, data []byte) error {
 	t.Helper()

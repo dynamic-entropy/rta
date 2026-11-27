@@ -59,7 +59,7 @@ var tokenRequestKeys = []string{
 
 // ParseTokenRequest decodes a TokenRequest. Unknown fields are ignored.
 func ParseTokenRequest(data []byte) (*TokenRequest, error) {
-	data = foldIntegerFractions(data)
+	data = prepareWire(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err
@@ -183,7 +183,7 @@ type tokenReplyWire TokenReply
 
 // ParseTokenReply decodes a TokenReply. Unknown fields are ignored.
 func ParseTokenReply(data []byte) (*TokenReply, error) {
-	data = foldIntegerFractions(data)
+	data = prepareWire(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err
@@ -295,5 +295,9 @@ func (r *TokenReply) MarshalJSON() ([]byte, error) {
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-	return marshalValue(tokenReplyWire(*r))
+	wire := tokenReplyWire(*r)
+	if loggingFromSlog() {
+		wire.Token = "redacted"
+	}
+	return marshalValue(wire)
 }

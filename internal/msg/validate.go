@@ -177,12 +177,23 @@ func isLowerHex(s string) bool {
 
 // digestWidth is the canonical lowercase hex length for algorithms whose
 // Rucio column is fixed width. adler32 is String(8) and md5 is String(32).
+func allowedChecksumAlgo(s string) bool {
+	switch s {
+	case "adler32", "md5", "sha256", "crc32":
+		return true
+	default:
+		return false
+	}
+}
+
 func digestWidth(algo string) (int, bool) {
 	switch algo {
-	case "adler32":
+	case "adler32", "crc32":
 		return 8, true
 	case "md5":
 		return 32, true
+	case "sha256":
+		return 64, true
 	default:
 		return 0, false
 	}

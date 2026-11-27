@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/dynamic-entropy/rta/schema/v1/transfer_job.json",
   "title": "TransferJob",
-  "description": "One HTTPS or WebDAV third-party copy. Published on rta.v1.jobs.<lane>.<vo>.<dst_rse> with Nats-Msg-Id equal to transfer_id. Unknown properties are allowed so an older reader accepts a newer optional field. Writers, including the Go encoder, emit only the properties listed here. expires_at must be after created_at; JSON Schema cannot compare instants across offsets, so that check is Go-only.",
+  "description": "One HTTPS or WebDAV third-party copy. Published on rta.v1.jobs.<lane>.<vo>.<dst_rse> with Nats-Msg-Id equal to transfer_id. Unknown properties are allowed so an older reader accepts a newer optional field. Writers, including the Go encoder, emit only the properties listed here. JSON numbers that are integers, including 1.0 and 3e0, are accepted and Go rewrites them to canonical integers. Metadata bytes are not rewritten. expires_at must be after created_at; JSON Schema cannot compare instants across offsets, so that check is Go-only.",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -159,6 +159,54 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "options": {
+            "type": "object",
+            "properties": {
+              "checksum_mode": { "enum": ["source", "target", "both"] },
+              "checksum_algo": { "const": "sha256" }
+            },
+            "required": ["checksum_mode", "checksum_algo"]
+          }
+        },
+        "required": ["options"]
+      },
+      "then": {
+        "properties": {
+          "file": {
+            "properties": {
+              "checksums": { "required": ["sha256"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "options": {
+            "type": "object",
+            "properties": {
+              "checksum_mode": { "enum": ["source", "target", "both"] },
+              "checksum_algo": { "const": "crc32" }
+            },
+            "required": ["checksum_mode", "checksum_algo"]
+          }
+        },
+        "required": ["options"]
+      },
+      "then": {
+        "properties": {
+          "file": {
+            "properties": {
+              "checksums": { "required": ["crc32"] }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -228,23 +276,16 @@
         "checksums": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[a-z][a-z0-9]*$"
+            "enum": ["adler32", "md5", "sha256", "crc32"]
           },
           "patternProperties": {
-            "^adler32$": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{8}$"
-            },
-            "^md5$": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{32}$"
-            }
+            "^adler32$": { "type": "string", "pattern": "^[0-9a-f]{8}$" },
+            "^crc32$": { "type": "string", "pattern": "^[0-9a-f]{8}$" },
+            "^md5$": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+            "^sha256$": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
           },
-          "additionalProperties": {
-            "type": "string",
-            "pattern": "^[0-9a-f]+$"
-          },
-          "description": "Lowercase Rucio checksum names (adler32, md5), not the FTS bulk string ADLER32:hex. adler32 is exactly 8 lowercase hex digits and md5 is exactly 32, zero-padded. Empty when checksum_mode is none and the file has no digest. When checksum_mode is source, target, or both, checksum_algo must be a key in this object."
+          "additionalProperties": false,
+          "description": "Keys are the lowercase Rucio names adler32, md5, sha256, and crc32, not the FTS bulk string ADLER32:hex. Widths are 8, 32, 64, and 8 lowercase hex digits. Empty when checksum_mode is none. Otherwise checksum_algo must be one of these keys."
         }
       }
     },
@@ -271,9 +312,8 @@
           "description": "Which sides are checked against file.checksums. none skips verification. This matches FTS verify_checksum, including none when a site disables it. strict_copy is separate and skips the whole pre/post sequence."
         },
         "checksum_algo": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9]*$",
-          "description": "Lowercase Rucio algorithm name. When checksum_mode is not none, this must be a key of file.checksums. It is not the uppercased FTS bulk form."
+          "enum": ["adler32", "md5", "sha256", "crc32"],
+          "description": "One of adler32, md5, sha256, crc32. When checksum_mode is not none, this must be a key of file.checksums."
         },
         "overwrite": {
           "type": "boolean",

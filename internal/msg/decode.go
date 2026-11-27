@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"math/big"
 	"strconv"
 )
 
@@ -101,70 +102,78 @@ func hasKey(obj map[string]json.RawMessage, key string) bool {
 	return ok
 }
 
-// foldIntegerFractions rewrites JSON numbers whose fraction is all zeros
-// (1.0, 3.0) to integers. JSON Schema treats those as integers. A fraction
-// that is not all zeros, and exponents, are left for the decoder to reject.
-func foldIntegerFractions(data []byte) []byte {
-	var b bytes.Buffer
-	b.Grow(len(data))
-	inString := false
-	escaped := false
-	for i := 0; i < len(data); {
-		c := data[i]
-		if inString {
-			b.WriteByte(c)
-			switch {
-			case escaped:
-				escaped = false
-			case c == '\\':
-				escaped = true
-			case c == '"':
-				inString = false
-			}
-			i++
-			continue
+// prepareWire rewrites integer-valued JSON numbers (1.0, 3e0, 1e2) to
+// canonical integers so Go accepts what JSON Schema accepts. The raw
+// metadata value is copied unchanged.
+func prepareWire(data []byte) []byte {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return data
+	}
+	folded := foldValue(json.RawMessage(trimmed))
+	if len(folded) == 0 {
+		return data
+	}
+	return folded
+}
+
+func foldValue(raw json.RawMessage) json.RawMessage {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 {
+		return raw
+	}
+	switch raw[0] {
+	case '{':
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &obj); err != nil {
+			return raw
 		}
-		if c == '"' {
-			inString = true
-			b.WriteByte(c)
-			i++
-			continue
-		}
-		if c == '-' || (c >= '0' && c <= '9') {
-			start := i
-			if data[i] == '-' {
-				i++
-			}
-			intStart := i
-			for i < len(data) && data[i] >= '0' && data[i] <= '9' {
-				i++
-			}
-			if i == intStart {
-				b.WriteByte(data[start])
+		out := make(map[string]json.RawMessage, len(obj))
+		for key, val := range obj {
+			if key == "metadata" {
+				out[key] = val
 				continue
 			}
-			if i < len(data) && data[i] == '.' {
-				frac := i + 1
-				zeros := frac < len(data)
-				for frac < len(data) && data[frac] >= '0' && data[frac] <= '9' {
-					if data[frac] != '0' {
-						zeros = false
-					}
-					frac++
-				}
-				if zeros && frac > i+1 && (frac >= len(data) || (data[frac] != 'e' && data[frac] != 'E')) {
-					b.Write(data[start:i])
-					i = frac
-					continue
-				}
-			}
-			b.Write(data[start:i])
-			continue
+			out[key] = foldValue(val)
 		}
-		b.WriteByte(c)
-		i++
+		encoded, err := marshalValue(out)
+		if err != nil {
+			return raw
+		}
+		return encoded
+	case '[':
+		var items []json.RawMessage
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return raw
+		}
+		for i := range items {
+			items[i] = foldValue(items[i])
+		}
+		encoded, err := marshalValue(items)
+		if err != nil {
+			return raw
+		}
+		return encoded
+	default:
+		if raw[0] == '-' || (raw[0] >= '0' && raw[0] <= '9') {
+			return foldNumber(raw)
+		}
+		return raw
 	}
-	return b.Bytes()
+}
+
+// foldNumber rewrites a JSON number that is an integer to its decimal form.
+// 3.5 and non-integers are left unchanged so the struct decoder rejects them.
+func foldNumber(raw json.RawMessage) json.RawMessage {
+	f, _, err := big.ParseFloat(string(raw), 10, 256, big.ToNearestEven)
+	if err != nil || !f.IsInt() {
+		return raw
+	}
+	i, acc := f.Int(nil)
+	if acc != big.Exact || !i.IsInt64() {
+		return raw
+	}
+	return json.RawMessage(i.String())
 }
 
 // marshalValue encodes v without HTML escaping. encoding/json.Marshal
