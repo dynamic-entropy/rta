@@ -1,0 +1,8 @@
+/bin/
+/rta
+/.tools/
+
+*.test
+*.out
+coverage.txt
+coverage.html
