@@ -82,10 +82,13 @@ builder_args=()
 if [[ -n ${BUILDX_BUILDER:-} ]]; then
   builder_args+=("$BUILDX_BUILDER")
 fi
-driver=$(docker buildx inspect "${builder_args[@]}" | awk '/^Driver:/ { print $2; exit }')
+# Capture inspect fully. Piping it into awk that exits early delivers SIGPIPE
+# and, with pipefail, fails the build before any image is produced.
+inspect=$(docker buildx inspect "${builder_args[@]}")
+driver=$(printf '%s\n' "$inspect" | awk '/^Driver:/ { print $2; exit }')
 if [[ $driver != docker-container ]]; then
   echo "multi-arch export needs a docker-container builder (current: ${driver:-unknown})." >&2
-  echo "docker buildx create --name rta-multi --driver docker-container --use" >&2
+  printf '%s\n' "$inspect" >&2
   exit 1
 fi
 
