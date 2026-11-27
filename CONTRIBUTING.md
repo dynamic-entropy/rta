@@ -32,9 +32,10 @@ runs `nats server report jetstream` inside `nats-box` and checks that the
 meta group has 3 peers and a leader.
 
 The cluster config under `deploy/dev/` is for local development: plaintext
-on the Compose network, host ports on `127.0.0.1` only, system login
-`sys` / `dev-sys-pass` (bcrypt in the config), and anonymous clients
-mapped to the `RTA` account. Production terminates TLS and encrypts
+on the Compose network, host ports on `127.0.0.1` only. JetStream clients
+log in as `rta` / `dev-rta-pass`. The system login is `sys` /
+`dev-sys-pass`. Both passwords are bcrypt in the config. A connection
+with no credentials is rejected. Production terminates TLS and encrypts
 JetStream at rest.
 
 ## Pull requests

@@ -11,7 +11,7 @@ RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false \
     -o /out/rta ./cmd/rta
 
 FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
-RUN apk add --no-cache ca-certificates \
+RUN apk add --no-cache 'ca-certificates=20261020-r0' \
     && adduser -D -u 65532 rta
 COPY --from=build /out/rta /usr/local/bin/rta
 COPY LICENSE NOTICE /usr/local/share/rta/

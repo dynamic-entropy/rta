@@ -4,8 +4,9 @@
 set -eu
 
 server="${NATS_URL:-nats://nats-1:4222}"
-# Development system account. The password matches deploy/dev/nats.conf,
-# where it is stored as a bcrypt hash.
+# The nats-box context is the RTA user. This report needs the system
+# account, so these flags override that context. The password matches
+# the bcrypt hash in deploy/dev/nats.conf.
 user="${NATS_USER:-sys}"
 password="${NATS_PASSWORD:-dev-sys-pass}"
 

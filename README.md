@@ -48,12 +48,19 @@ Once the cluster is up, the nodes are reachable on the host:
 | nats-3 | `nats://127.0.0.1:4224` | `http://127.0.0.1:8224` |
 
 Inside Compose the client URLs are `nats://nats-1:4222`,
-`nats://nats-2:4222`, and `nats://nats-3:4222`. A client that presents
-no credentials joins the `RTA` account, which has JetStream enabled.
-Host ports are bound to `127.0.0.1` only.
+`nats://nats-2:4222`, and `nats://nats-3:4222`. Host ports are bound
+to `127.0.0.1` only. A connection with no credentials is rejected.
+JetStream clients use `rta` / `dev-rta-pass`. `nats-box` selects a
+context named `rta` with that login, so `nats` inside the box does
+not need extra flags:
 
-`make dev-smoke` runs the JetStream report from `nats-box`. The same
-command, with the dev system login `sys` / `dev-sys-pass`:
+```bash
+docker compose -f deploy/dev/docker-compose.yml exec nats-box \
+  nats stream add DEMO --subjects demo --storage file --replicas 3 --defaults
+```
+
+`make dev-smoke` runs the JetStream report from `nats-box` as the
+system user `sys` / `dev-sys-pass`:
 
 ```bash
 docker compose -f deploy/dev/docker-compose.yml exec nats-box \
