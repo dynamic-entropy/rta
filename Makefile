@@ -14,6 +14,8 @@ GOLANGCI_LINT := $(TOOLS)/golangci-lint-v$(GOLANGCI_LINT_VERSION)
 
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
+# Commit time, not wall clock, so image metadata does not change on rebuild.
+SOURCE_DATE_EPOCH := $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
 
 .DEFAULT_GOAL := build
 
@@ -63,8 +65,18 @@ dev-smoke:
 compose-up: dev-up
 compose-down: dev-down
 
+# type=docker with rewrite-timestamp cannot also unpack on BuildKit, so write
+# a tar and load it. name= keeps the tag the tar is imported under.
 image:
-	docker build --load --build-arg VERSION='$(VERSION)' -t '$(IMAGE)' .
+	mkdir -p bin
+	rm -f bin/image.tar
+	docker build \
+		--build-arg VERSION='$(VERSION)' \
+		--build-arg SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)' \
+		--provenance=false \
+		--output type=docker,rewrite-timestamp=true,name='$(IMAGE)',dest='bin/image.tar' \
+		.
+	docker load -i bin/image.tar
 
 # image-verify builds bin/rta and the local image and checks they report the
 # same version. The image must also keep the pinned CA bundle and the
@@ -76,12 +88,13 @@ image-verify: build image
 	docker image inspect --format '{{.Config.User}}' '$(IMAGE)' | grep -qx rta
 	docker run --rm --network none --entrypoint /usr/bin/id '$(IMAGE)' | grep -qx 'uid=65532(rta) gid=65532(rta) groups=65532(rta)'
 	docker run --rm --network none --user root --entrypoint /bin/sh '$(IMAGE)' -c '\
-		awk -F: '\''$$1=="rta" && $$2=="!" { found=1 } END { exit !found }'\'' /etc/shadow && \
+		awk -F: '\''$$1=="rta" && $$2=="!" && $$3=="0" { found=1 } END { exit !found }'\'' /etc/shadow && \
 		stat -c %a /etc/shadow | grep -Eq ".0$$"'
 	docker run --rm --network none --entrypoint /bin/sh '$(IMAGE)' -c '\
 		grep -qx "rta:x:65532:65532::/home/rta:/bin/sh" /etc/passwd && \
 		grep -qx "rta:x:65532:" /etc/group && \
-		test -d /home/rta && \
+		test "$$(stat -c %u:%g /home/rta)" = 65532:65532 && \
+		touch /home/rta/write-test && rm /home/rta/write-test && \
 		test -s /etc/ssl/certs/ca-certificates.crt && \
 		test -s /etc/ssl/cert.pem && \
 		test -s /usr/share/ca-certificates/mozilla/ISRG_Root_X1.crt && \
@@ -97,6 +110,7 @@ image-cross:
 		--platform '$(PLATFORM)' \
 		--target binary \
 		--build-arg VERSION='$(VERSION)' \
+		--build-arg SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)' \
 		--provenance=false \
 		--output type=local,dest='$(CROSS_OUT)/' \
 		.
@@ -110,7 +124,7 @@ image-cross-check:
 # image-index writes an OCI layout for both platforms, including SBOM and
 # provenance, and checks the binaries inside it. It does not push.
 image-index:
-	VERSION='$(VERSION)' PLATFORMS='$(PLATFORMS)' \
+	VERSION='$(VERSION)' SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)' PLATFORMS='$(PLATFORMS)' \
 		bash scripts/image-buildx.sh index '$(INDEX_OUT)'
 	python3 scripts/image-check.py index '$(INDEX_OUT)' '$(VERSION)'
 
@@ -118,7 +132,7 @@ image-index:
 # ghcr.io/dynamic-entropy/rta:<tag> reference per line.
 image-publish:
 	@test -n '$(TAGS_FILE)'
-	VERSION='$(VERSION)' PLATFORMS='$(PLATFORMS)' \
+	VERSION='$(VERSION)' SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)' PLATFORMS='$(PLATFORMS)' \
 		bash scripts/image-buildx.sh push '$(TAGS_FILE)'
 
 image-tags-test:

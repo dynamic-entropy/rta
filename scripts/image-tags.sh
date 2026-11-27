@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Print the image references to publish for GITHUB_SHA and GITHUB_REF,
-# one per line. The full commit sha is always included. master also gets
-# the edge tag. A semver git tag vX.Y.Z (optional pre-release) is published
-# under that name and does not move edge.
+# Print the image references baked by a publish, one per line.
+# The full commit sha is always included. A semver git tag vX.Y.Z
+# (optional pre-release) is included too. :edge is not: a separate job
+# moves that tag, and only while this commit is still master's tip.
 set -euo pipefail
 
 # shellcheck source=scripts/image-lib.sh
@@ -17,9 +17,12 @@ if [[ ! $sha =~ ^[0-9a-f]{40}$ ]]; then
   exit 1
 fi
 
+sha_ref="${image_repo}:${sha}"
+image_ref_ok "$sha_ref" || exit 1
+
 case "$ref" in
   refs/heads/master)
-    extra=edge
+    printf '%s\n' "$sha_ref"
     ;;
   refs/tags/*)
     extra=${ref#refs/tags/}
@@ -27,15 +30,12 @@ case "$ref" in
       echo "refusing non-semver tag: ${extra}" >&2
       exit 1
     fi
+    extra_ref="${image_repo}:${extra}"
+    image_ref_ok "$extra_ref" || exit 1
+    printf '%s\n%s\n' "$sha_ref" "$extra_ref"
     ;;
   *)
     echo "refusing to publish from ${ref}" >&2
     exit 1
     ;;
 esac
-
-sha_ref="${image_repo}:${sha}"
-extra_ref="${image_repo}:${extra}"
-image_ref_ok "$sha_ref"
-image_ref_ok "$extra_ref"
-printf '%s\n%s\n' "$sha_ref" "$extra_ref"

@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Compile on the builder's own architecture. A stage without
 # --platform=$BUILDPLATFORM is executed as the target, so
@@ -49,7 +49,8 @@ COPY --from=build /out/rta /rta
 # binary.
 FROM --platform=$BUILDPLATFORM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS accounts
 RUN apk add --no-cache 'ca-certificates=20261020-r0' \
-    && adduser -D -u 65532 rta
+    && adduser -D -u 65532 rta \
+    && sed -i 's/^\(rta:!:\)[0-9][0-9]*/\10/' /etc/shadow
 
 FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 COPY --from=accounts /etc/ssl /etc/ssl
@@ -58,7 +59,7 @@ COPY --from=accounts /etc/ca-certificates.conf /etc/ca-certificates.conf
 COPY --from=accounts /etc/passwd /etc/passwd
 COPY --from=accounts /etc/group /etc/group
 COPY --from=accounts /etc/shadow /etc/shadow
-COPY --from=accounts /home/rta /home/rta
+COPY --from=accounts --chown=65532:65532 --chmod=2755 /home/rta /home/rta
 COPY --from=build /out/rta /usr/local/bin/rta
 COPY LICENSE NOTICE /usr/local/share/rta/
 USER rta
