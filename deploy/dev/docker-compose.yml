@@ -66,6 +66,7 @@ services:
       - sh
       - -c
       - |
+        set -eu
         nats context save rta --select \
           --server nats://nats-1:4222 \
           --user rta \
