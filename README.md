@@ -1,1 +1,109 @@
 # rta
+
+rta is a Rucio transfer agent: a small Go worker that pulls disk-to-disk
+transfer jobs from NATS JetStream, drives WLCG HTTPS third-party copies,
+and publishes the results. It is a drop-in alternative to FTS3 for
+token-authenticated `https` and `davs` copies between disk storage
+elements. The bytes move directly from one endpoint to the other.
+
+Rucio chooses the files, the sites, and the tokens. rta carries the job
+out and reports the result. Replicas are stateless competing consumers,
+so scaling out means running more of the same process. The HTTP listener
+is an optional Prometheus `/metrics` endpoint, bound locally and off
+unless configured.
+
+This repository is the skeleton. The queue, the copy engine, and the
+Rucio transfertool land in later changes.
+
+## Requirements
+
+- Go 1.27.4 or newer (the version in `go.mod`)
+- GNU Make
+- Docker with Compose v2, for the dev NATS cluster
+
+## Quickstart
+
+```bash
+make build          # writes bin/rta and prints the version
+./bin/rta --version
+
+make test           # go test -race ./...
+make lint           # golangci-lint, installed into .tools/ on first use
+make fmt
+
+make dev-up         # 3-node JetStream cluster and nats-box
+make dev-smoke      # nats server report jetstream: 3 peers, one meta leader
+make dev-down
+```
+
+`make compose-up` and `make compose-down` are aliases of `dev-up` and
+`dev-down`.
+
+Once the cluster is up, the nodes are reachable on the host:
+
+| Node | Client | Monitor |
+| --- | --- | --- |
+| nats-1 | `nats://127.0.0.1:4222` | `http://127.0.0.1:8222` |
+| nats-2 | `nats://127.0.0.1:4223` | `http://127.0.0.1:8223` |
+| nats-3 | `nats://127.0.0.1:4224` | `http://127.0.0.1:8224` |
+
+Inside Compose the client URLs are `nats://nats-1:4222`,
+`nats://nats-2:4222`, and `nats://nats-3:4222`. Host ports are bound
+to `127.0.0.1` only. A connection with no credentials is rejected.
+JetStream clients use `rta` / `dev-rta-pass`. `nats-box` selects a
+context named `rta` with that login, so `nats` inside the box does
+not need extra flags:
+
+```bash
+docker compose -f deploy/dev/docker-compose.yml exec nats-box \
+  nats stream add DEMO --subjects demo --storage file --replicas 3 --defaults
+```
+
+`make dev-smoke` runs the JetStream report from `nats-box` as the
+system user `sys` / `dev-sys-pass`:
+
+```bash
+docker compose -f deploy/dev/docker-compose.yml exec nats-box \
+  nats --user sys --password dev-sys-pass --server nats://nats-1:4222 server report jetstream
+```
+
+The dev config speaks plaintext NATS on the Compose network. Passwords
+in `deploy/dev/nats.conf` are bcrypt hashes, and the system user can
+only request JetStream server info. Production terminates TLS and
+encrypts JetStream at rest.
+
+## Layout
+
+```
+cmd/rta/              process entrypoint (rta --version in this skeleton)
+internal/config/      YAML and environment configuration
+internal/msg/         v1 message types
+schema/v1/            JSON Schemas shared with Rucio
+internal/queue/       job fetch, results, cancels, and transfer state
+internal/agent/       supervisor
+internal/lanes/       weighted-fair lane scheduler
+internal/tpc/         one-transfer state machine
+internal/webdav/      HEAD, PROPFIND, MKCOL, DELETE
+internal/httpclient/  per-endpoint transports and CA pool
+internal/token/       headers, expiry check, refresh
+internal/limits/      per-host and per-link caps
+internal/metrics/     Prometheus registry and /metrics
+test/fakestorage/     scriptable third-party-copy server
+test/integration/     multi-container end-to-end environment
+deploy/dev/           3-node NATS JetStream cluster for local development
+```
+
+Packages other than `cmd/rta` are layout placeholders: a package comment
+and no implementation. `schema/v1` and `test/integration` are reserved
+directories for the message schemas and the end-to-end environment.
+
+## Image
+
+```bash
+make image          # builds rta:dev
+docker run --rm rta:dev --version
+```
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

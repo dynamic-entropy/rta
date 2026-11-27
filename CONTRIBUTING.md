@@ -1,0 +1,44 @@
+# Contributing
+
+rta is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+
+## Development
+
+Install Go 1.27.4 or newer, GNU Make, and Docker with Compose v2.
+
+```bash
+make build
+make test
+make vet
+make lint
+make fmt
+```
+
+`make test` runs `go test -race ./...`. `make lint` installs golangci-lint
+v2.15.0 into `.tools/` on first use, then runs it and checks formatting.
+`make fmt` rewrites Go sources with `gofmt` and `goimports`.
+
+## Dev NATS cluster
+
+```bash
+make dev-up
+make dev-smoke
+make dev-down
+```
+
+`make dev-up` starts a 3-node JetStream cluster and a `nats-box` container,
+and waits until each node reports a meta group of size 3. `make dev-smoke`
+runs `nats server report jetstream` inside `nats-box` and checks that the
+meta group has 3 peers and a leader.
+
+The cluster config under `deploy/dev/` is for local development: plaintext
+on the Compose network, host ports on `127.0.0.1` only. JetStream clients
+log in as `rta` / `dev-rta-pass`. The system login is `sys` /
+`dev-sys-pass`. Both passwords are bcrypt in the config. A connection
+with no credentials is rejected. Production terminates TLS and encrypts
+JetStream at rest.
+
+## Pull requests
+
+Open pull requests against `master`. CI checks formatting, runs
+golangci-lint, `go vet`, and `go test -race ./...`, and builds `rta`.
