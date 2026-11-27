@@ -435,8 +435,8 @@ func TestMarshalTransferJobRejectsInvalidValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	job.Lane = "sideways"
-	if _, err := json.Marshal(job); err == nil {
-		t.Fatal("marshal accepted a bad lane")
+	if _, err := Encode(job); err == nil {
+		t.Fatal("encode accepted a bad lane")
 	}
 }
 
@@ -447,7 +447,7 @@ func FuzzParseTransferJob(f *testing.F) {
 		if err != nil {
 			return
 		}
-		encoded, err := json.Marshal(job)
+		encoded, err := Encode(job)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -176,9 +176,9 @@ func foldNumber(raw json.RawMessage) json.RawMessage {
 	return json.RawMessage(i.String())
 }
 
-// marshalValue encodes v without HTML escaping. encoding/json.Marshal
-// re-escapes the bytes returned by MarshalJSON, so publishers use Marshal
-// or MarshalJSON directly when metadata must be echoed verbatim.
+// marshalValue encodes v without HTML escaping. Publishers call Encode,
+// which uses this on a private wire struct. encoding/json.Marshal of a
+// domain value redacts bearer tokens and may HTML-escape metadata.
 func marshalValue(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -189,21 +189,65 @@ func marshalValue(v any) ([]byte, error) {
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }
 
-// Marshal encodes a message without HTML escaping.
-// A nil message returns an error.
-func Marshal(v any) ([]byte, error) {
+// Encode validates v and writes the bus payload. It is the only function
+// that emits raw bearer tokens. encoding/json.Marshal of a domain value
+// redacts them. A nil message returns an error.
+func Encode(v any) ([]byte, error) {
 	switch m := v.(type) {
 	case *TransferJob:
-		return m.MarshalJSON()
+		return encodeJob(m)
 	case *TransferResult:
-		return m.MarshalJSON()
+		return encodeResult(m)
 	case *Cancel:
-		return m.MarshalJSON()
+		return encodeCancel(m)
 	case *TokenRequest:
-		return m.MarshalJSON()
+		return encodeTokenRequest(m)
 	case *TokenReply:
-		return m.MarshalJSON()
+		return encodeTokenReply(m)
 	default:
 		return nil, fieldErr("message", "unsupported type")
 	}
+}
+
+// Marshal is Encode. Publishers should call Encode.
+func Marshal(v any) ([]byte, error) { return Encode(v) }
+
+func encodeJob(j *TransferJob) ([]byte, error) {
+	if j == nil {
+		return nil, fieldErr("transfer_job", "required")
+	}
+	if err := j.Validate(); err != nil {
+		return nil, err
+	}
+	return marshalValue(j.toJSON())
+}
+
+func encodeResult(r *TransferResult) ([]byte, error) {
+	if r == nil {
+		return nil, fieldErr("transfer_result", "required")
+	}
+	if err := r.Validate(); err != nil {
+		return nil, err
+	}
+	return marshalValue(*r)
+}
+
+func encodeCancel(c *Cancel) ([]byte, error) {
+	if c == nil {
+		return nil, fieldErr("cancel", "required")
+	}
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	return marshalValue(*c)
+}
+
+func encodeTokenRequest(r *TokenRequest) ([]byte, error) {
+	if r == nil {
+		return nil, fieldErr("token_request", "required")
+	}
+	if err := r.Validate(); err != nil {
+		return nil, err
+	}
+	return marshalValue(*r)
 }

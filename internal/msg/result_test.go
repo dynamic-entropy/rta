@@ -16,7 +16,6 @@ package msg
 
 import (
 	"bytes"
-	"encoding/json"
 	"testing"
 	"time"
 )
@@ -237,7 +236,7 @@ func FuzzParseTransferResult(f *testing.F) {
 		if err != nil {
 			return
 		}
-		encoded, err := json.Marshal(result)
+		encoded, err := Encode(result)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -18,10 +18,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"maps"
-	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -122,7 +120,7 @@ type Endpoint struct {
 	URL   string `json:"url"`
 	RSE   string `json:"rse"`
 	RSEID string `json:"rse_id"`
-	Token secret `json:"token"`
+	Token Secret `json:"token"`
 }
 
 func (e Endpoint) validate(prefix string) error {
@@ -135,7 +133,7 @@ func (e Endpoint) validate(prefix string) error {
 	if err := validateHexID(prefix+".rse_id", e.RSEID); err != nil {
 		return err
 	}
-	return validateID(prefix+".token", string(e.Token))
+	return validateID(prefix+".token", e.Token.plaintext())
 }
 
 // File is the replica named on a job.
@@ -239,8 +237,69 @@ type TransferJob struct {
 	Metadata    json.RawMessage `json:"metadata"`
 }
 
-// jobWire is TransferJob without the JSON methods, so encoding does not recurse.
-type jobWire TransferJob
+// jobJSON is the on-wire job. Token fields are plain strings so Encode can
+// emit them. The domain type's Secret.MarshalJSON never does.
+type jobJSON struct {
+	Version     int             `json:"v"`
+	TransferID  string          `json:"transfer_id"`
+	RequestID   string          `json:"request_id"`
+	Attempt     int64           `json:"attempt"`
+	VO          string          `json:"vo"`
+	Activity    string          `json:"activity"`
+	Priority    int64           `json:"priority"`
+	Lane        Lane            `json:"lane"`
+	CreatedAt   time.Time       `json:"created_at"`
+	ExpiresAt   time.Time       `json:"expires_at"`
+	Sources     []endpointJSON  `json:"sources"`
+	Destination endpointJSON    `json:"destination"`
+	File        File            `json:"file"`
+	Options     Options         `json:"options"`
+	Metadata    json.RawMessage `json:"metadata"`
+}
+
+type endpointJSON struct {
+	URL   string `json:"url"`
+	RSE   string `json:"rse"`
+	RSEID string `json:"rse_id"`
+	Token string `json:"token"`
+}
+
+func (e Endpoint) toJSON() endpointJSON {
+	return endpointJSON{URL: e.URL, RSE: e.RSE, RSEID: e.RSEID, Token: e.Token.plaintext()}
+}
+
+func (e endpointJSON) toDomain() Endpoint {
+	return Endpoint{URL: e.URL, RSE: e.RSE, RSEID: e.RSEID, Token: Secret(e.Token)}
+}
+
+func (j TransferJob) toJSON() jobJSON {
+	sources := make([]endpointJSON, len(j.Sources))
+	for i := range j.Sources {
+		sources[i] = j.Sources[i].toJSON()
+	}
+	meta := append(json.RawMessage(nil), j.Metadata...)
+	return jobJSON{
+		Version: j.Version, TransferID: j.TransferID, RequestID: j.RequestID,
+		Attempt: j.Attempt, VO: j.VO, Activity: j.Activity, Priority: j.Priority,
+		Lane: j.Lane, CreatedAt: j.CreatedAt, ExpiresAt: j.ExpiresAt,
+		Sources: sources, Destination: j.Destination.toJSON(),
+		File: j.File, Options: j.Options, Metadata: meta,
+	}
+}
+
+func (w jobJSON) toDomain() TransferJob {
+	sources := make([]Endpoint, len(w.Sources))
+	for i := range w.Sources {
+		sources[i] = w.Sources[i].toDomain()
+	}
+	return TransferJob{
+		Version: w.Version, TransferID: w.TransferID, RequestID: w.RequestID,
+		Attempt: w.Attempt, VO: w.VO, Activity: w.Activity, Priority: w.Priority,
+		Lane: w.Lane, CreatedAt: w.CreatedAt, ExpiresAt: w.ExpiresAt,
+		Sources: sources, Destination: w.Destination.toDomain(),
+		File: w.File, Options: w.Options, Metadata: w.Metadata,
+	}
+}
 
 var jobKeys = []string{
 	"v", "transfer_id", "request_id", "attempt", "vo", "activity", "priority",
@@ -296,11 +355,11 @@ func ParseTransferJob(data []byte) (*TransferJob, error) {
 	if err := requireKeys(opts, "options", optionKeys...); err != nil {
 		return nil, err
 	}
-	var wire jobWire
+	var wire jobJSON
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return nil, wrapDecode(err)
 	}
-	job := TransferJob(wire)
+	job := wire.toDomain()
 	if err := job.Validate(); err != nil {
 		return nil, err
 	}
@@ -434,9 +493,8 @@ func (j *TransferJob) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// LogValue is the slog form. It redacts every bearer token and does not
-// call MarshalJSON, which is the on-wire encoding and still contains them.
-// The JSON handler prefers LogValue over MarshalJSON.
+// LogValue is the slog form. It redacts every bearer token.
+// Encode is the only path that writes the raw token.
 func (j TransferJob) LogValue() slog.Value {
 	src := make([]slog.Attr, len(j.Sources))
 	for i := range j.Sources {
@@ -460,40 +518,4 @@ func (j TransferJob) LogValue() slog.Value {
 		slog.Int64("file_size", j.File.Size),
 		slog.Any("metadata", j.Metadata),
 	)
-}
-
-// MarshalJSON validates j and encodes it.
-func (j *TransferJob) MarshalJSON() ([]byte, error) {
-	if j == nil {
-		return nil, fieldErr("transfer_job", "required")
-	}
-	if err := j.Validate(); err != nil {
-		return nil, err
-	}
-	wire := jobWire(*j)
-	// slog's JSON handler encodes a surrounding struct with encoding/json,
-	// which calls MarshalJSON and would otherwise publish the bearer tokens.
-	// A direct marshal, including msg.Marshal, is not on that stack and keeps them.
-	if loggingFromSlog() {
-		for i := range wire.Sources {
-			wire.Sources[i].Token = "redacted"
-		}
-		wire.Destination.Token = "redacted"
-	}
-	return marshalValue(wire)
-}
-
-func loggingFromSlog() bool {
-	var pcs [24]uintptr
-	n := runtime.Callers(2, pcs[:])
-	frames := runtime.CallersFrames(pcs[:n])
-	for {
-		frame, more := frames.Next()
-		if strings.HasPrefix(frame.Function, "log/slog.") {
-			return true
-		}
-		if !more {
-			return false
-		}
-	}
 }

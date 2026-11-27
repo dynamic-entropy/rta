@@ -16,7 +16,6 @@ package msg
 
 import (
 	"bytes"
-	"encoding/json"
 	"testing"
 )
 
@@ -226,7 +225,7 @@ func FuzzParseTokenReply(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if _, err := json.Marshal(reply); err != nil {
+		if _, err := Encode(reply); err != nil {
 			t.Fatal(err)
 		}
 	})

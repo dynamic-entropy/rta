@@ -16,7 +16,6 @@ package msg
 
 import (
 	"bytes"
-	"encoding/json"
 	"testing"
 	"time"
 )
@@ -107,7 +106,7 @@ func FuzzParseCancel(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if _, err := json.Marshal(cancel); err != nil {
+		if _, err := Encode(cancel); err != nil {
 			t.Fatal(err)
 		}
 	})

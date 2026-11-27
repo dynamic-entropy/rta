@@ -242,8 +242,8 @@ func (c *Checksum) validate() error {
 	if c == nil {
 		return nil
 	}
-	if !isAlgo(c.Algo) {
-		return fieldErr("checksum.algo", "algorithm must match [a-z][a-z0-9]*")
+	if !allowedChecksumAlgo(c.Algo) {
+		return fieldErr("checksum.algo", "must be adler32, md5, sha256, or crc32")
 	}
 	if c.Source != "" {
 		if reason := digestReason(c.Algo, c.Source); reason != "" {
@@ -320,8 +320,8 @@ func (d *DstFile) validate() error {
 	if d.Size < 0 {
 		return fieldErr("dst_file.size", "must not be negative")
 	}
-	if !isAlgo(d.ChecksumType) {
-		return fieldErr("dst_file.checksum_type", "algorithm must match [a-z][a-z0-9]*")
+	if !allowedChecksumAlgo(d.ChecksumType) {
+		return fieldErr("dst_file.checksum_type", "must be adler32, md5, sha256, or crc32")
 	}
 	if reason := digestReason(d.ChecksumType, d.ChecksumValue); reason != "" {
 		return fieldErr("dst_file.checksum_value", reason)
@@ -613,15 +613,4 @@ func (r *TransferResult) UnmarshalJSON(data []byte) error {
 	}
 	*r = *parsed
 	return nil
-}
-
-// MarshalJSON validates r and encodes it.
-func (r *TransferResult) MarshalJSON() ([]byte, error) {
-	if r == nil {
-		return nil, fieldErr("transfer_result", "required")
-	}
-	if err := r.Validate(); err != nil {
-		return nil, err
-	}
-	return marshalValue(resultWire(*r))
 }

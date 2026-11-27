@@ -138,17 +138,6 @@ func (r *TokenRequest) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON validates r and encodes it.
-func (r *TokenRequest) MarshalJSON() ([]byte, error) {
-	if r == nil {
-		return nil, fieldErr("token_request", "required")
-	}
-	if err := r.Validate(); err != nil {
-		return nil, err
-	}
-	return marshalValue(tokenRequestWire(*r))
-}
-
 // CodeRequestNotActive means the Rucio request is missing or no longer SUBMITTED.
 const CodeRequestNotActive = "REQUEST_NOT_ACTIVE"
 
@@ -173,13 +162,19 @@ func (e *TokenError) validate() error {
 // Token must not be logged.
 type TokenReply struct {
 	Version int         `json:"v"`
-	Token   secret      `json:"token,omitempty"`
+	Token   Secret      `json:"token,omitempty"`
 	Exp     int64       `json:"exp,omitempty"`
 	Error   *TokenError `json:"error,omitempty"`
 }
 
-// tokenReplyWire is TokenReply without the JSON methods, so encoding does not recurse.
-type tokenReplyWire TokenReply
+// tokenReplyJSON is the on-wire reply. Token is a plain string so Encode
+// can emit it. Secret.MarshalJSON never does.
+type tokenReplyJSON struct {
+	Version int         `json:"v"`
+	Token   string      `json:"token,omitempty"`
+	Exp     int64       `json:"exp,omitempty"`
+	Error   *TokenError `json:"error,omitempty"`
+}
 
 // ParseTokenReply decodes a TokenReply. Unknown fields are ignored.
 func ParseTokenReply(data []byte) (*TokenReply, error) {
@@ -216,11 +211,11 @@ func ParseTokenReply(data []byte) (*TokenReply, error) {
 	default:
 		return nil, fieldErr("token", "required")
 	}
-	var wire tokenReplyWire
+	var wire tokenReplyJSON
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return nil, wrapDecode(err)
 	}
-	reply := TokenReply(wire)
+	reply := TokenReply{Version: wire.Version, Token: Secret(wire.Token), Exp: wire.Exp, Error: wire.Error}
 	if err := reply.Validate(); err != nil {
 		return nil, err
 	}
@@ -229,7 +224,7 @@ func ParseTokenReply(data []byte) (*TokenReply, error) {
 
 // NewTokenReply returns a successful token reply.
 func NewTokenReply(token string, exp int64) (*TokenReply, error) {
-	reply := &TokenReply{Version: Version, Token: secret(token), Exp: exp}
+	reply := &TokenReply{Version: Version, Token: Secret(token), Exp: exp}
 	if err := reply.Validate(); err != nil {
 		return nil, err
 	}
@@ -264,7 +259,7 @@ func (r *TokenReply) Validate() error {
 	case r.Token == "" && r.Exp == 0:
 		return fieldErr("token", "required")
 	default:
-		if err := validateID("token", string(r.Token)); err != nil {
+		if err := validateID("token", r.Token.plaintext()); err != nil {
 			return err
 		}
 		if r.Exp < 1 || r.Exp > MaxTokenExp {
@@ -287,17 +282,17 @@ func (r *TokenReply) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON validates r and encodes it.
-func (r *TokenReply) MarshalJSON() ([]byte, error) {
+func encodeTokenReply(r *TokenReply) ([]byte, error) {
 	if r == nil {
 		return nil, fieldErr("token_reply", "required")
 	}
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-	wire := tokenReplyWire(*r)
-	if loggingFromSlog() {
-		wire.Token = "redacted"
-	}
-	return marshalValue(wire)
+	return marshalValue(tokenReplyJSON{
+		Version: r.Version,
+		Token:   r.Token.plaintext(),
+		Exp:     r.Exp,
+		Error:   r.Error,
+	})
 }

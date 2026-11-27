@@ -147,19 +147,6 @@ func portReason(hostport string) string {
 	return ""
 }
 
-func isAlgo(s string) bool {
-	if s == "" || s[0] < 'a' || s[0] > 'z' {
-		return false
-	}
-	for i := 1; i < len(s); i++ {
-		c := s[i]
-		if (c < 'a' || c > 'z') && (c < '0' || c > '9') {
-			return false
-		}
-	}
-	return true
-}
-
 func isLowerHex(s string) bool {
 	if s == "" {
 		return false
@@ -213,8 +200,8 @@ func digestReason(algo, value string) string {
 // to 32. The wire form is the result; Parse rejects anything else. Call this
 // on a digest read from storage before building a message.
 func CanonicalDigest(algo, value string) (string, error) {
-	if !isAlgo(algo) {
-		return "", fieldErr("checksum", "algorithm must match [a-z][a-z0-9]*")
+	if !allowedChecksumAlgo(algo) {
+		return "", fieldErr("checksum", "must be adler32, md5, sha256, or crc32")
 	}
 	v := strings.ToLower(strings.TrimSpace(value))
 	if !isLowerHex(v) {

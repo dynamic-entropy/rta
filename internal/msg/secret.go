@@ -21,26 +21,35 @@ import (
 	"strconv"
 )
 
-// secret is a bearer token. JSON keeps the raw value. Formatting and slog
-// always print redacted, including %#v, so a job logged by the queue does
-// not leak the token.
-type secret string
+// redactedToken is the only form of a bearer token that formatting, slog,
+// and encoding/json will emit. The raw token is written only by Encode.
+const redactedToken = "[redacted]"
 
-func (s secret) String() string { return "redacted" }
+// Secret is a bearer token. Every default encoding and log path prints
+// [redacted]. Encode copies the raw value into a private wire struct.
+type Secret string
 
-func (s secret) GoString() string { return "redacted" }
+// String returns [redacted].
+func (s Secret) String() string { return redactedToken }
 
-func (s secret) Format(f fmt.State, _ rune) {
-	_, _ = fmt.Fprint(f, "redacted")
+// GoString returns [redacted].
+func (s Secret) GoString() string { return redactedToken }
+
+// Format returns [redacted] for every verb.
+func (s Secret) Format(f fmt.State, _ rune) {
+	_, _ = fmt.Fprint(f, redactedToken)
 }
 
-func (s secret) LogValue() slog.Value { return slog.StringValue("redacted") }
+// LogValue returns [redacted].
+func (s Secret) LogValue() slog.Value { return slog.StringValue(redactedToken) }
 
-func (s secret) MarshalJSON() ([]byte, error) {
-	return []byte(strconv.Quote(string(s))), nil
+// MarshalJSON returns the JSON string "[redacted]". It never emits the token.
+func (s Secret) MarshalJSON() ([]byte, error) {
+	return []byte(`"` + redactedToken + `"`), nil
 }
 
-func (s *secret) UnmarshalJSON(data []byte) error {
+// UnmarshalJSON loads a wire token. Parse is the supported decoder.
+func (s *Secret) UnmarshalJSON(data []byte) error {
 	if s == nil {
 		return fieldErr("token", "required")
 	}
@@ -48,19 +57,17 @@ func (s *secret) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	*s = secret(raw)
+	*s = Secret(raw)
 	return nil
 }
 
+func (s Secret) plaintext() string { return string(s) }
+
 // String redacts the bearer token.
-func (e Endpoint) String() string {
-	return e.redacted()
-}
+func (e Endpoint) String() string { return e.redacted() }
 
 // GoString redacts the bearer token.
-func (e Endpoint) GoString() string {
-	return e.redacted()
-}
+func (e Endpoint) GoString() string { return e.redacted() }
 
 // Format redacts the bearer token for every verb.
 func (e Endpoint) Format(f fmt.State, _ rune) {
@@ -73,12 +80,12 @@ func (e Endpoint) LogValue() slog.Value {
 		slog.String("url", e.URL),
 		slog.String("rse", e.RSE),
 		slog.String("rse_id", e.RSEID),
-		slog.String("token", "redacted"),
+		slog.String("token", redactedToken),
 	)
 }
 
 func (e Endpoint) redacted() string {
-	return "{url:" + e.URL + " rse:" + e.RSE + " rse_id:" + e.RSEID + " token:redacted}"
+	return "{url:" + e.URL + " rse:" + e.RSE + " rse_id:" + e.RSEID + " token:" + redactedToken + "}"
 }
 
 // String redacts the bearer token.
@@ -94,25 +101,24 @@ func (r TokenReply) Format(f fmt.State, _ rune) {
 
 // LogValue redacts the bearer token.
 func (r TokenReply) LogValue() slog.Value {
-	return slog.GroupValue(
+	attrs := []slog.Attr{
 		slog.Int("v", r.Version),
 		slog.Int64("exp", r.Exp),
-		slog.String("token", "redacted"),
-		slog.Any("error", r.Error),
-	)
+		slog.String("token", redactedToken),
+	}
+	if r.Error != nil {
+		attrs = append(attrs, slog.String("error_code", r.Error.Code))
+	}
+	return slog.GroupValue(attrs...)
 }
 
 func (r TokenReply) redacted() string {
 	if r.Error != nil {
-		return "{v:" + strconvItoa(r.Version) + " error:" + r.Error.Code + " token:redacted}"
+		return "{v:" + itoa(r.Version) + " error:" + r.Error.Code + " token:" + redactedToken + "}"
 	}
-	return "{v:" + strconvItoa(r.Version) + " exp:" + strconvItoa64(r.Exp) + " token:redacted}"
+	return "{v:" + itoa(r.Version) + " exp:" + i64toa(r.Exp) + " token:" + redactedToken + "}"
 }
 
-func strconvItoa(n int) string {
-	return strconv.Itoa(n)
-}
+func itoa(n int) string { return i64toa(int64(n)) }
 
-func strconvItoa64(n int64) string {
-	return strconv.FormatInt(n, 10)
-}
+func i64toa(n int64) string { return strconv.FormatInt(n, 10) }

@@ -104,14 +104,3 @@ func (c *Cancel) UnmarshalJSON(data []byte) error {
 	*c = *parsed
 	return nil
 }
-
-// MarshalJSON validates c and encodes it.
-func (c *Cancel) MarshalJSON() ([]byte, error) {
-	if c == nil {
-		return nil, fieldErr("cancel", "required")
-	}
-	if err := c.Validate(); err != nil {
-		return nil, err
-	}
-	return marshalValue(cancelWire(*c))
-}

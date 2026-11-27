@@ -106,7 +106,9 @@ Unknown fields are kept in the schema so an older reader accepts a
 newer field, and ignored on decode. `Parse*` and `json.Unmarshal`
 both validate. `New*` builds a value in Go and fills the zero-value
 defaults: copy mode `pull`, one stream, and IP preference `any`.
-`msg.Marshal` validates and echoes metadata verbatim. The schemas
+`msg.Encode` validates and writes the bus payload, including tokens,
+and echoes metadata verbatim. `json.Marshal` and slog redact tokens.
+The schemas
 under `schema/v1` are the contract the Rucio transfertool consumes,
 and `schema/v1/examples` matches the v1 design examples.
 

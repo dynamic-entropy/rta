@@ -105,7 +105,7 @@ func jobSource(obj map[string]any) map[string]any {
 
 func mustMarshal(t *testing.T, v any) []byte {
 	t.Helper()
-	data, err := json.Marshal(v)
+	data, err := Encode(v)
 	if err != nil {
 		t.Fatal(err)
 	}

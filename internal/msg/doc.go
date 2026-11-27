@@ -18,7 +18,7 @@
 // The JSON Schemas in schema/v1 are the wire contract. Unknown properties
 // are allowed so an older reader accepts a newer field. Parse ignores
 // unknown fields and requires v to be 1. Constructors fill the documented
-// zero-value defaults and then validate. Marshal and MarshalJSON validate
-// and do not HTML-escape, so metadata is echoed verbatim. encoding/json.Marshal
-// re-escapes that output; publishers should use Marshal.
+// zero-value defaults and then validate. Encode writes the bus payload,
+// including raw bearer tokens, and does not HTML-escape metadata.
+// encoding/json.Marshal and slog redact tokens.
 package msg

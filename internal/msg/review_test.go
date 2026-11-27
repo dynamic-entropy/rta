@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -153,18 +154,30 @@ func TestTokensAreRedacted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token := string(job.Sources[0].Token)
-	if token == "" || token == "redacted" || !strings.Contains(string(mustMarshal(t, job)), token) {
-		t.Fatal("wire encoding dropped the token")
+	token := job.Sources[0].Token.plaintext()
+	replyToken := reply.Token.plaintext()
+	before := token
+	wire, err := Encode(job)
+	if err != nil || !bytes.Contains(wire, []byte(token)) {
+		t.Fatalf("encode dropped the token: %v %s", err, wire)
+	}
+	again, err := ParseTransferJob(wire)
+	if err != nil || again.Sources[0].Token.plaintext() != token {
+		t.Fatal("encode did not round-trip")
 	}
 	ep := job.Sources[0]
-	type nest struct {
+	type pointerNest struct {
 		Job *TransferJob
+	}
+	type valueNest struct {
+		Job TransferJob
 	}
 	rendered := []string{
 		fmt.Sprintf("%v", job),
 		fmt.Sprintf("%+v", job),
 		fmt.Sprintf("%#v", job),
+		fmt.Sprintf("%v", *job),
+		fmt.Sprintf("%#v", *job),
 		fmt.Sprintf("%v", ep),
 		fmt.Sprintf("%+v", ep),
 		fmt.Sprintf("%#v", ep),
@@ -173,27 +186,88 @@ func TestTokensAreRedacted(t *testing.T) {
 		fmt.Sprintf("%#v", reply),
 		fmt.Sprintf("%v", ep.Token),
 		fmt.Sprintf("%#v", ep.Token),
-		fmt.Sprintf("%#v", nest{Job: job}),
+		fmt.Sprintf("%#v", pointerNest{Job: job}),
+		fmt.Sprintf("%#v", valueNest{Job: *job}),
+		string(mustJSON(t, job)),
+		string(mustJSON(t, *job)),
+		string(mustJSON(t, ep)),
+		string(mustJSON(t, ep.Token)),
+		string(mustJSON(t, reply)),
+		string(mustJSON(t, pointerNest{Job: job})),
+		string(mustJSON(t, valueNest{Job: *job})),
+		string(mustJSON(t, []Endpoint{ep})),
+		string(mustJSON(t, map[string]any{"ep": ep, "job": job, "tok": ep.Token})),
 	}
 	var text, js bytes.Buffer
 	textLog := slog.New(slog.NewTextHandler(&text, nil))
 	jsonLog := slog.New(slog.NewJSONHandler(&js, nil))
 	args := []any{
 		"job", job,
+		"value", *job,
 		"ep", ep,
 		"reply", reply,
 		"token", ep.Token,
 		"group", slog.GroupValue(slog.Any("job", job)),
-		"nest", nest{Job: job},
+		"pointer", pointerNest{Job: job},
+		"byvalue", valueNest{Job: *job},
+		"slice", []Endpoint{ep},
+		"map", map[string]any{"ep": ep, "job": *job},
 	}
 	textLog.Info("redact", args...)
 	jsonLog.Info("redact", args...)
 	rendered = append(rendered, text.String(), js.String())
 	for _, line := range rendered {
-		if strings.Contains(line, token) || strings.Contains(line, string(reply.Token)) {
+		if strings.Contains(line, token) || strings.Contains(line, replyToken) {
 			t.Fatalf("token leaked: %s", line)
 		}
 	}
+	if job.Sources[0].Token.plaintext() != before {
+		t.Fatalf("logging changed the source token to %q", job.Sources[0].Token.plaintext())
+	}
+}
+
+func TestEncodeAndLogRace(t *testing.T) {
+	job, err := ParseTransferJob(example(t, "transfer_job.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := job.Sources[0].Token.plaintext()
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			out, err := Encode(job)
+			if err != nil || !bytes.Contains(out, []byte(token)) {
+				t.Errorf("encode %v", err)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			var buf bytes.Buffer
+			slog.New(slog.NewJSONHandler(&buf, nil)).Info("j",
+				"job", job,
+				"nest", struct{ Job *TransferJob }{Job: job},
+				"map", map[string]any{"ep": job.Sources[0]},
+			)
+			if strings.Contains(buf.String(), token) {
+				t.Errorf("log leaked")
+			}
+		}()
+	}
+	wg.Wait()
+	if job.Sources[0].Token.plaintext() != token {
+		t.Fatalf("token changed to %q", job.Sources[0].Token.plaintext())
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func TestMetadataFractionIsNotFolded(t *testing.T) {
@@ -227,7 +301,7 @@ func TestMetadataIsEchoedVerbatim(t *testing.T) {
 	}
 	const raw = `{"q":"a&b<c>"}`
 	job.Metadata = json.RawMessage(raw)
-	encoded, err := job.MarshalJSON()
+	encoded, err := Encode(job)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +313,7 @@ func TestMetadataIsEchoedVerbatim(t *testing.T) {
 		t.Fatalf("Marshal %s %v", again, err)
 	}
 	job.Sources[0].URL = "https://se1.example/path?a=1&b=2"
-	encoded, err = job.MarshalJSON()
+	encoded, err = Encode(job)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,17 +322,17 @@ func TestMetadataIsEchoedVerbatim(t *testing.T) {
 	}
 }
 
-func TestNilMarshalIsAnError(t *testing.T) {
+func TestNilEncodeIsAnError(t *testing.T) {
 	t.Parallel()
 	var job *TransferJob
 	var result *TransferResult
 	var cancel *Cancel
 	var request *TokenRequest
 	var reply *TokenReply
-	for _, m := range []interface{ MarshalJSON() ([]byte, error) }{job, result, cancel, request, reply} {
-		raw, err := m.MarshalJSON()
+	for _, m := range []any{job, result, cancel, request, reply} {
+		raw, err := Encode(m)
 		if err == nil || raw != nil {
-			t.Fatalf("nil marshal %s %v", raw, err)
+			t.Fatalf("nil encode %s %v", raw, err)
 		}
 	}
 }
@@ -369,6 +443,24 @@ func TestEverySchemaAgreesWithGo(t *testing.T) {
 		{"success with null error", "token_reply.json", mutate(t, reply, func(obj map[string]any) { obj["error"] = nil }), parseReplyErr},
 		{"error reply with exp", "token_reply.json", mutate(t, replyErr, func(obj map[string]any) { obj["exp"] = 10 }), parseReplyErr},
 		{"error reply with empty token", "token_reply.json", mutate(t, replyErr, func(obj map[string]any) { obj["token"] = "" }), parseReplyErr},
+		{"result sha1 checksum", "transfer_result.json", mutate(t, result, func(obj map[string]any) {
+			obj["checksum"].(map[string]any)["algo"] = "sha1"
+		}), parseResultErr},
+		{"result sha1 dst file", "transfer_result.json", mutate(t, example(t, "transfer_result_failed.json"), func(obj map[string]any) {
+			obj["dst_file"].(map[string]any)["checksum_type"] = "sha1"
+		}), parseResultErr},
+		{"result short sha256", "transfer_result.json", mutate(t, result, func(obj map[string]any) {
+			sum := obj["checksum"].(map[string]any)
+			sum["algo"] = "sha256"
+			sum["source"] = "abcd"
+			sum["destination"] = "abcd"
+		}), parseResultErr},
+		{"result short crc32", "transfer_result.json", mutate(t, result, func(obj map[string]any) {
+			sum := obj["checksum"].(map[string]any)
+			sum["algo"] = "crc32"
+			sum["source"] = "abcd"
+			sum["destination"] = "abcd"
+		}), parseResultErr},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
