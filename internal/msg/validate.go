@@ -33,6 +33,38 @@ func validateID(field, v string) error {
 	return nil
 }
 
+// validateNATSToken is for values copied into a NATS subject token or used
+// beside one: vo, RSE names, and transfer_id. Dots, stars, and greater-than
+// signs are subject separators or wildcards, so they are rejected.
+func validateNATSToken(field, v string) error {
+	if v == "" {
+		return fieldErr(field, "required")
+	}
+	for _, r := range v {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+		default:
+			return fieldErr(field, "must contain only letters, digits, hyphen, and underscore")
+		}
+	}
+	return nil
+}
+
+// validateHexID is for request_id and rse_id: hex or a UUID, never a subject token.
+func validateHexID(field, v string) error {
+	if v == "" {
+		return fieldErr(field, "required")
+	}
+	for _, r := range v {
+		switch {
+		case r >= '0' && r <= '9', r >= 'a' && r <= 'f', r >= 'A' && r <= 'F', r == '-':
+		default:
+			return fieldErr(field, "must be hexadecimal or a UUID")
+		}
+	}
+	return nil
+}
+
 func validatePhrase(field, v string) error {
 	if v == "" {
 		return fieldErr(field, "required")
@@ -68,8 +100,8 @@ func validateURL(field, raw string) error {
 	if raw == "" {
 		return fieldErr(field, "required")
 	}
-	if strings.ContainsFunc(raw, unicode.IsSpace) {
-		return fieldErr(field, "must not contain whitespace")
+	if strings.ContainsFunc(raw, unicode.IsSpace) || strings.IndexFunc(raw, isControl) >= 0 {
+		return fieldErr(field, "must not contain whitespace or control characters")
 	}
 	rawScheme, rest, ok := strings.Cut(raw, "://")
 	if !ok || rest == "" || (rawScheme != "https" && rawScheme != "davs") {
@@ -107,6 +139,11 @@ func portReason(hostport string) string {
 	if convErr != nil || n < 1 || n > 65535 {
 		return "port must be between 1 and 65535"
 	}
+	// ":080" is port 80 with a leading zero. The schema only allows the
+	// canonical decimal spelling, and a later marshal would not round-trip.
+	if strconv.Itoa(n) != port {
+		return "port must not have leading zeros"
+	}
 	return ""
 }
 
@@ -123,23 +160,64 @@ func isAlgo(s string) bool {
 	return true
 }
 
-func isHex(s string) bool {
+func isLowerHex(s string) bool {
 	if s == "" {
 		return false
 	}
-	return isHexOrEmpty(s)
-}
-
-func isHexOrEmpty(s string) bool {
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
-		case c >= '0' && c <= '9', c >= 'a' && c <= 'f', c >= 'A' && c <= 'F':
+		case c >= '0' && c <= '9', c >= 'a' && c <= 'f':
 		default:
 			return false
 		}
 	}
 	return true
+}
+
+// digestWidth is the canonical lowercase hex length for algorithms whose
+// Rucio column is fixed width. adler32 is String(8) and md5 is String(32).
+func digestWidth(algo string) (int, bool) {
+	switch algo {
+	case "adler32":
+		return 8, true
+	case "md5":
+		return 32, true
+	default:
+		return 0, false
+	}
+}
+
+func digestReason(algo, value string) string {
+	if !isLowerHex(value) {
+		return "must be lowercase hexadecimal"
+	}
+	if width, fixed := digestWidth(algo); fixed && len(value) != width {
+		return "must be " + strconv.Itoa(width) + " lowercase hex characters"
+	}
+	return ""
+}
+
+// CanonicalDigest lowercases value and zero-pads adler32 to 8 digits and md5
+// to 32. The wire form is the result; Parse rejects anything else. Call this
+// on a digest read from storage before building a message.
+func CanonicalDigest(algo, value string) (string, error) {
+	if !isAlgo(algo) {
+		return "", fieldErr("checksum", "algorithm must match [a-z][a-z0-9]*")
+	}
+	v := strings.ToLower(strings.TrimSpace(value))
+	if !isLowerHex(v) {
+		return "", fieldErr("checksum", "must be hexadecimal")
+	}
+	if width, fixed := digestWidth(algo); fixed {
+		if len(v) > width {
+			return "", fieldErr("checksum", "is longer than the canonical width")
+		}
+		if len(v) < width {
+			v = strings.Repeat("0", width-len(v)) + v
+		}
+	}
+	return v, nil
 }
 
 func isCode(s string) bool {

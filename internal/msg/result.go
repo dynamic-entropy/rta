@@ -16,7 +16,11 @@ package msg
 
 import (
 	"encoding/json"
+	"regexp"
+	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Status is the terminal outcome of a transfer.
@@ -119,6 +123,114 @@ const (
 	CodeTokenExpired = "TOKEN_EXPIRED"
 )
 
+// MaxErrorMessageRunes is the Rucio Request.err_msg column width.
+// The receiver stores error.message as the reason and must not prepend
+// "TRANSFER_FAILED:".
+const MaxErrorMessageRunes = 4000
+
+// FileExistsMessage is the substring Rucio's overwrite finisher matches.
+const FileExistsMessage = "Destination file exists and overwrite is not enabled"
+
+// errnoNumber is the bracket Rucio and FTS already match for that code.
+var errnoNumber = map[string]string{
+	CodeEPERM:     "1",
+	CodeENOENT:    "2",
+	CodeEACCES:    "13",
+	CodeEEXIST:    "17",
+	CodeENOSPC:    "28",
+	CodeECANCELED: "125",
+}
+
+// canonicalErrorText is the sentence after the bracket. A constructor may
+// append one suffix detail; the canonical sentence stays intact so the
+// finisher and suspicious-replica patterns keep matching.
+var canonicalErrorText = map[string]string{ //nolint:gosec // G101: error sentences, not credentials
+	CodeEEXIST:       FileExistsMessage,
+	CodeEACCES:       "Permission denied",
+	CodeEPERM:        "Operation not permitted",
+	CodeENOENT:       "No such file or directory",
+	CodeENOSPC:       "No space left on device",
+	CodeECANCELED:    "Operation canceled",
+	CodeTokenExpired: "token was too short",
+}
+
+var transferMessagePattern = regexp.MustCompile(`^(SOURCE|DESTINATION|TRANSFER) \[([0-9]+|[A-Z][A-Z0-9_]*)\] \S(.*\S)?$`)
+
+// NewTransferError builds an error whose message is the canonical
+// FTS-shaped string for code. detail, when non-empty, is appended after
+// that sentence. Unknown codes use detail as the whole sentence.
+func NewTransferError(scope Scope, phase Phase, code string, httpStatus int, recoverable bool, detail string) (*TransferError, error) {
+	message, err := formatTransferMessage(scope, code, detail)
+	if err != nil {
+		return nil, err
+	}
+	e := &TransferError{
+		Scope:       scope,
+		Phase:       phase,
+		Code:        code,
+		HTTPStatus:  httpStatus,
+		Recoverable: recoverable,
+		Message:     message,
+	}
+	if err := e.validate(); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+func formatTransferMessage(scope Scope, code, detail string) (string, error) {
+	if err := scope.validate(); err != nil {
+		return "", err
+	}
+	if !isCode(code) {
+		return "", fieldErr("error.code", "must match [A-Z][A-Z0-9_]*")
+	}
+	if detail != "" {
+		if err := validatePhrase("error.message", detail); err != nil {
+			return "", err
+		}
+	}
+	bracket := code
+	if n, ok := errnoNumber[code]; ok {
+		bracket = n
+	}
+	text, known := canonicalErrorText[code]
+	if !known {
+		if detail == "" {
+			return "", fieldErr("error.message", "required")
+		}
+		text = detail
+		detail = ""
+	}
+	message := string(scope) + " [" + bracket + "] " + text
+	if detail != "" {
+		message += " " + detail
+	}
+	if err := validateTransferMessage(scope, code, message); err != nil {
+		return "", err
+	}
+	return message, nil
+}
+
+func validateTransferMessage(scope Scope, code, message string) error {
+	if message == "" {
+		return fieldErr("error.message", "required")
+	}
+	if utf8.RuneCountInString(message) > MaxErrorMessageRunes {
+		return fieldErr("error.message", "must be at most 4000 characters")
+	}
+	if !transferMessagePattern.MatchString(message) {
+		return fieldErr("error.message", "must be <SCOPE> [<errno-or-code>] <text>")
+	}
+	if len(message) < len(scope) || message[:len(scope)] != string(scope) || message[len(scope)] != ' ' {
+		return fieldErr("error.message", "must start with the error scope")
+	}
+	if code == CodeEEXIST && !strings.Contains(message, FileExistsMessage) {
+		return fieldErr("error.message", "must contain "+FileExistsMessage)
+	}
+	return nil
+}
+
 // Checksum is the digest pair reported on a result.
 type Checksum struct {
 	Algo        string `json:"algo"`
@@ -133,13 +245,33 @@ func (c *Checksum) validate() error {
 	if !isAlgo(c.Algo) {
 		return fieldErr("checksum.algo", "algorithm must match [a-z][a-z0-9]*")
 	}
-	if !isHexOrEmpty(c.Source) {
-		return fieldErr("checksum.source", "must be hexadecimal")
+	if c.Source != "" {
+		if reason := digestReason(c.Algo, c.Source); reason != "" {
+			return fieldErr("checksum.source", reason)
+		}
 	}
-	if !isHexOrEmpty(c.Destination) {
-		return fieldErr("checksum.destination", "must be hexadecimal")
+	if c.Destination != "" {
+		if reason := digestReason(c.Algo, c.Destination); reason != "" {
+			return fieldErr("checksum.destination", reason)
+		}
 	}
 	return nil
+}
+
+func (c *Checksum) canonicalize() {
+	if c == nil || c.Algo == "" {
+		return
+	}
+	if c.Source != "" {
+		if canonical, err := CanonicalDigest(c.Algo, c.Source); err == nil {
+			c.Source = canonical
+		}
+	}
+	if c.Destination != "" {
+		if canonical, err := CanonicalDigest(c.Algo, c.Destination); err == nil {
+			c.Destination = canonical
+		}
+	}
 }
 
 // TransferError is the structured failure carried on a result.
@@ -170,7 +302,7 @@ func (e *TransferError) validate() error {
 	if e.HTTPStatus != 0 && (e.HTTPStatus < 100 || e.HTTPStatus > 599) {
 		return fieldErr("error.http_status", "must be between 100 and 599")
 	}
-	return validatePhrase("error.message", e.Message)
+	return validateTransferMessage(e.Scope, e.Code, e.Message)
 }
 
 // DstFile describes the file already stored at the destination.
@@ -191,10 +323,19 @@ func (d *DstFile) validate() error {
 	if !isAlgo(d.ChecksumType) {
 		return fieldErr("dst_file.checksum_type", "algorithm must match [a-z][a-z0-9]*")
 	}
-	if !isHex(d.ChecksumValue) {
-		return fieldErr("dst_file.checksum_value", "must be hexadecimal")
+	if reason := digestReason(d.ChecksumType, d.ChecksumValue); reason != "" {
+		return fieldErr("dst_file.checksum_value", reason)
 	}
 	return nil
+}
+
+func (d *DstFile) canonicalize() {
+	if d == nil {
+		return
+	}
+	if canonical, err := CanonicalDigest(d.ChecksumType, d.ChecksumValue); err == nil {
+		d.ChecksumValue = canonical
+	}
 }
 
 // TransferResult is the terminal report for one job.
@@ -235,6 +376,7 @@ var resultKeys = []string{
 
 // ParseTransferResult decodes a TransferResult. Unknown fields are ignored.
 func ParseTransferResult(data []byte) (*TransferResult, error) {
+	data = foldIntegerFractions(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err
@@ -306,8 +448,11 @@ func rejectExplicitOptional(r *TransferResult, obj map[string]json.RawMessage) e
 }
 
 // NewTransferResult returns a validated copy of r.
-// A zero version becomes 1. The caller's result is not modified.
-func NewTransferResult(r *TransferResult) (*TransferResult, error) {
+// sourceURLs are the job's source URLs in the order Rucio sent them.
+// source_url_used must be a byte-for-byte copy of one of them whenever it
+// is set, and it is required when the result is DONE or the error scope is
+// SOURCE. A zero version becomes 1. The caller's result is not modified.
+func NewTransferResult(r *TransferResult, sourceURLs []string) (*TransferResult, error) {
 	if r == nil {
 		return nil, fieldErr("transfer_result", "required")
 	}
@@ -315,10 +460,29 @@ func NewTransferResult(r *TransferResult) (*TransferResult, error) {
 	if cp.Version == 0 {
 		cp.Version = Version
 	}
+	cp.Checksum.canonicalize()
+	cp.DstFile.canonicalize()
 	if err := cp.Validate(); err != nil {
 		return nil, err
 	}
+	if err := cp.validateUsedSource(sourceURLs); err != nil {
+		return nil, err
+	}
 	return cp, nil
+}
+
+func (r *TransferResult) validateUsedSource(sourceURLs []string) error {
+	needsSource := r.State == StatusDone || (r.Error != nil && r.Error.Scope == ScopeSource)
+	if needsSource && r.SourceURLUsed == "" {
+		return fieldErr("source_url_used", "required")
+	}
+	if r.SourceURLUsed == "" {
+		return nil
+	}
+	if slices.Contains(sourceURLs, r.SourceURLUsed) {
+		return nil
+	}
+	return fieldErr("source_url_used", "must be copied byte for byte from a job source url")
 }
 
 func cloneTransferResult(in *TransferResult) *TransferResult {
@@ -349,16 +513,16 @@ func (r *TransferResult) Validate() error {
 	if err := versionOK(r.Version); err != nil {
 		return err
 	}
-	if err := validateID("transfer_id", r.TransferID); err != nil {
+	if err := validateNATSToken("transfer_id", r.TransferID); err != nil {
 		return err
 	}
-	if err := validateID("request_id", r.RequestID); err != nil {
+	if err := validateHexID("request_id", r.RequestID); err != nil {
 		return err
 	}
 	if r.Attempt < 0 {
 		return fieldErr("attempt", "must not be negative")
 	}
-	if err := validateID("agent_id", r.AgentID); err != nil {
+	if err := validateNATSToken("agent_id", r.AgentID); err != nil {
 		return err
 	}
 	if r.Delivery < 0 {
@@ -367,7 +531,8 @@ func (r *TransferResult) Validate() error {
 	if err := r.State.validate(); err != nil {
 		return err
 	}
-	if r.State == StatusDone || r.SourceURLUsed != "" {
+	needsSource := r.State == StatusDone || (r.Error != nil && r.Error.Scope == ScopeSource)
+	if needsSource || r.SourceURLUsed != "" {
 		if err := validateURL("source_url_used", r.SourceURLUsed); err != nil {
 			return err
 		}
@@ -415,6 +580,13 @@ func (r *TransferResult) Validate() error {
 		if r.Error == nil {
 			return fieldErr("error", "required")
 		}
+	case StatusCanceled:
+		if r.Error != nil {
+			return fieldErr("error", "must be null when state is CANCELED")
+		}
+		if r.DstFile != nil {
+			return fieldErr("dst_file", "must be null when state is CANCELED")
+		}
 	}
 	if r.Error != nil {
 		if err := r.Error.validate(); err != nil {
@@ -446,10 +618,10 @@ func (r *TransferResult) UnmarshalJSON(data []byte) error {
 // MarshalJSON validates r and encodes it.
 func (r *TransferResult) MarshalJSON() ([]byte, error) {
 	if r == nil {
-		return []byte("null"), nil
+		return nil, fieldErr("transfer_result", "required")
 	}
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(resultWire(*r))
+	return marshalValue(resultWire(*r))
 }

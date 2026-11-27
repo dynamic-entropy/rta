@@ -103,7 +103,7 @@ func TestNewTransferResultDefaultsAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	result.Version = 0
-	out, err := NewTransferResult(result)
+	out, err := NewTransferResult(result, []string{result.SourceURLUsed})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestTransferResultAcceptsEqualTimestampsAndTokenError(t *testing.T) {
 			"phase":       "PREPARATION",
 			"code":        CodeTokenExpired,
 			"recoverable": true,
-			"message":     "TRANSFER token was too short",
+			"message":     "TRANSFER [TOKEN_EXPIRED] token was too short",
 		}
 	})
 	result, err := ParseTransferResult(data)

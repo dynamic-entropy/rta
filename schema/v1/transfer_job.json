@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/dynamic-entropy/rta/schema/v1/transfer_job.json",
   "title": "TransferJob",
-  "description": "One HTTPS or WebDAV third-party copy. Published on rta.v1.jobs.<lane>.<vo>.<dst_rse> with Nats-Msg-Id equal to transfer_id. Writers emit only these properties. The Go decoder ignores unknown properties so an older agent tolerates a newer field during a rollout.",
+  "description": "One HTTPS or WebDAV third-party copy. Published on rta.v1.jobs.<lane>.<vo>.<dst_rse> with Nats-Msg-Id equal to transfer_id. Unknown properties are allowed so an older reader accepts a newer optional field. Writers, including the Go encoder, emit only the properties listed here. expires_at must be after created_at; JSON Schema cannot compare instants across offsets, so that check is Go-only.",
   "type": "object",
-  "additionalProperties": false,
+  "additionalProperties": true,
   "required": [
     "v",
     "transfer_id",
@@ -28,12 +28,12 @@
       "description": "Schema version. Breaking changes use rta.v2 subjects."
     },
     "transfer_id": {
-      "$ref": "#/$defs/id",
-      "description": "Idempotency key. Equal to the Rucio request external_id."
+      "$ref": "#/$defs/natsToken",
+      "description": "Idempotency key and NATS Msg-Id. Equal to the Rucio request external_id. A single subject token: letters, digits, hyphen, and underscore only."
     },
     "request_id": {
-      "$ref": "#/$defs/id",
-      "description": "Rucio request id."
+      "$ref": "#/$defs/hexID",
+      "description": "Rucio request id. Hexadecimal or a UUID."
     },
     "attempt": {
       "type": "integer",
@@ -41,8 +41,8 @@
       "description": "Rucio retry_count for this submission."
     },
     "vo": {
-      "$ref": "#/$defs/id",
-      "description": "Virtual organization. A single NATS subject token."
+      "$ref": "#/$defs/natsToken",
+      "description": "Virtual organization. One NATS subject token: letters, digits, hyphen, and underscore. Dots, stars, and > are rejected."
     },
     "activity": {
       "$ref": "#/$defs/phrase",
@@ -88,48 +88,130 @@
       "description": "Opaque object. rta echoes it on the result verbatim."
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "options": {
+            "type": "object",
+            "properties": {
+              "checksum_mode": { "enum": ["source", "target", "both"] }
+            },
+            "required": ["checksum_mode"]
+          }
+        },
+        "required": ["options"]
+      },
+      "then": {
+        "properties": {
+          "file": {
+            "properties": {
+              "checksums": { "minProperties": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "options": {
+            "type": "object",
+            "properties": {
+              "checksum_mode": { "enum": ["source", "target", "both"] },
+              "checksum_algo": { "const": "adler32" }
+            },
+            "required": ["checksum_mode", "checksum_algo"]
+          }
+        },
+        "required": ["options"]
+      },
+      "then": {
+        "properties": {
+          "file": {
+            "properties": {
+              "checksums": { "required": ["adler32"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "options": {
+            "type": "object",
+            "properties": {
+              "checksum_mode": { "enum": ["source", "target", "both"] },
+              "checksum_algo": { "const": "md5" }
+            },
+            "required": ["checksum_mode", "checksum_algo"]
+          }
+        },
+        "required": ["options"]
+      },
+      "then": {
+        "properties": {
+          "file": {
+            "properties": {
+              "checksums": { "required": ["md5"] }
+            }
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
-    "id": {
+    "natsToken": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^\\S+$"
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "Safe in a NATS subject and as a KV key. No dot, star, greater-than, whitespace, or control character."
+    },
+    "hexID": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[0-9A-Fa-f-]+$",
+      "description": "Hexadecimal or a UUID. Not a NATS subject token."
     },
     "phrase": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^\\S(.*\\S)?$"
+      "pattern": "^[^\\s\\x00-\\x1F\\x7F]([^\\x00-\\x1F\\x7F]*[^\\s\\x00-\\x1F\\x7F])?$"
     },
     "url": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^(https|davs)://(?:[^@/\\s:?#]+|\\[[^\\]\\s/?#]+\\])(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?(?:/[^\\s?#]*)?(?:\\?[^\\s#]*)?(?:#[^\\s]*)?$",
+      "pattern": "^(https|davs)://(?:[^@/\\s\\x00-\\x1F\\x7F:?#]+|\\[[^\\]\\s\\x00-\\x1F\\x7F/?#]+\\])(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?(?:/[^\\s\\x00-\\x1F\\x7F?#]*)?(?:\\?[^\\s\\x00-\\x1F\\x7F#]*)?(?:#[^\\s\\x00-\\x1F\\x7F]*)?$",
       "description": "Absolute URL. The scheme is lowercase https or davs, the host is required, userinfo is forbidden, and a port must be 1 through 65535. http, dav, and other schemes are rejected."
     },
     "endpoint": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": ["url", "rse", "rse_id", "token"],
       "properties": {
         "url": {
           "$ref": "#/$defs/url"
         },
         "rse": {
-          "$ref": "#/$defs/id",
-          "description": "Rucio RSE name."
+          "$ref": "#/$defs/natsToken",
+          "description": "Rucio RSE name. A single NATS subject token."
         },
         "rse_id": {
-          "$ref": "#/$defs/id",
+          "$ref": "#/$defs/hexID",
           "description": "Rucio RSE id. Token refresh asks for this id; the responder recomputes audience and scope."
         },
         "token": {
-          "$ref": "#/$defs/id",
-          "description": "Bearer token for this RSE. Do not log it."
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F]+$",
+          "description": "Bearer token for this RSE. Do not log it. JSON carries the raw token; Go formatting redacts it."
         }
       }
     },
     "file": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": ["scope", "name", "size", "checksums"],
       "properties": {
         "scope": {
@@ -145,21 +227,30 @@
         },
         "checksums": {
           "type": "object",
-          "minProperties": 1,
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9]*$"
           },
+          "patternProperties": {
+            "^adler32$": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}$"
+            },
+            "^md5$": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
           "additionalProperties": {
             "type": "string",
-            "pattern": "^[0-9a-fA-F]+$"
+            "pattern": "^[0-9a-f]+$"
           },
-          "description": "Hex digests keyed by algorithm name, for example adler32."
+          "description": "Lowercase Rucio checksum names (adler32, md5), not the FTS bulk string ADLER32:hex. adler32 is exactly 8 lowercase hex digits and md5 is exactly 32, zero-padded. Empty when checksum_mode is none and the file has no digest. When checksum_mode is source, target, or both, checksum_algo must be a key in this object."
         }
       }
     },
     "options": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "checksum_mode",
         "checksum_algo",
@@ -182,7 +273,7 @@
         "checksum_algo": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9]*$",
-          "description": "Algorithm used for the mode above. adler32 is the usual value."
+          "description": "Lowercase Rucio algorithm name. When checksum_mode is not none, this must be a key of file.checksums. It is not the uppercased FTS bulk form."
         },
         "overwrite": {
           "type": "boolean",
@@ -219,7 +310,8 @@
         "scitag": {
           "type": "integer",
           "minimum": 0,
-          "description": "SciTag flow id, exp_id << 6 | activity_id. 0 means Rucio did not supply one."
+          "maximum": 65535,
+          "description": "SciTag flow label, exp_id << 6 | activity_id, in 0..65535. 0 means Rucio did not supply one."
         },
         "ip_preference": {
           "enum": ["any", "v4", "v6"],

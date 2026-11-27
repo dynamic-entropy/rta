@@ -191,15 +191,21 @@ func TestTokenReplyRejectsInvalid(t *testing.T) {
 func TestTokenMessagesIgnoreUnknownFields(t *testing.T) {
 	t.Parallel()
 	reqData := mutate(t, example(t, "token_request.json"), func(obj map[string]any) {
-		obj["audience"] = "https://se.example"
+		obj["trace"] = "keep-off-the-wire"
 	})
 	req, err := ParseTokenRequest(reqData)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(mustMarshal(t, req), []byte("audience")) {
+	if bytes.Contains(mustMarshal(t, req), []byte("trace")) {
 		t.Fatal("request kept an unknown field")
 	}
+	forbidden := mutate(t, example(t, "token_request.json"), func(obj map[string]any) {
+		obj["audience"] = "https://se.example"
+		obj["scope"] = "storage.read"
+	})
+	_, err = ParseTokenRequest(forbidden)
+	requireValidation(t, err, "audience")
 	replyData := mutate(t, example(t, "token_reply.json"), func(obj map[string]any) {
 		obj["note"] = "ignore"
 	})

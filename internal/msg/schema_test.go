@@ -151,15 +151,23 @@ func TestSchemaURLShapes(t *testing.T) {
 	}
 }
 
-func TestSchemaRejectsUnknownProperties(t *testing.T) {
+func TestSchemaAllowsUnknownProperties(t *testing.T) {
 	t.Parallel()
 	data := mutate(t, example(t, "transfer_job.json"), func(obj map[string]any) {
 		obj["optimizer"] = true
 	})
-	rejectInstance(t, compileSchema(t, "transfer_job.json"), data)
-	if _, err := ParseTransferJob(data); err != nil {
+	validateInstance(t, compileSchema(t, "transfer_job.json"), data)
+	job, err := ParseTransferJob(data)
+	if err != nil {
 		t.Fatalf("decoder rejected an unknown field: %v", err)
 	}
+	if bytes.Contains(mustMarshal(t, job), []byte("optimizer")) {
+		t.Fatal("writer emitted an unknown field")
+	}
+}
+
+func jsonschemaUnmarshal(data []byte) (any, error) {
+	return jsonschema.UnmarshalJSON(bytes.NewReader(data))
 }
 
 func asAny[T any](parse func([]byte) (T, error)) func([]byte) (any, error) {

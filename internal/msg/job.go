@@ -57,6 +57,10 @@ const (
 	ChecksumBoth ChecksumMode = "both"
 )
 
+// MaxSciTag is the inclusive upper bound of a SciTag flow label.
+// The label is exp_id << 6 | activity_id and fits in 16 bits.
+const MaxSciTag int64 = 65535
+
 func (m ChecksumMode) validate() error {
 	switch m {
 	case ChecksumNone, ChecksumSource, ChecksumTarget, ChecksumBoth:
@@ -107,25 +111,25 @@ func (p IPPreference) validate() error {
 }
 
 // Endpoint is one storage URL plus the Rucio name, id, and bearer token.
-// Token must not be logged.
+// Formatting and slog redact Token.
 type Endpoint struct {
 	URL   string `json:"url"`
 	RSE   string `json:"rse"`
 	RSEID string `json:"rse_id"`
-	Token string `json:"token"`
+	Token secret `json:"token"`
 }
 
 func (e Endpoint) validate(prefix string) error {
 	if err := validateURL(prefix+".url", e.URL); err != nil {
 		return err
 	}
-	if err := validateID(prefix+".rse", e.RSE); err != nil {
+	if err := validateNATSToken(prefix+".rse", e.RSE); err != nil {
 		return err
 	}
-	if err := validateID(prefix+".rse_id", e.RSEID); err != nil {
+	if err := validateHexID(prefix+".rse_id", e.RSEID); err != nil {
 		return err
 	}
-	return validateID(prefix+".token", e.Token)
+	return validateID(prefix+".token", string(e.Token))
 }
 
 // File is the replica named on a job.
@@ -136,7 +140,7 @@ type File struct {
 	Checksums map[string]string `json:"checksums"`
 }
 
-func (f File) validate() error {
+func (f File) validate(mode ChecksumMode, algo string) error {
 	if err := validatePhrase("file.scope", f.Scope); err != nil {
 		return err
 	}
@@ -146,16 +150,21 @@ func (f File) validate() error {
 	if f.Size < 0 {
 		return fieldErr("file.size", "must not be negative")
 	}
-	if len(f.Checksums) == 0 {
+	if mode != ChecksumNone && len(f.Checksums) == 0 {
 		return fieldErr("file.checksums", "required")
 	}
-	for _, algo := range slices.Sorted(maps.Keys(f.Checksums)) {
-		path := "file.checksums." + algo
-		if !isAlgo(algo) {
+	for _, name := range slices.Sorted(maps.Keys(f.Checksums)) {
+		path := "file.checksums." + name
+		if !isAlgo(name) {
 			return fieldErr(path, "algorithm must match [a-z][a-z0-9]*")
 		}
-		if !isHex(f.Checksums[algo]) {
-			return fieldErr(path, "must be hexadecimal")
+		if reason := digestReason(name, f.Checksums[name]); reason != "" {
+			return fieldErr(path, reason)
+		}
+	}
+	if mode != ChecksumNone {
+		if _, ok := f.Checksums[algo]; !ok {
+			return fieldErr("file.checksums."+algo, "required")
 		}
 	}
 	return nil
@@ -193,8 +202,8 @@ func (o Options) validate() error {
 	if o.TimeoutSeconds < 0 {
 		return fieldErr("options.timeout_s", "must not be negative")
 	}
-	if o.SciTag < 0 {
-		return fieldErr("options.scitag", "must not be negative")
+	if o.SciTag < 0 || o.SciTag > MaxSciTag {
+		return fieldErr("options.scitag", "must be between 0 and 65535")
 	}
 	return o.IPPreference.validate()
 }
@@ -243,6 +252,7 @@ var optionKeys = []string{
 
 // ParseTransferJob decodes a TransferJob. Unknown fields are ignored.
 func ParseTransferJob(data []byte) (*TransferJob, error) {
+	data = foldIntegerFractions(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err
@@ -299,10 +309,24 @@ func NewTransferJob(job *TransferJob) (*TransferJob, error) {
 	}
 	cp := cloneTransferJob(job)
 	cp.applyDefaults()
+	cp.canonicalizeDigests()
 	if err := cp.Validate(); err != nil {
 		return nil, err
 	}
 	return cp, nil
+}
+
+func (j *TransferJob) canonicalizeDigests() {
+	if j.File.Checksums == nil {
+		return
+	}
+	for algo, sum := range j.File.Checksums {
+		canonical, err := CanonicalDigest(algo, sum)
+		if err != nil {
+			continue
+		}
+		j.File.Checksums[algo] = canonical
+	}
 }
 
 func (j *TransferJob) applyDefaults() {
@@ -341,16 +365,16 @@ func (j *TransferJob) Validate() error {
 	if err := versionOK(j.Version); err != nil {
 		return err
 	}
-	if err := validateID("transfer_id", j.TransferID); err != nil {
+	if err := validateNATSToken("transfer_id", j.TransferID); err != nil {
 		return err
 	}
-	if err := validateID("request_id", j.RequestID); err != nil {
+	if err := validateHexID("request_id", j.RequestID); err != nil {
 		return err
 	}
 	if j.Attempt < 0 {
 		return fieldErr("attempt", "must not be negative")
 	}
-	if err := validateID("vo", j.VO); err != nil {
+	if err := validateNATSToken("vo", j.VO); err != nil {
 		return err
 	}
 	if err := validatePhrase("activity", j.Activity); err != nil {
@@ -382,7 +406,7 @@ func (j *TransferJob) Validate() error {
 	if err := j.Destination.validate("destination"); err != nil {
 		return err
 	}
-	if err := j.File.validate(); err != nil {
+	if err := j.File.validate(j.Options.ChecksumMode, j.Options.ChecksumAlgo); err != nil {
 		return err
 	}
 	if err := j.Options.validate(); err != nil {
@@ -407,10 +431,10 @@ func (j *TransferJob) UnmarshalJSON(data []byte) error {
 // MarshalJSON validates j and encodes it.
 func (j *TransferJob) MarshalJSON() ([]byte, error) {
 	if j == nil {
-		return []byte("null"), nil
+		return nil, fieldErr("transfer_job", "required")
 	}
 	if err := j.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(jobWire(*j))
+	return marshalValue(jobWire(*j))
 }

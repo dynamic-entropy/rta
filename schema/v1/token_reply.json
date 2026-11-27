@@ -6,7 +6,7 @@
   "oneOf": [
     {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": ["v", "token", "exp"],
       "properties": {
         "v": {
@@ -21,13 +21,14 @@
         "exp": {
           "type": "integer",
           "minimum": 1,
-          "description": "Token expiry as seconds since the Unix epoch."
+          "maximum": 9999999999,
+          "description": "Token expiry as seconds since the Unix epoch. Millisecond timestamps are above 10000000000 and are rejected."
         }
       }
     },
     {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": ["v", "error"],
       "properties": {
         "v": {
@@ -35,7 +36,7 @@
         },
         "error": {
           "type": "object",
-          "additionalProperties": false,
+          "additionalProperties": true,
           "required": ["code", "message"],
           "properties": {
             "code": {

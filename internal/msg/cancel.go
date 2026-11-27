@@ -35,6 +35,7 @@ var cancelKeys = []string{"v", "transfer_id", "request_id", "reason", "issued_at
 
 // ParseCancel decodes a Cancel. Unknown fields are ignored.
 func ParseCancel(data []byte) (*Cancel, error) {
+	data = foldIntegerFractions(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err
@@ -76,10 +77,10 @@ func (c *Cancel) Validate() error {
 	if err := versionOK(c.Version); err != nil {
 		return err
 	}
-	if err := validateID("transfer_id", c.TransferID); err != nil {
+	if err := validateNATSToken("transfer_id", c.TransferID); err != nil {
 		return err
 	}
-	if err := validateID("request_id", c.RequestID); err != nil {
+	if err := validateHexID("request_id", c.RequestID); err != nil {
 		return err
 	}
 	if err := validatePhrase("reason", c.Reason); err != nil {
@@ -107,10 +108,10 @@ func (c *Cancel) UnmarshalJSON(data []byte) error {
 // MarshalJSON validates c and encodes it.
 func (c *Cancel) MarshalJSON() ([]byte, error) {
 	if c == nil {
-		return []byte("null"), nil
+		return nil, fieldErr("cancel", "required")
 	}
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(cancelWire(*c))
+	return marshalValue(cancelWire(*c))
 }

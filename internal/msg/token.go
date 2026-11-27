@@ -26,6 +26,10 @@ const (
 	RoleDestination Role = "destination"
 )
 
+// MaxTokenExp is the largest token expiry accepted as unix seconds.
+// A millisecond timestamp (about 1e12) is above this and is rejected.
+const MaxTokenExp int64 = 9_999_999_999
+
 func (r Role) validate() error {
 	switch r {
 	case RoleSource, RoleDestination:
@@ -55,12 +59,19 @@ var tokenRequestKeys = []string{
 
 // ParseTokenRequest decodes a TokenRequest. Unknown fields are ignored.
 func ParseTokenRequest(data []byte) (*TokenRequest, error) {
+	data = foldIntegerFractions(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err
 	}
 	if err := requireKeys(obj, "", tokenRequestKeys...); err != nil {
 		return nil, err
+	}
+	if hasKey(obj, "audience") {
+		return nil, fieldErr("audience", "must not be set; the responder recomputes it")
+	}
+	if hasKey(obj, "scope") {
+		return nil, fieldErr("scope", "must not be set; the responder recomputes it")
 	}
 	var wire tokenRequestWire
 	if err := json.Unmarshal(data, &wire); err != nil {
@@ -96,13 +107,13 @@ func (r *TokenRequest) Validate() error {
 	if err := versionOK(r.Version); err != nil {
 		return err
 	}
-	if err := validateID("transfer_id", r.TransferID); err != nil {
+	if err := validateNATSToken("transfer_id", r.TransferID); err != nil {
 		return err
 	}
-	if err := validateID("request_id", r.RequestID); err != nil {
+	if err := validateHexID("request_id", r.RequestID); err != nil {
 		return err
 	}
-	if err := validateID("rse_id", r.RSEID); err != nil {
+	if err := validateHexID("rse_id", r.RSEID); err != nil {
 		return err
 	}
 	if err := r.Role.validate(); err != nil {
@@ -130,12 +141,12 @@ func (r *TokenRequest) UnmarshalJSON(data []byte) error {
 // MarshalJSON validates r and encodes it.
 func (r *TokenRequest) MarshalJSON() ([]byte, error) {
 	if r == nil {
-		return []byte("null"), nil
+		return nil, fieldErr("token_request", "required")
 	}
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(tokenRequestWire(*r))
+	return marshalValue(tokenRequestWire(*r))
 }
 
 // CodeRequestNotActive means the Rucio request is missing or no longer SUBMITTED.
@@ -162,7 +173,7 @@ func (e *TokenError) validate() error {
 // Token must not be logged.
 type TokenReply struct {
 	Version int         `json:"v"`
-	Token   string      `json:"token,omitempty"`
+	Token   secret      `json:"token,omitempty"`
 	Exp     int64       `json:"exp,omitempty"`
 	Error   *TokenError `json:"error,omitempty"`
 }
@@ -172,6 +183,7 @@ type tokenReplyWire TokenReply
 
 // ParseTokenReply decodes a TokenReply. Unknown fields are ignored.
 func ParseTokenReply(data []byte) (*TokenReply, error) {
+	data = foldIntegerFractions(data)
 	obj, err := jsonObject(data)
 	if err != nil {
 		return nil, err
@@ -217,7 +229,7 @@ func ParseTokenReply(data []byte) (*TokenReply, error) {
 
 // NewTokenReply returns a successful token reply.
 func NewTokenReply(token string, exp int64) (*TokenReply, error) {
-	reply := &TokenReply{Version: Version, Token: token, Exp: exp}
+	reply := &TokenReply{Version: Version, Token: secret(token), Exp: exp}
 	if err := reply.Validate(); err != nil {
 		return nil, err
 	}
@@ -252,11 +264,11 @@ func (r *TokenReply) Validate() error {
 	case r.Token == "" && r.Exp == 0:
 		return fieldErr("token", "required")
 	default:
-		if err := validateID("token", r.Token); err != nil {
+		if err := validateID("token", string(r.Token)); err != nil {
 			return err
 		}
-		if r.Exp < 1 {
-			return fieldErr("exp", "must be at least 1")
+		if r.Exp < 1 || r.Exp > MaxTokenExp {
+			return fieldErr("exp", "must be unix seconds, not milliseconds")
 		}
 		return nil
 	}
@@ -278,10 +290,10 @@ func (r *TokenReply) UnmarshalJSON(data []byte) error {
 // MarshalJSON validates r and encodes it.
 func (r *TokenReply) MarshalJSON() ([]byte, error) {
 	if r == nil {
-		return []byte("null"), nil
+		return nil, fieldErr("token_reply", "required")
 	}
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(tokenReplyWire(*r))
+	return marshalValue(tokenReplyWire(*r))
 }

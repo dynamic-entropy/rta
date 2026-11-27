@@ -218,13 +218,17 @@ func TestTransferJobAcceptsEdgeCases(t *testing.T) {
 			},
 		},
 		{
-			name: "zero size and priority and uppercase hex",
+			name: "zero size and priority",
 			mutate: func(obj map[string]any) {
 				obj["priority"] = 0
-				file := obj["file"].(map[string]any)
-				file["size"] = 0
-				file["checksums"] = map[string]any{"md5": "0A1B2C3D4E5F6789"}
-				jobOptions(obj)["checksum_algo"] = "md5"
+				obj["file"].(map[string]any)["size"] = 0
+			},
+		},
+		{
+			name: "checksum mode none with empty map",
+			mutate: func(obj map[string]any) {
+				jobOptions(obj)["checksum_mode"] = "none"
+				obj["file"].(map[string]any)["checksums"] = map[string]any{}
 			},
 		},
 		{
@@ -369,6 +373,23 @@ func TestTransferJobRejectsInvalid(t *testing.T) {
 		{name: "bad checksum hex", mutate: func(obj map[string]any) {
 			obj["file"].(map[string]any)["checksums"] = map[string]any{"adler32": "zz"}
 		}, field: "file.checksums.adler32"},
+		{name: "uppercase adler32", mutate: func(obj map[string]any) {
+			obj["file"].(map[string]any)["checksums"] = map[string]any{"adler32": "0A1B2C3D"}
+		}, field: "file.checksums.adler32"},
+		{name: "short adler32", mutate: func(obj map[string]any) {
+			obj["file"].(map[string]any)["checksums"] = map[string]any{"adler32": "a"}
+		}, field: "file.checksums.adler32"},
+		{name: "short md5", mutate: func(obj map[string]any) {
+			obj["file"].(map[string]any)["checksums"] = map[string]any{"md5": "0A1B2C3D4E5F6789"}
+			jobOptions(obj)["checksum_algo"] = "md5"
+			jobOptions(obj)["checksum_mode"] = "both"
+		}, field: "file.checksums.md5"},
+		{name: "algo missing from checksums", mutate: func(obj map[string]any) {
+			jobOptions(obj)["checksum_algo"] = "md5"
+		}, field: "file.checksums.md5"},
+		{name: "vo with dot", mutate: func(obj map[string]any) { obj["vo"] = "atlas.prod" }, field: "vo"},
+		{name: "transfer id wildcard", mutate: func(obj map[string]any) { obj["transfer_id"] = "abc.def*" }, field: "transfer_id"},
+		{name: "leading zero port", mutate: func(obj map[string]any) { jobSource(obj)["url"] = "https://se1.example:080/file" }, field: "sources[0].url"},
 		{name: "bad checksum algorithm", mutate: func(obj map[string]any) {
 			obj["file"].(map[string]any)["checksums"] = map[string]any{"Adler32": "0a1b"}
 		}, field: "file.checksums.Adler32"},

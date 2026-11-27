@@ -100,3 +100,101 @@ func hasKey(obj map[string]json.RawMessage, key string) bool {
 	_, ok := obj[key]
 	return ok
 }
+
+// foldIntegerFractions rewrites JSON numbers whose fraction is all zeros
+// (1.0, 3.0) to integers. JSON Schema treats those as integers. A fraction
+// that is not all zeros, and exponents, are left for the decoder to reject.
+func foldIntegerFractions(data []byte) []byte {
+	var b bytes.Buffer
+	b.Grow(len(data))
+	inString := false
+	escaped := false
+	for i := 0; i < len(data); {
+		c := data[i]
+		if inString {
+			b.WriteByte(c)
+			switch {
+			case escaped:
+				escaped = false
+			case c == '\\':
+				escaped = true
+			case c == '"':
+				inString = false
+			}
+			i++
+			continue
+		}
+		if c == '"' {
+			inString = true
+			b.WriteByte(c)
+			i++
+			continue
+		}
+		if c == '-' || (c >= '0' && c <= '9') {
+			start := i
+			if data[i] == '-' {
+				i++
+			}
+			intStart := i
+			for i < len(data) && data[i] >= '0' && data[i] <= '9' {
+				i++
+			}
+			if i == intStart {
+				b.WriteByte(data[start])
+				continue
+			}
+			if i < len(data) && data[i] == '.' {
+				frac := i + 1
+				zeros := frac < len(data)
+				for frac < len(data) && data[frac] >= '0' && data[frac] <= '9' {
+					if data[frac] != '0' {
+						zeros = false
+					}
+					frac++
+				}
+				if zeros && frac > i+1 && (frac >= len(data) || (data[frac] != 'e' && data[frac] != 'E')) {
+					b.Write(data[start:i])
+					i = frac
+					continue
+				}
+			}
+			b.Write(data[start:i])
+			continue
+		}
+		b.WriteByte(c)
+		i++
+	}
+	return b.Bytes()
+}
+
+// marshalValue encodes v without HTML escaping. encoding/json.Marshal
+// re-escapes the bytes returned by MarshalJSON, so publishers use Marshal
+// or MarshalJSON directly when metadata must be echoed verbatim.
+func marshalValue(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
+// Marshal encodes a message without HTML escaping.
+// A nil message returns an error.
+func Marshal(v any) ([]byte, error) {
+	switch m := v.(type) {
+	case *TransferJob:
+		return m.MarshalJSON()
+	case *TransferResult:
+		return m.MarshalJSON()
+	case *Cancel:
+		return m.MarshalJSON()
+	case *TokenRequest:
+		return m.MarshalJSON()
+	case *TokenReply:
+		return m.MarshalJSON()
+	default:
+		return nil, fieldErr("message", "unsupported type")
+	}
+}
