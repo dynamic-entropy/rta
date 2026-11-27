@@ -14,8 +14,8 @@
 
 // Command rta is the Rucio transfer agent.
 //
-// This skeleton reports its version. Configuration, signal handling, and
-// the agent run loop land with later changes.
+// This process reports its version and checks configuration. The run
+// loop lands with the supervisor.
 package main
 
 import (
@@ -24,18 +24,38 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
+
+	"github.com/dynamic-entropy/rta/internal/config"
 )
 
 // version is set with -ldflags "-X main.version=...".
 var version = "dev"
+
+const (
+	rootUsage  = "usage: rta --version\n       rta config check [--config path]\n"
+	checkUsage = "usage: rta config check [--config path]\n"
+)
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	return runWith(args, stdout, stderr, os.Environ())
+}
+
+func runWith(args []string, stdout, stderr io.Writer, environ []string) int {
+	if len(args) > 0 && args[0] == "config" {
+		return runConfig(args[1:], stdout, stderr, environ)
+	}
 	fs := flag.NewFlagSet("rta", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		if err := fprintf(stderr, "%s", rootUsage); err != nil {
+			return
+		}
+	}
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -44,7 +64,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() > 0 {
-		if err := fprintf(stderr, "unexpected argument %q\nusage: rta --version\n", fs.Arg(0)); err != nil {
+		if err := fprintf(stderr, "unexpected argument %q\n%s", fs.Arg(0), rootUsage); err != nil {
 			return 1
 		}
 		return 2
@@ -55,10 +75,81 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	if err := fprintf(stderr, "rta %s\nusage: rta --version\n", version); err != nil {
+	if err := fprintf(stderr, "rta %s\n%s", version, rootUsage); err != nil {
 		return 1
 	}
 	return 2
+}
+
+func runConfig(args []string, stdout, stderr io.Writer, environ []string) int {
+	if len(args) == 0 {
+		if err := fprintf(stderr, "%s", checkUsage); err != nil {
+			return 1
+		}
+		return 2
+	}
+	switch args[0] {
+	case "check":
+		return runConfigCheck(args[1:], stdout, stderr, environ)
+	case "-h", "-help", "--help":
+		if err := fprintf(stderr, "%s", checkUsage); err != nil {
+			return 1
+		}
+		return 0
+	default:
+		if err := fprintf(stderr, "unknown command %q\n%s", args[0], checkUsage); err != nil {
+			return 1
+		}
+		return 2
+	}
+}
+
+func runConfigCheck(args []string, stdout, stderr io.Writer, environ []string) int {
+	fs := flag.NewFlagSet("rta config check", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		if err := fprintf(stderr, "%s", checkUsage); err != nil {
+			return
+		}
+	}
+	path := fs.String("config", "", "YAML configuration file")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() > 0 {
+		if err := fprintf(stderr, "unexpected argument %q\n%s", fs.Arg(0), checkUsage); err != nil {
+			return 1
+		}
+		return 2
+	}
+	file := strings.TrimSpace(*path)
+	if file == "" {
+		file = strings.TrimSpace(environValue(environ, "RTA_CONFIG"))
+	}
+	if _, err := config.LoadFile(file, environ); err != nil {
+		if ferr := fprintf(stderr, "%s\n", err); ferr != nil {
+			return 1
+		}
+		return 1
+	}
+	if err := fprintf(stdout, "config ok\n"); err != nil {
+		return 1
+	}
+	return 0
+}
+
+func environValue(environ []string, key string) string {
+	var found string
+	for _, entry := range environ {
+		k, v, ok := strings.Cut(entry, "=")
+		if ok && k == key {
+			found = v
+		}
+	}
+	return found
 }
 
 func fprintf(w io.Writer, format string, args ...any) error {

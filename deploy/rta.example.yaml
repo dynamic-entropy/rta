@@ -1,0 +1,190 @@
+# Example rta configuration for the dev JetStream cluster.
+#
+#   rta config check --config deploy/rta.example.yaml
+#
+# Precedence is the built-in default, then this file, then the
+# environment. Every key has an RTA_ variable: the YAML path in
+# uppercase, with dots written as underscores (RTA_CONFIG below selects
+# the file and is not a field). Lists are comma-separated. Host maps
+# are comma-separated host=value pairs. Durations use Go units plus d
+# for 24h (300s, 10m, 7d, 1d12h) or a bare integer number of seconds.
+# The minimum duration is 1s.
+#
+# password and token are kept exactly as written. Other scalars are
+# trimmed. This file is a development example: NATS is plaintext and
+# the password is the published dev login from deploy/dev/nats.conf.
+# Production sets nats.tls.enabled and injects the password or a creds
+# file through the environment.
+
+# RTA_CONFIG is the path of this file when --config is not passed.
+
+nats:
+  # Seed URLs. The client learns the rest of the cluster from the first
+  # one that answers. Every URL is nats:// when TLS is off, and tls://
+  # when nats.tls.enabled is true. A mixed list is rejected.
+  # RTA_NATS_SERVERS=nats://127.0.0.1:4222,nats://127.0.0.1:4223,nats://127.0.0.1:4224
+  servers:
+    - nats://127.0.0.1:4222
+    - nats://127.0.0.1:4223
+    - nats://127.0.0.1:4224
+  # One of user/password, token, or creds_file.
+  # RTA_NATS_USER=rta
+  user: rta
+  # RTA_NATS_PASSWORD is not trimmed. The dev cluster rejects anonymous clients.
+  password: dev-rta-pass
+  # RTA_NATS_TOKEN=
+  # RTA_NATS_CREDS_FILE=
+  tls:
+    # RTA_NATS_TLS_ENABLED=false
+    enabled: false
+    # RTA_NATS_TLS_CA_FILE=
+    # RTA_NATS_TLS_CERT_FILE=
+    # RTA_NATS_TLS_KEY_FILE=
+    # RTA_NATS_TLS_INSECURE_SKIP_VERIFY=false
+    insecure_skip_verify: false
+
+agent:
+  # Empty lets the process choose an id when it starts. RTA_AGENT_ID=
+  # RTA_AGENT_MAX_ACTIVE=2000
+  max_active: 2000
+  # At most 256, which is also the design's fetch ceiling.
+  # RTA_AGENT_FETCH_BATCH=256
+  fetch_batch: 256
+  # Two of these must fit in jetstream.consumer.ack_wait minus 30s.
+  # RTA_AGENT_HEARTBEAT_INTERVAL=30s
+  heartbeat_interval: 30s
+  # Kubernetes terminationGracePeriodSeconds must be at least this long.
+  # RTA_AGENT_DRAIN_TIMEOUT=10m
+  drain_timeout: 10m
+  # Absolute path touched for an exec probe. Empty disables it.
+  # RTA_AGENT_LIVENESS_FILE=
+  lanes:
+    # Weights, not percentages. Guaranteed slots are
+    # floor(weight/sum * max_active). The default 60/30/10 gives low
+    # floor(0.10 * max_active) slots whenever it has work.
+    # RTA_AGENT_LANES_HIGH=60
+    high: 60
+    # RTA_AGENT_LANES_NORMAL=30
+    normal: 30
+    # RTA_AGENT_LANES_LOW=10
+    low: 10
+
+limits:
+  # 0 is unlimited. A positive cap cannot exceed agent.max_active.
+  # RTA_LIMITS_PER_HOST=0
+  per_host: 0
+  # RTA_LIMITS_PER_LINK=0
+  per_link: 0
+  # Jobs waiting on a full link stay leased. Default matches max_active
+  # so one saturated link can hold one wave of work.
+  # RTA_LIMITS_HOLDING_QUEUE=2000
+  holding_queue: 2000
+
+timeouts:
+  # Whole-transfer deadline is base + sec_per_mib * floor(size/MiB).
+  # RTA_TIMEOUTS_BASE=600s
+  base: 600s
+  # RTA_TIMEOUTS_SEC_PER_MIB=2
+  sec_per_mib: 2
+  # No performance marker at all. Recoverable.
+  # RTA_TIMEOUTS_MARKER_IDLE=300s
+  marker_idle: 300s
+  # Markers arrive but the byte count does not move. Recoverable.
+  # RTA_TIMEOUTS_NO_PROGRESS=600s
+  no_progress: 600s
+
+http:
+  # Storage endpoints, not the NATS connection.
+  # RTA_HTTP_CONNECT_TIMEOUT=10s
+  connect_timeout: 10s
+  # RTA_HTTP_KEEPALIVE=30s
+  keepalive: 30s
+  # How long a server may take to send the COPY response. The body has
+  # no read deadline; the stall timeouts cover it.
+  # RTA_HTTP_RESPONSE_HEADER_TIMEOUT=120s
+  response_header_timeout: 120s
+  # RTA_HTTP_IDLE_CONN_TIMEOUT=90s
+  idle_conn_timeout: 90s
+  # COPY redirects are followed by hand, at most this many hops.
+  # RTA_HTTP_MAX_REDIRECTS=10
+  max_redirects: 10
+  # TLS session tickets so a new connection to a known endpoint resumes.
+  # RTA_HTTP_SESSION_CACHE_SIZE=4096
+  session_cache_size: 4096
+  # IGTF hashed-certificate directory. Not the NATS CA.
+  # RTA_HTTP_CA_PATH=/etc/grid-security/certificates
+  ca_path: /etc/grid-security/certificates
+  # Append the system pool for commercial-CA endpoints.
+  # RTA_HTTP_APPEND_SYSTEM_ROOTS=false
+  append_system_roots: false
+  # any, v4, or v6. This is rta's dial, not the active server's.
+  # RTA_HTTP_IP_PREFERENCE=any
+  ip_preference: any
+  # host, host:port, or [ipv6]:port mapped to any, v4, or v6.
+  # RTA_HTTP_IP_PREFERENCE_HOSTS=se.example:443=v4
+  ip_preference_hosts: {}
+
+token:
+  # Remaining lifetime required at pickup (on top of the estimated
+  # transfer) and again before finalization.
+  # RTA_TOKEN_MARGIN=300s
+  margin: 300s
+  # One NATS request/reply attempt. The request is tried once more
+  # for each retry.
+  # RTA_TOKEN_REQUEST_TIMEOUT=5s
+  request_timeout: 5s
+  # RTA_TOKEN_REQUEST_RETRIES=2
+  request_retries: 2
+
+metrics:
+  # The only HTTP listener. Off unless enabled. It serves /metrics and
+  # nothing else.
+  # RTA_METRICS_ENABLED=false
+  enabled: false
+  # Loopback by default. Set the pod IP to publish it.
+  # RTA_METRICS_LISTEN=127.0.0.1:9464
+  listen: 127.0.0.1:9464
+  # Drop src_rse from link metrics and keep dst_rse.
+  # RTA_METRICS_AGGREGATE_LINKS=false
+  aggregate_links: false
+  # RTA_METRICS_QUEUE_POLL_INTERVAL=15s
+  queue_poll_interval: 15s
+
+jetstream:
+  # 3 is the design. 1 is a single-node test, 5 a larger cluster.
+  # RTA_JETSTREAM_REPLICAS=3
+  replicas: 3
+  jobs:
+    # Rucio submitter retries inside this window are deduplicated.
+    # RTA_JETSTREAM_JOBS_DUPLICATES=15m
+    duplicates: 15m
+    # Set this to Rucio's max_time_in_queue ceiling.
+    # RTA_JETSTREAM_JOBS_MAX_AGE=7d
+    max_age: 7d
+  consumer:
+    # The agent aborts a transfer it has not extended for ack_wait-30s,
+    # which is before the server redelivers it.
+    # RTA_JETSTREAM_CONSUMER_ACK_WAIT=120s
+    ack_wait: 120s
+    # RTA_JETSTREAM_CONSUMER_MAX_DELIVER=5
+    max_deliver: 5
+    # The last interval repeats when max_deliver is longer than this list.
+    # RTA_JETSTREAM_CONSUMER_BACKOFF=30s,2m,5m
+    backoff: [30s, 2m, 5m]
+    # At least this agent's max_active, and at least the fleet's combined cap.
+    # RTA_JETSTREAM_CONSUMER_MAX_ACK_PENDING=10000
+    max_ack_pending: 10000
+  results:
+    # RTA_JETSTREAM_RESULTS_MAX_AGE=7d
+    max_age: 7d
+    # RTA_JETSTREAM_RESULTS_DUPLICATES=1h
+    duplicates: 1h
+  # At least jobs.max_age plus cancel_margin. 14d is 7d of queue
+  # plus 7d of transfer time, about 300 GiB at 2s/MiB.
+  # RTA_JETSTREAM_CANCEL_TTL=14d
+  cancel_ttl: 14d
+  # Transfer-time headroom. Shorten it for a dev cluster.
+  # RTA_JETSTREAM_CANCEL_MARGIN=7d
+  cancel_margin: 7d
+  # RTA_JETSTREAM_STATE_TTL=7d
+  state_ttl: 7d
