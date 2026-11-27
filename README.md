@@ -138,6 +138,7 @@ internal/queue/       Broker interface, memq fake, and queuetest
 internal/agent/       supervisor
 internal/lanes/       weighted-fair lane scheduler
 internal/tpc/         one-transfer state machine
+internal/tpc/perfmarker/  performance-marker stream parser
 internal/webdav/      HEAD, PROPFIND, MKCOL, DELETE
 internal/httpclient/  per-endpoint transports and CA pool
 internal/token/       headers, expiry check, refresh
@@ -155,6 +156,8 @@ and store transfer state. `internal/queue/memq` is an in-memory broker
 whose leases expire on an injected clock. `internal/queue/queuetest`
 is the contract memq passes; the JetStream broker will run it too.
 Jobs, results, cancels, and token messages go through `msg.Encode`.
+`internal/tpc/perfmarker` parses the performance-marker stream on a
+TPC 202 response.
 
 The schemas in `schema/v1` are the wire contract, and
 `schema/v1/examples` holds the design examples. Other packages are

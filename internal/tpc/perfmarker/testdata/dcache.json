@@ -1,0 +1,9 @@
+{
+  "status": "success",
+  "message": "",
+  "bytes": 391110656,
+  "ip": "tcp:[ipv6]",
+  "events": [
+    {"unix": 1701280383, "bytes": 391110656, "ip": "tcp:[ipv6]"}
+  ]
+}

@@ -1,0 +1,9 @@
+Perf Marker
+Timestamp: 1609459201
+Stripe Index: 0
+Stripe Bytes Transferred: 900
+Total Stripe Count: 1
+RemoteConnections: tcp:[fc00:0:0:0:0:0:0:2]:8443
+Connection: tcp:[fc00:0:0:0:0:0:0:2]:8443:[fc00:0:0:0:0:0:0:1]:12345
+End
+success: Created

@@ -39,3 +39,6 @@ jobs:
 
       - name: Test, vet, and build
         run: make test vet build
+
+      - name: Fuzz perf-marker parser
+        run: make fuzz
