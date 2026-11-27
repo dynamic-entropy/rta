@@ -12,6 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package msg holds the v1 transfer messages: jobs, results, cancels,
-// and token requests and replies.
+// Package msg holds the v1 messages rta exchanges with Rucio: jobs,
+// results, cancels, and token requests and replies.
+//
+// The JSON Schemas in schema/v1 are the wire contract. Parse decodes a
+// message, ignores unknown fields, and requires v to be 1. Constructors
+// fill the documented zero-value defaults and then validate. Encoding a
+// message validates it again, so a payload that marshals is safe to publish.
 package msg

@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dynamic-entropy/rta/schema/v1/transfer_job.json",
+  "title": "TransferJob",
+  "description": "One HTTPS or WebDAV third-party copy. Published on rta.v1.jobs.<lane>.<vo>.<dst_rse> with Nats-Msg-Id equal to transfer_id. Writers emit only these properties. The Go decoder ignores unknown properties so an older agent tolerates a newer field during a rollout.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "transfer_id",
+    "request_id",
+    "attempt",
+    "vo",
+    "activity",
+    "priority",
+    "lane",
+    "created_at",
+    "expires_at",
+    "sources",
+    "destination",
+    "file",
+    "options",
+    "metadata"
+  ],
+  "properties": {
+    "v": {
+      "const": 1,
+      "description": "Schema version. Breaking changes use rta.v2 subjects."
+    },
+    "transfer_id": {
+      "$ref": "#/$defs/id",
+      "description": "Idempotency key. Equal to the Rucio request external_id."
+    },
+    "request_id": {
+      "$ref": "#/$defs/id",
+      "description": "Rucio request id."
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Rucio retry_count for this submission."
+    },
+    "vo": {
+      "$ref": "#/$defs/id",
+      "description": "Virtual organization. A single NATS subject token."
+    },
+    "activity": {
+      "$ref": "#/$defs/phrase",
+      "description": "Rucio activity, for example Production Input."
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Rucio request priority. The usual scale is 1 through 5, higher more urgent. The lane is chosen by Rucio and carried separately."
+    },
+    "lane": {
+      "enum": ["high", "normal", "low"],
+      "description": "Priority lane selected by Rucio at submit."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Instant after which the job should not start. The Go API also requires this to be after created_at."
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/endpoint"
+      },
+      "description": "Sources tried in order. The agent moves to the next source only after a recoverable SOURCE error."
+    },
+    "destination": {
+      "$ref": "#/$defs/endpoint"
+    },
+    "file": {
+      "$ref": "#/$defs/file"
+    },
+    "options": {
+      "$ref": "#/$defs/options"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Opaque object. rta echoes it on the result verbatim."
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S+$"
+    },
+    "phrase": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(https|davs)://(?:[^@/\\s:?#]+|\\[[^\\]\\s/?#]+\\])(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?(?:/[^\\s?#]*)?(?:\\?[^\\s#]*)?(?:#[^\\s]*)?$",
+      "description": "Absolute URL. The scheme is lowercase https or davs, the host is required, userinfo is forbidden, and a port must be 1 through 65535. http, dav, and other schemes are rejected."
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "rse", "rse_id", "token"],
+      "properties": {
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "rse": {
+          "$ref": "#/$defs/id",
+          "description": "Rucio RSE name."
+        },
+        "rse_id": {
+          "$ref": "#/$defs/id",
+          "description": "Rucio RSE id. Token refresh asks for this id; the responder recomputes audience and scope."
+        },
+        "token": {
+          "$ref": "#/$defs/id",
+          "description": "Bearer token for this RSE. Do not log it."
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "name", "size", "checksums"],
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/phrase"
+        },
+        "name": {
+          "$ref": "#/$defs/phrase"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "File size in bytes."
+        },
+        "checksums": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]+$"
+          },
+          "description": "Hex digests keyed by algorithm name, for example adler32."
+        }
+      }
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checksum_mode",
+        "checksum_algo",
+        "overwrite",
+        "strict_copy",
+        "create_parent",
+        "cleanup_on_failure",
+        "copy_mode",
+        "fallback_push",
+        "streams",
+        "timeout_s",
+        "scitag",
+        "ip_preference"
+      ],
+      "properties": {
+        "checksum_mode": {
+          "enum": ["none", "source", "target", "both"],
+          "description": "Which sides are checked against file.checksums. none skips verification. This matches FTS verify_checksum, including none when a site disables it. strict_copy is separate and skips the whole pre/post sequence."
+        },
+        "checksum_algo": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$",
+          "description": "Algorithm used for the mode above. adler32 is the usual value."
+        },
+        "overwrite": {
+          "type": "boolean",
+          "description": "When false and the destination exists, the result is DESTINATION/PREPARATION EEXIST and includes dst_file."
+        },
+        "strict_copy": {
+          "type": "boolean",
+          "description": "When true, skip existence, parent, checksum, size, and cleanup steps."
+        },
+        "create_parent": {
+          "type": "boolean"
+        },
+        "cleanup_on_failure": {
+          "type": "boolean"
+        },
+        "copy_mode": {
+          "enum": ["pull", "push"],
+          "description": "Which endpoint is active. The Go constructor fills pull when the field is the zero value."
+        },
+        "fallback_push": {
+          "type": "boolean",
+          "description": "After a failed pull, try push once. Never falls back on EACCES, EPERM, ENOENT, or ECANCELED."
+        },
+        "streams": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "X-Number-Of-Streams hint. The Go constructor fills 1 when the field is the zero value."
+        },
+        "timeout_s": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Whole-transfer timeout in seconds. 0 means 600s plus 2s per MiB."
+        },
+        "scitag": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "SciTag flow id, exp_id << 6 | activity_id. 0 means Rucio did not supply one."
+        },
+        "ip_preference": {
+          "enum": ["any", "v4", "v6"],
+          "description": "Address family for connections rta itself dials. The Go constructor fills any when the field is the zero value."
+        }
+      }
+    }
+  }
+}

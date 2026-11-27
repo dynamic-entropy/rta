@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dynamic-entropy/rta/schema/v1/cancel.json",
+  "title": "Cancel",
+  "description": "Tombstone stored in the rta_cancel KV bucket under key transfer_id. Writers emit only these properties. The Go decoder ignores unknown properties.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "transfer_id", "request_id", "reason", "issued_at"],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "transfer_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S+$"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S+$"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S(.*\\S)?$",
+      "description": "Why Rucio cancelled the request, for example rule deleted."
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

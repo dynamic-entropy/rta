@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dynamic-entropy/rta/schema/v1/transfer_result.json",
+  "title": "TransferResult",
+  "description": "Terminal outcome of one job. Published on rta.v1.results.<vo> with Nats-Msg-Id equal to transfer_id + ':' + state. Writers emit only these properties. The Go decoder ignores unknown properties.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "transfer_id",
+    "request_id",
+    "attempt",
+    "agent_id",
+    "delivery",
+    "state",
+    "submitted_at",
+    "started_at",
+    "finished_at",
+    "bytes",
+    "avg_throughput_bps",
+    "metadata"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "transfer_id": {
+      "$ref": "#/$defs/id"
+    },
+    "request_id": {
+      "$ref": "#/$defs/id"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "agent_id": {
+      "$ref": "#/$defs/id",
+      "description": "Agent that ran the transfer."
+    },
+    "delivery": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Broker delivery count for the job this result came from."
+    },
+    "state": {
+      "enum": ["DONE", "FAILED", "CANCELED"]
+    },
+    "source_url_used": {
+      "$ref": "#/$defs/url",
+      "description": "Source URL that was used. Required when state is DONE. Rucio uses it to find the source RSE."
+    },
+    "copy_mode_used": {
+      "enum": ["pull", "push"],
+      "description": "Required when state is DONE."
+    },
+    "ip_version": {
+      "enum": ["ipv4", "ipv6"],
+      "description": "Address family reported by RemoteConnections. Omitted when the copy did not report one."
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "avg_throughput_bps": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Average throughput in bytes per second."
+    },
+    "checksum": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/checksum"
+        }
+      ]
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/transferError"
+        }
+      ]
+    },
+    "dst_file": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/dstFile"
+        }
+      ],
+      "description": "Existing destination file. Required when error.code is EEXIST."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "The job metadata, echoed verbatim."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "DONE"
+          }
+        },
+        "required": ["state"]
+      },
+      "then": {
+        "required": ["source_url_used", "copy_mode_used"],
+        "properties": {
+          "error": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "FAILED"
+          }
+        },
+        "required": ["state"]
+      },
+      "then": {
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "$ref": "#/$defs/transferError"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "const": "EEXIST"
+              }
+            },
+            "required": ["code"]
+          }
+        },
+        "required": ["error"]
+      },
+      "then": {
+        "required": ["dst_file"],
+        "properties": {
+          "dst_file": {
+            "$ref": "#/$defs/dstFile"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S+$"
+    },
+    "phrase": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(https|davs)://(?:[^@/\\s:?#]+|\\[[^\\]\\s/?#]+\\])(?::(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?(?:/[^\\s?#]*)?(?:\\?[^\\s#]*)?(?:#[^\\s]*)?$",
+      "description": "Absolute URL. The scheme is lowercase https or davs, the host is required, userinfo is forbidden, and a port must be 1 through 65535."
+    },
+    "checksum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algo"],
+      "properties": {
+        "algo": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$"
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]*$"
+        },
+        "destination": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]*$"
+        }
+      }
+    },
+    "transferError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "phase", "code", "recoverable", "message"],
+      "properties": {
+        "scope": {
+          "enum": ["SOURCE", "DESTINATION", "TRANSFER"]
+        },
+        "phase": {
+          "enum": ["PREPARATION", "TRANSFER", "FINALIZATION"]
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "description": "Errno-style code such as EEXIST, or TOKEN_EXPIRED. The set is open."
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "HTTP status when the failure came from a response. Omit it otherwise."
+        },
+        "recoverable": {
+          "type": "boolean"
+        },
+        "message": {
+          "$ref": "#/$defs/phrase",
+          "description": "FTS-shaped text: <SCOPE> [<errno>] <text>. Rucio suspicious-replica patterns match this wording."
+        }
+      }
+    },
+    "dstFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size", "checksum_type", "checksum_value"],
+      "properties": {
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checksum_type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$"
+        },
+        "checksum_value": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]+$"
+        }
+      }
+    }
+  }
+}

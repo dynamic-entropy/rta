@@ -12,8 +12,8 @@ so scaling out means running more of the same process. The HTTP listener
 is an optional Prometheus `/metrics` endpoint, bound locally and off
 unless configured.
 
-This repository is the skeleton. The queue, the copy engine, and the
-Rucio transfertool land in later changes.
+Message types and their JSON Schemas are in place. The queue, the copy
+engine, and the Rucio transfertool land in later changes.
 
 ## Requirements
 
@@ -77,8 +77,8 @@ encrypts JetStream at rest.
 ```
 cmd/rta/              process entrypoint (rta --version in this skeleton)
 internal/config/      YAML and environment configuration
-internal/msg/         v1 message types
-schema/v1/            JSON Schemas shared with Rucio
+internal/msg/         v1 message types and validation
+schema/v1/            JSON Schemas shared with Rucio, plus examples
 internal/queue/       job fetch, results, cancels, and transfer state
 internal/agent/       supervisor
 internal/lanes/       weighted-fair lane scheduler
@@ -93,9 +93,21 @@ test/integration/     multi-container end-to-end environment
 deploy/dev/           3-node NATS JetStream cluster for local development
 ```
 
-Packages other than `cmd/rta` are layout placeholders: a package comment
-and no implementation. `schema/v1` and `test/integration` are reserved
-directories for the message schemas and the end-to-end environment.
+`internal/msg` implements the v1 messages. The schemas in `schema/v1`
+are the wire contract, and `schema/v1/examples` holds the design
+examples. Other packages are layout placeholders: a package comment
+and no implementation. `test/integration` is reserved for the
+end-to-end environment.
+
+## Messages
+
+A job, result, cancel, or token message is JSON with `"v": 1`.
+Unknown fields are ignored on decode. `Parse*` and `json.Unmarshal`
+both validate. `New*` builds a value in Go and fills the zero-value
+defaults: copy mode `pull`, one stream, and IP preference `any`.
+Encoding a message validates it again. The schemas under `schema/v1`
+are the contract the Rucio transfertool consumes, and
+`schema/v1/examples` matches the v1 design examples.
 
 ## Image
 
