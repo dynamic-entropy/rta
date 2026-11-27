@@ -1,0 +1,190 @@
+name: image
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ["v*"]
+
+# packages: write is set on the publish and edge jobs only. Job permissions
+# replace these, so those jobs repeat contents: read.
+permissions:
+  contents: read
+
+# Pull requests cancel in place. A push uses a unique group so the workflow
+# itself does not queue behind another commit: GitHub keeps only one pending
+# run per group, and a shared master group dropped the middle commit. The
+# publish job below is what serializes a single :<sha>.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('image-pr-{0}', github.ref) || format('image-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    # actions: write is the artifact upload. This job cannot push to GHCR.
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Tag selection does not need Docker. Run it before the image build.
+      - name: Check image tag rules
+        run: make image-tags-test
+
+      - name: Record version
+        id: version
+        run: |
+          version=$(make -s version)
+          {
+            echo "value<<EOF"
+            echo "$version"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # The default builder can rewrite timestamps when the image is saved as
+      # a tar. Do this before setup-buildx switches the current builder.
+      - name: Image version matches make build
+        run: make image-verify
+
+      # Runs before the container builder exists. The Dockerfile refuses to
+      # compile Go unless uname matches the builder, so an emulated
+      # toolchain fails here even on a runner that has QEMU.
+      - name: Cross-compile amd64 and arm64
+        run: make image-cross-check
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+
+      - name: Multi-arch index with SBOM and provenance
+        run: make image-index
+
+      - name: Save image for later jobs
+        if: github.event_name == 'pull_request'
+        run: docker save rta:dev -o "$RUNNER_TEMP/rta-image.tar"
+
+      - name: Upload image artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rta-image
+          path: ${{ runner.temp }}/rta-image.tar
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: publish
+    needs: verify
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: image-sha-${{ github.sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Refuse a dirty tree
+        env:
+          EXPECTED: ${{ needs.verify.outputs.version }}
+        run: |
+          set -eu
+          version=$(make -s version)
+          if [ "$version" != "$EXPECTED" ]; then
+            printf 'version drifted: publish has %s, verify built %s\n' "$version" "$EXPECTED" >&2
+            exit 1
+          fi
+          case "$version" in
+            *-dirty)
+              printf 'refusing to publish dirty version %s\n' "$version" >&2
+              exit 1
+              ;;
+          esac
+          printf 'version %s\n' "$version"
+
+      - name: Resolve tags
+        run: scripts/image-tags.sh | tee "$RUNNER_TEMP/image-tags"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish
+        run: make image-publish TAGS_FILE="$RUNNER_TEMP/image-tags"
+
+  edge:
+    name: edge
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One edge move at a time. A queued older commit is dropped in favour of
+    # the latest pending one; a running job still checks that it is master.
+    concurrency:
+      group: image-edge-refs/heads/master
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
+          driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # gh is installed on the runner but does not see secrets.GITHUB_TOKEN
+      # unless the step sets GH_TOKEN. persist-credentials: false leaves no
+      # git credential for it to borrow. contents: read is enough for this API.
+      - name: Move edge when this commit is still master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/image-edge.sh
