@@ -137,6 +137,7 @@ image-publish:
 
 image-tags-test:
 	bash scripts/image-tags_test.sh
+	python3 scripts/image-auth-check.py
 
 clean:
 	rm -rf bin $(TOOLS)

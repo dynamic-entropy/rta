@@ -181,5 +181,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # gh is installed on the runner but does not see secrets.GITHUB_TOKEN
+      # unless the step sets GH_TOKEN. persist-credentials: false leaves no
+      # git credential for it to borrow. contents: read is enough for this API.
       - name: Move edge when this commit is still master
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/image-edge.sh

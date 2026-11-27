@@ -10,6 +10,14 @@ source "$root/scripts/image-lib.sh"
 
 sha=${GITHUB_SHA:?GITHUB_SHA is required}
 if [[ -z ${MASTER_SHA:-} ]]; then
+  if [[ -z ${GH_TOKEN:-} ]]; then
+    if [[ -n ${GITHUB_TOKEN:-} ]]; then
+      export GH_TOKEN="$GITHUB_TOKEN"
+    else
+      echo "GH_TOKEN is required to read refs/heads/master" >&2
+      exit 1
+    fi
+  fi
   MASTER_SHA=$(gh api repos/dynamic-entropy/rta/git/ref/heads/master --jq .object.sha)
 fi
 
