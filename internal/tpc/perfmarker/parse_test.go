@@ -19,8 +19,10 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -132,6 +134,15 @@ func TestFailureMessageVerbatim(t *testing.T) {
 		{"aborted:", perfmarker.StatusAborted, ""},
 		{"Success", perfmarker.StatusSuccess, ""},
 		{"success: Created", perfmarker.StatusSuccess, ""},
+		{"success Created", perfmarker.StatusSuccess, ""},
+		{"success : Created", perfmarker.StatusSuccess, ""},
+		{"success :", perfmarker.StatusSuccess, ""},
+		{"SUCCESS\tCreated", perfmarker.StatusSuccess, ""},
+		{"failure disk full", perfmarker.StatusFailure, "disk full"},
+		{"failure : disk full", perfmarker.StatusFailure, "disk full"},
+		{"  failure\tdisk full  ", perfmarker.StatusFailure, "disk full"},
+		{"aborted Transfer took too long.", perfmarker.StatusAborted, "Transfer took too long."},
+		{"aborted : Transfer took too long.", perfmarker.StatusAborted, "Transfer took too long."},
 	}
 	for _, tc := range cases {
 		t.Run(tc.line, func(t *testing.T) {
@@ -164,6 +175,7 @@ func TestTruncated(t *testing.T) {
 		"Perf Marker\n",
 		"Perf Marker\nTimestamp: 1\nEnd\n",
 		"successful copy\n",
+		"successCreated\n",
 	}
 	for _, body := range cases {
 		t.Run(body, func(t *testing.T) {
@@ -244,6 +256,19 @@ func TestBadConnectionKeepsIP(t *testing.T) {
 		"success: Created\n"
 	got := parseAll(t, []byte(body))
 	if got.outcome.IP != perfmarker.IPv4 || got.events[1].IP != perfmarker.IPv4 {
+		t.Fatalf("outcome %+v events %+v", got.outcome, got.events)
+	}
+}
+
+func TestStripeSumSaturates(t *testing.T) {
+	body := fmt.Sprintf(
+		"Perf Marker\nTimestamp: 1\nStripe Index: 0\nStripe Bytes Transferred: %d\nTotal Stripe Count: 2\nEnd\n"+
+			"Perf Marker\nTimestamp: 2\nStripe Index: 1\nStripe Bytes Transferred: %d\nTotal Stripe Count: 2\nEnd\n"+
+			"success: Created\n",
+		int64(math.MaxInt64), int64(math.MaxInt64),
+	)
+	got := parseAll(t, []byte(body))
+	if got.outcome.Bytes != math.MaxInt64 || len(got.events) != 2 || got.events[1].Bytes != math.MaxInt64 {
 		t.Fatalf("outcome %+v events %+v", got.outcome, got.events)
 	}
 }

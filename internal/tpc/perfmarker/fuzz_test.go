@@ -16,6 +16,7 @@ package perfmarker_test
 
 import (
 	"bytes"
+	"io"
 	"io/fs"
 	"testing"
 
@@ -42,8 +43,38 @@ func FuzzParse(f *testing.F) {
 	f.Add([]byte("Success"))
 	f.Add([]byte("Failed: x\n"))
 
-	f.Fuzz(func(_ *testing.T, data []byte) {
-		_, _ = perfmarker.Parse(bytes.NewReader(data), nil)
-		_, _ = perfmarker.Parse(bytes.NewReader(data), func(perfmarker.Progress) {})
+	f.Fuzz(func(t *testing.T, data []byte) {
+		one, oneEvents, oneErr := parseFuzz(bytes.NewReader(data))
+		chunk, chunkEvents, chunkErr := parseFuzz(&chunkReader{data: append([]byte(nil), data...), n: 1})
+		if !sameParseErr(oneErr, chunkErr) || one != chunk || len(oneEvents) != len(chunkEvents) {
+			t.Fatalf("one-shot %+v err %v (%d events), chunked %+v err %v (%d events)",
+				one, oneErr, len(oneEvents), chunk, chunkErr, len(chunkEvents))
+		}
+		for i := range oneEvents {
+			if oneEvents[i] != chunkEvents[i] {
+				t.Fatalf("event %d one-shot %+v, chunked %+v", i, oneEvents[i], chunkEvents[i])
+			}
+			if oneEvents[i].Bytes < 0 {
+				t.Fatalf("event %d bytes %d", i, oneEvents[i].Bytes)
+			}
+		}
+		if one.Bytes < 0 {
+			t.Fatalf("bytes %d", one.Bytes)
+		}
 	})
+}
+
+func parseFuzz(r io.Reader) (perfmarker.Outcome, []perfmarker.Progress, error) {
+	var events []perfmarker.Progress
+	out, err := perfmarker.Parse(r, func(p perfmarker.Progress) {
+		events = append(events, p)
+	})
+	return out, events, err
+}
+
+func sameParseErr(a, b error) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Error() == b.Error()
 }

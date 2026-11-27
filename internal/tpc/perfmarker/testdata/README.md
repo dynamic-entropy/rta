@@ -24,8 +24,12 @@ which is what the HTTP TPC spec requires. davix's `getIPType` returns
 IPv6 for every bracketed address; this package follows the spec and
 design §2.2 instead of that bug.
 
-The reported tokens are `tcp:ipv4` and `tcp:[ipv6]`. gfal2 emits the
-events `IPV4` and `IPV6` for the same fact.
+The reported tokens are `ipv4` and `ipv6`, the values FTS stores in
+`ipver` (`Transfer::IPverToIPv6String`). An empty value means no
+classifiable address was seen; the COPY engine reports that as
+`unknown`. gfal2 emits the events `IPV4` and `IPV6` for the same fact.
+The bracketed form `tcp:[addr]:port` is the RemoteConnections grammar,
+not the version token.
 
 ### xrootd.stream
 
@@ -50,6 +54,24 @@ aborted: Transfer took too long.
 
 The current `generateClientErr` path writes `failure:` rather than
 `aborted:`. The README still defines `aborted:`, and davix accepts it.
+
+### xrootd-client-err.stream
+
+The suffix is the text `TPCHandler::generateClientErr` always appends:
+`, local=<path>, remote=<url>`. The status code and quoted error are
+the same shape as that function's remote-failure branch. `/tmp/a` and
+`https://example/b` stand in for the local and remote paths; they are
+not a captured transfer.
+
+### Terminal lines without a tight colon
+
+`terminal-success-space.stream` (`success Created`),
+`terminal-success-spaced-colon.stream` (`success : Created`),
+`terminal-failure-space.stream` (`failure disk full`),
+`terminal-failure-spaced-colon.stream` (`failure : disk full`), and
+`terminal-aborted-space.stream` (`aborted Transfer took too long.`)
+are the prefix forms davix accepts and the writers above do not emit.
+A longer token such as `successful` is not a terminal.
 
 ### dcache.stream
 

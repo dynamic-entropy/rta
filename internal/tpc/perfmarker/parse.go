@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"strconv"
 	"strings"
@@ -58,17 +59,18 @@ const (
 	StatusAborted Status = "aborted"
 )
 
-// IPVersion is the address family of a RemoteConnections entry, in the
-// form reported for the transfer. The empty value means the stream has
-// not yet carried a classifiable address.
+// IPVersion is the address family of a RemoteConnections entry, using
+// the tokens FTS stores in ipver. The empty value means the stream has
+// not yet carried a classifiable address. The COPY engine reports that
+// as "unknown".
 type IPVersion string
 
 const (
 	// IPv4 is a dotted IPv4 address, or an IPv4-mapped IPv6 address.
 	// The HTTP TPC spec says clients treat the mapped form as IPv4.
-	IPv4 IPVersion = "tcp:ipv4"
-	// IPv6 is an address written in brackets: tcp:[ipv6].
-	IPv6 IPVersion = "tcp:[ipv6]"
+	IPv4 IPVersion = "ipv4"
+	// IPv6 is a RemoteConnections address written in brackets.
+	IPv6 IPVersion = "ipv6"
 )
 
 // Progress is one completed Perf Marker block.
@@ -86,16 +88,25 @@ type Progress struct {
 }
 
 // ProgressFunc is called for each completed Perf Marker block.
+//
+// Parse invokes it on the goroutine that is blocked in Read, before
+// that Read returns. The function must not block. A blocked callback
+// stalls the body read, so a canceled request is not observed until
+// the callback returns.
 type ProgressFunc func(Progress)
 
 // Outcome is the terminal result of the stream.
 type Outcome struct {
 	// Status is success, failure, or aborted.
 	Status Status
-	// Message is the server text after the colon of a failure: or
-	// aborted: line. Whitespace around the line, and one space after
-	// the colon, is not part of the message. The remainder is kept
-	// verbatim for the error classifier. Success leaves it empty.
+	// Message is the failure or abort text, kept for the error
+	// classifier. Success leaves it empty.
+	//
+	// A colon, if present, is skipped, and one space after that colon
+	// is removed. Whitespace before the colon is not part of the
+	// message. When the line has no colon, the message is the text
+	// after the keyword's separating whitespace: "failure disk full"
+	// yields "disk full", and "failure : disk full" yields "disk full".
 	Message string
 	// Bytes is the summed stripe total at the end of the stream.
 	Bytes int64
@@ -126,12 +137,28 @@ type stream struct {
 	outcome Outcome
 }
 
-// Parse reads a TPC 202 body from r. progress may be nil.
+// Parse reads a TPC 202 body from r. progress may be nil. It runs on
+// the goroutine that calls Parse, including each ProgressFunc call, so
+// the callback must not block.
+//
+// A terminal line returns a nil error. failure: and aborted: set
+// Outcome.Status and Outcome.Message; they are not read errors. Check
+// Status before treating a nil error as a successful copy. ErrTruncated
+// means the body ended with no terminal line. Any other read error is
+// wrapped with %w and is not ErrTruncated.
 //
 // Stripe bytes follow davix: each End stores the block's Stripe Bytes
 // Transferred at its Stripe Index, and the reported total is the sum
-// across indexes. The first RemoteConnections entry decides the IP
-// version. A Total Stripe Count above 8192 is ignored, as in davix.
+// across indexes. The sum saturates at the maximum int64. The first
+// RemoteConnections entry decides the IP version. A Total Stripe Count
+// above 8192 is ignored, as in davix.
+//
+// A terminal keyword matches davix's case-insensitive prefix compare,
+// except that the next byte must be the end of the line, a colon, or
+// whitespace. "successful" is therefore not a terminal. The keyword may
+// be followed by a colon with or without spaces around it ("success:",
+// "success : Created") or by whitespace and no colon ("failure disk
+// full", "success Created").
 func Parse(r io.Reader, progress ProgressFunc) (Outcome, error) {
 	br := bufio.NewReaderSize(r, 4096)
 	var st stream
@@ -193,6 +220,10 @@ func (st *stream) finish(b *marker, progress ProgressFunc) {
 		}
 		var sum int64
 		for _, n := range st.stripes {
+			if n > 0 && sum > math.MaxInt64-n {
+				sum = math.MaxInt64
+				break
+			}
 			sum += n
 		}
 		st.sum = sum
@@ -273,10 +304,16 @@ func prefixed(line, keyword string, status Status) (Status, string, bool) {
 	if rest == "" {
 		return status, "", true
 	}
-	if !strings.HasPrefix(rest, ":") {
+	// A longer token such as "successful" is not a terminal. Davix's
+	// fixed-length compare would accept it; the next byte here must be
+	// a colon or whitespace.
+	if rest[0] != ':' && rest[0] != ' ' && rest[0] != '\t' {
 		return "", "", false
 	}
-	rest = strings.TrimPrefix(rest[1:], " ")
+	rest = strings.TrimLeft(rest, " \t")
+	if strings.HasPrefix(rest, ":") {
+		rest = strings.TrimPrefix(rest[1:], " ")
+	}
 	return status, rest, true
 }
 
