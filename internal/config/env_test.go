@@ -110,8 +110,10 @@ func TestEnvPrecedenceAndParseErrors(t *testing.T) {
 	if _, err := Parse(body, []string{"RTA_AGENT_MAX_ACTIVE=020"}); err == nil || !strings.Contains(err.Error(), "leading zero") {
 		t.Fatal(err)
 	}
-	if _, err := Parse(body, []string{"RTA_METRICS_ENABLED=yes"}); err == nil || !strings.Contains(err.Error(), "true or false") {
-		t.Fatal(err)
+	for _, v := range []string{"yes", "1", "0", "t", "f"} {
+		if _, err := Parse(body, []string{"RTA_METRICS_ENABLED=" + v}); err == nil || !strings.Contains(err.Error(), "RTA_METRICS_ENABLED: must be true or false") {
+			t.Fatalf("%s: %v", v, err)
+		}
 	}
 	if _, err := Parse(body, []string{"RTA_NATS_SERVERS=nats://a:4222,,nats://b:4222"}); err == nil || !strings.Contains(err.Error(), "empty list entry") {
 		t.Fatal(err)
@@ -130,6 +132,36 @@ func TestEnvPrecedenceAndParseErrors(t *testing.T) {
 	}
 	if cfg.NATS.Password != " secret " || cfg.NATS.User != "rta" {
 		t.Fatalf("user %q password %q", cfg.NATS.User, cfg.NATS.Password)
+	}
+}
+
+func TestEmptySensitiveEnvRejected(t *testing.T) {
+	body := []byte("nats:\n  servers: [tls://127.0.0.1:4222]\n  user: rta\n  password: from-file\n  token: from-file-token\n  creds_file: /tmp/rta.creds\n  tls:\n    enabled: true\n    ca_file: /tmp/ca.pem\n    cert_file: /tmp/cert.pem\n    key_file: /tmp/key.pem\nhttp:\n  ip_preference_hosts:\n    se.example: v4\n")
+	// The file itself is invalid (several auth methods). Each empty
+	// variable must still be reported, and must not be the only signal
+	// that the file value disappeared.
+	for _, key := range []string{
+		"RTA_NATS_PASSWORD",
+		"RTA_NATS_TOKEN",
+		"RTA_NATS_CREDS_FILE",
+		"RTA_NATS_TLS_CA_FILE",
+		"RTA_NATS_TLS_CERT_FILE",
+		"RTA_NATS_TLS_KEY_FILE",
+		"RTA_HTTP_IP_PREFERENCE_HOSTS",
+	} {
+		t.Run(key, func(t *testing.T) {
+			cfg, err := Parse(body, []string{key + "="})
+			if cfg != nil || err == nil || !strings.Contains(err.Error(), key+": must not be empty; unset the variable to keep the file value") {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+	// A chart-rendered empty password must not turn a valid file into
+	// an anonymous client that config check accepts.
+	valid := []byte("nats:\n  servers: [nats://127.0.0.1:4222]\n  user: rta\n  password: from-file\n")
+	cfg, err := Parse(valid, []string{"RTA_NATS_PASSWORD="})
+	if err == nil || cfg != nil {
+		t.Fatal("empty password accepted")
 	}
 }
 

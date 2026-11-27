@@ -116,7 +116,11 @@ Lane slots are `floor(weight / sum * max_active)`. At the default
 weights, low is guaranteed `floor(0.10 * max_active)` slots. Two
 heartbeat intervals must fit in `ack_wait` minus 30s, so a lost lease
 is aborted before the server redelivers the job. `jetstream.cancel_ttl`
-must be longer than `jetstream.jobs.max_age`.
+must be at least `jetstream.jobs.max_age` plus `jetstream.cancel_margin`
+(default 168h, the transfer-time headroom). Every NATS URL uses
+`nats://` when TLS is off and `tls://` when it is on. Bools are only
+`true` or `false`. An empty `RTA_` value for a password, token, TLS
+file, or host map is rejected; unset the variable to keep the file.
 
 The example file targets the dev cluster in `deploy/dev/` (plaintext,
 user `rta`). Production enables `nats.tls` and injects the password or

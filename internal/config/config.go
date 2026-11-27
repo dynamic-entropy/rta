@@ -16,6 +16,8 @@ package config
 
 import (
 	"errors"
+	"log/slog"
+	"maps"
 	"math"
 	"strconv"
 	"strings"
@@ -120,7 +122,8 @@ type NATS struct {
 
 // TLS is NATS client TLS. It is not the storage CA pool.
 type TLS struct {
-	// Enabled turns on TLS. A tls:// server URL requires it.
+	// Enabled turns on TLS. Every server must use tls:// when it is true,
+	// and nats:// when it is false.
 	Enabled bool `yaml:"enabled"`
 	// CAFile is an absolute path to a PEM CA bundle. Empty uses the system pool.
 	CAFile string `yaml:"ca_file"`
@@ -274,11 +277,14 @@ type JetStream struct {
 	Consumer Consumer `yaml:"consumer"`
 	// Results is the RTA_RESULTS stream.
 	Results ResultStream `yaml:"results"`
-	// CancelTTL is the rta_cancel bucket TTL. It must be greater than
-	// the job MaxAge so a tombstone outlives the queued job. The
-	// default is 14d: 7d of queue time plus 7d of transfer time
-	// (about 300 GiB at 2s/MiB). Raise it for larger files.
+	// CancelTTL is the rta_cancel bucket TTL. It must be at least
+	// Jobs.MaxAge plus CancelMargin, so the tombstone outlives the
+	// queue time and the transfer. The default is 14d.
 	CancelTTL Duration `yaml:"cancel_ttl"`
+	// CancelMargin is the transfer-time headroom added to Jobs.MaxAge
+	// when checking CancelTTL. The default is 168h (7d, about 300 GiB
+	// at 2s/MiB). A dev cluster may shorten it.
+	CancelMargin Duration `yaml:"cancel_margin"`
 	// StateTTL is the rta_state bucket TTL. The default is 7d.
 	StateTTL Duration `yaml:"state_ttl"`
 }
@@ -381,10 +387,39 @@ func Defaults() Config {
 				MaxAge:     Duration(7 * 24 * time.Hour),
 				Duplicates: Duration(time.Hour),
 			},
-			CancelTTL: Duration(14 * 24 * time.Hour),
-			StateTTL:  Duration(7 * 24 * time.Hour),
+			CancelTTL:    Duration(14 * 24 * time.Hour),
+			CancelMargin: Duration(7 * 24 * time.Hour),
+			StateTTL:     Duration(7 * 24 * time.Hour),
 		},
 	}
+}
+
+// Clone returns a copy that does not share Servers, BackOff, or
+// IPPreferenceHosts with c. A plain value copy aliases those fields.
+func (c Config) Clone() Config {
+	out := c
+	if c.NATS.Servers != nil {
+		out.NATS.Servers = append([]string(nil), c.NATS.Servers...)
+	}
+	if c.JetStream.Consumer.BackOff != nil {
+		out.JetStream.Consumer.BackOff = append([]Duration(nil), c.JetStream.Consumer.BackOff...)
+	}
+	out.HTTP.IPPreferenceHosts = maps.Clone(c.HTTP.IPPreferenceHosts)
+	return out
+}
+
+// LogValue implements slog.LogValuer. Password and token are redacted
+// so a log of the config does not record them.
+func (c Config) LogValue() slog.Value {
+	safe := c.Clone()
+	if safe.NATS.Password != "" {
+		safe.NATS.Password = "redacted"
+	}
+	if safe.NATS.Token != "" {
+		safe.NATS.Token = "redacted"
+	}
+	type plain Config
+	return slog.AnyValue(plain(safe))
 }
 
 // LaneSlots returns the guaranteed slot count for the high, normal, and

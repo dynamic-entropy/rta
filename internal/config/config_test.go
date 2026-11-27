@@ -15,6 +15,8 @@
 package config
 
 import (
+	"bytes"
+	"log/slog"
 	"math"
 	"strings"
 	"testing"
@@ -87,7 +89,7 @@ func TestDefaultsMatchDesign(t *testing.T) {
 	if cfg.JetStream.Results.MaxAge != week || cfg.JetStream.Results.Duplicates != Duration(time.Hour) {
 		t.Fatalf("results: %+v", cfg.JetStream.Results)
 	}
-	if cfg.JetStream.CancelTTL != Duration(14*24*time.Hour) || cfg.JetStream.StateTTL != week {
+	if cfg.JetStream.CancelTTL != Duration(14*24*time.Hour) || cfg.JetStream.CancelMargin != Duration(7*24*time.Hour) || cfg.JetStream.StateTTL != week {
 		t.Fatalf("ttl cancel %s state %s", cfg.JetStream.CancelTTL, cfg.JetStream.StateTTL)
 	}
 	if len(cfg.NATS.Servers) != 0 || cfg.NATS.User != "" || cfg.NATS.TLS.Enabled {
@@ -199,6 +201,40 @@ func TestNilConfig(t *testing.T) {
 	}
 	if err := (&Config{}).Validate(); err == nil {
 		t.Fatal("zero config")
+	}
+}
+
+func TestCloneDoesNotShareBacking(t *testing.T) {
+	orig := validConfig()
+	orig.HTTP.IPPreferenceHosts = map[string]string{"se.example": IPv4}
+	cloned := orig.Clone()
+	cloned.NATS.Servers[0] = "nats://other:4222"
+	cloned.JetStream.Consumer.BackOff[0] = 0
+	cloned.HTTP.IPPreferenceHosts["se.example"] = IPv6
+	if orig.NATS.Servers[0] != "nats://127.0.0.1:4222" {
+		t.Fatalf("servers shared: %v", orig.NATS.Servers)
+	}
+	if orig.JetStream.Consumer.BackOff[0] == 0 {
+		t.Fatal("backoff shared")
+	}
+	if orig.HTTP.IPPreferenceHosts["se.example"] != IPv4 {
+		t.Fatal("host map shared")
+	}
+}
+
+func TestLogValueRedactsSecrets(t *testing.T) {
+	cfg := validConfig()
+	cfg.NATS.User = "rta"
+	cfg.NATS.Password = "s3cret-pass"
+	cfg.NATS.Token = "s3cret-token"
+	var buf bytes.Buffer
+	slog.New(slog.NewJSONHandler(&buf, nil)).Info("cfg", "config", cfg)
+	got := buf.String()
+	if strings.Contains(got, "s3cret-pass") || strings.Contains(got, "s3cret-token") {
+		t.Fatalf("secret leaked: %s", got)
+	}
+	if !strings.Contains(got, "redacted") || !strings.Contains(got, "rta") {
+		t.Fatalf("log %s", got)
 	}
 }
 

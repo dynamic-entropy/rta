@@ -49,7 +49,7 @@ func TestParseExplicitZero(t *testing.T) {
 }
 
 func TestParseIntegerSecondsAndDays(t *testing.T) {
-	body := "nats:\n  servers: [nats://127.0.0.1:4222]\ntimeouts:\n  marker_idle: 30\njetstream:\n  jobs:\n    max_age: 2d\n  cancel_ttl: 3d\n"
+	body := "nats:\n  servers: [nats://127.0.0.1:4222]\ntimeouts:\n  marker_idle: 30\njetstream:\n  jobs:\n    max_age: 2d\n  cancel_margin: 1d\n  cancel_ttl: 3d\n"
 	cfg, err := Parse([]byte(body), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +129,63 @@ func TestParseCollidingHostKeys(t *testing.T) {
 	_, err := Parse(body, nil)
 	if err == nil || !strings.Contains(err.Error(), "duplicate host") {
 		t.Fatal(err)
+	}
+}
+
+func TestParseBadDurationsKeepOtherErrors(t *testing.T) {
+	body := []byte("" +
+		"nats:\n  servers: [nats://127.0.0.1:4222]\n" +
+		"agent:\n  heartbeat_interval: nope\n  drain_timeout: also-bad\n  max_activ: 1\n")
+	cfg, err := Parse(body, nil)
+	if cfg != nil || err == nil {
+		t.Fatalf("cfg %#v err %v", cfg, err)
+	}
+	got := err.Error()
+	for _, want := range []string{
+		"agent.heartbeat_interval: must be a duration such as 300s, 10m, or 7d",
+		"agent.drain_timeout: must be a duration such as 300s, 10m, or 7d",
+		"agent.max_activ: unknown field",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("error %q, missing %q", got, want)
+		}
+	}
+}
+
+func TestParseKeepsNumericPasswordText(t *testing.T) {
+	for _, password := range []string{"0123", "1.5"} {
+		body := "nats:\n  servers: [nats://127.0.0.1:4222]\n  user: rta\n  password: " + password + "\n"
+		cfg, err := Parse([]byte(body), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", password, err)
+		}
+		if cfg.NATS.Password != password {
+			t.Fatalf("password %q, want %q", cfg.NATS.Password, password)
+		}
+	}
+}
+
+func TestParseBoolSpelling(t *testing.T) {
+	const servers = "nats:\n  servers: [nats://127.0.0.1:4222]\nmetrics:\n  enabled: "
+	for _, word := range []string{"yes", "off", "True", "1"} {
+		_, err := Parse([]byte(servers+word+"\n"), nil)
+		if err == nil || !strings.Contains(err.Error(), "metrics.enabled: must be true or false") {
+			t.Fatalf("%s: %v", word, err)
+		}
+	}
+	cfg, err := Parse([]byte(servers+"true\n"), nil)
+	if err != nil || !cfg.Metrics.Enabled {
+		t.Fatal(err)
+	}
+}
+
+func TestParseStoresCanonicalServer(t *testing.T) {
+	cfg, err := Parse([]byte("nats:\n  servers: [\"NATS://Host:4222/\"]\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.NATS.Servers) != 1 || cfg.NATS.Servers[0] != "nats://host:4222" {
+		t.Fatalf("%v", cfg.NATS.Servers)
 	}
 }
 

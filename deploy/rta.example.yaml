@@ -20,7 +20,8 @@
 
 nats:
   # Seed URLs. The client learns the rest of the cluster from the first
-  # one that answers. nats:// is plaintext; tls:// requires nats.tls.enabled.
+  # one that answers. Every URL is nats:// when TLS is off, and tls://
+  # when nats.tls.enabled is true. A mixed list is rejected.
   # RTA_NATS_SERVERS=nats://127.0.0.1:4222,nats://127.0.0.1:4223,nats://127.0.0.1:4224
   servers:
     - nats://127.0.0.1:4222
@@ -178,9 +179,12 @@ jetstream:
     max_age: 7d
     # RTA_JETSTREAM_RESULTS_DUPLICATES=1h
     duplicates: 1h
-  # Must be greater than jobs.max_age. 14d is 7d of queue plus 7d of
-  # transfer time, about 300 GiB at 2s/MiB. Raise it for larger files.
+  # At least jobs.max_age plus cancel_margin. 14d is 7d of queue
+  # plus 7d of transfer time, about 300 GiB at 2s/MiB.
   # RTA_JETSTREAM_CANCEL_TTL=14d
   cancel_ttl: 14d
+  # Transfer-time headroom. Shorten it for a dev cluster.
+  # RTA_JETSTREAM_CANCEL_MARGIN=7d
+  cancel_margin: 7d
   # RTA_JETSTREAM_STATE_TTL=7d
   state_ttl: 7d

@@ -54,44 +54,45 @@ func prettyDuration(d time.Duration) string {
 }
 
 // UnmarshalYAML accepts a duration string or an integer number of seconds.
+// The node walk parses durations first and reports every bad field, so
+// Decode only calls this for a scalar that has already parsed.
 func (d *Duration) UnmarshalYAML(value *yaml.Node) error {
 	if d == nil {
 		return errors.New("duration is nil")
 	}
+	parsed, err := durationFromNode(value)
+	if err != nil {
+		return err
+	}
+	*d = Duration(parsed)
+	return nil
+}
+
+func durationFromNode(value *yaml.Node) (time.Duration, error) {
 	if value == nil || value.Kind == yaml.AliasNode {
-		return errors.New("aliases are not allowed")
+		return 0, errors.New("aliases are not allowed")
 	}
 	if value.Kind != yaml.ScalarNode {
-		return errors.New("must be a duration string or a number of seconds")
+		return 0, errors.New("must be a duration string or a number of seconds")
 	}
 	switch shortTag(value.Tag) {
 	case "!!null":
-		return errors.New("must not be null")
+		return 0, errors.New("must not be null")
 	case "!!int":
 		if !decimalInt(value.Value) {
-			return errors.New("must be a decimal number of seconds without a leading zero")
+			return 0, errors.New("must be a decimal number of seconds without a leading zero")
 		}
 		sec, err := strconv.ParseInt(strings.TrimPrefix(value.Value, "+"), 10, 64)
 		if err != nil {
-			return errors.New("number of seconds is out of range")
+			return 0, errors.New("number of seconds is out of range")
 		}
-		parsed, err := seconds(sec)
-		if err != nil {
-			return err
-		}
-		*d = Duration(parsed)
-		return nil
+		return seconds(sec)
 	case "!!str", "":
-		parsed, err := parseDuration(value.Value)
-		if err != nil {
-			return err
-		}
-		*d = Duration(parsed)
-		return nil
+		return parseDuration(value.Value)
 	case "!!float":
-		return errors.New("must not be a floating-point number")
+		return 0, errors.New("must not be a floating-point number")
 	default:
-		return errors.New("must be a duration string or a number of seconds")
+		return 0, errors.New("must be a duration string or a number of seconds")
 	}
 }
 

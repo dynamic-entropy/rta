@@ -66,7 +66,12 @@ func TestValidateRejects(t *testing.T) {
 			c.NATS.TLS.CAFile = "/tmp/ca.pem"
 		}, want: "insecure_skip_verify and ca_file are mutually exclusive"},
 		{name: "tls material while disabled", edit: func(c *Config) { c.NATS.TLS.CAFile = "/tmp/ca.pem" }, want: "nats.tls.enabled: must be true"},
-		{name: "tls url while disabled", edit: func(c *Config) { c.NATS.Servers = []string{"tls://h:4222"} }, want: "nats.tls.enabled: must be true"},
+		{name: "tls url while disabled", edit: func(c *Config) { c.NATS.Servers = []string{"tls://h:4222"} }, want: "nats.servers[0]: scheme must be nats when nats.tls.enabled is false"},
+		{name: "plaintext while tls enabled", edit: func(c *Config) { c.NATS.TLS.Enabled = true }, want: "nats.servers[0]: scheme must be tls when nats.tls.enabled is true"},
+		{name: "mixed schemes", edit: func(c *Config) {
+			c.NATS.TLS.Enabled = true
+			c.NATS.Servers = []string{"tls://a:4222", "nats://b:4222"}
+		}, want: "nats.servers[1]: scheme must be tls when nats.tls.enabled is true"},
 		{name: "relative creds", edit: func(c *Config) { c.NATS.CredsFile = "rta.creds" }, want: "nats.creds_file: must be an absolute path"},
 		{name: "unclean cert", edit: func(c *Config) {
 			c.NATS.TLS.Enabled = true
@@ -147,10 +152,11 @@ func TestValidateRejects(t *testing.T) {
 			c.JetStream.Results.MaxAge = Duration(time.Hour)
 			c.JetStream.Results.Duplicates = Duration(time.Hour)
 		}, want: "jetstream.results.duplicates: must be less than"},
-		{name: "cancel ttl equal to max age", edit: func(c *Config) {
+		{name: "cancel ttl short of margin", edit: func(c *Config) {
 			c.JetStream.Jobs.MaxAge = Duration(48 * time.Hour)
-			c.JetStream.CancelTTL = Duration(48 * time.Hour)
-		}, want: "jetstream.cancel_ttl: must be greater than jetstream.jobs.max_age"},
+			c.JetStream.CancelMargin = Duration(24 * time.Hour)
+			c.JetStream.CancelTTL = Duration(72*time.Hour - time.Second)
+		}, want: "must be at least jetstream.jobs.max_age plus jetstream.cancel_margin"},
 		{name: "state ttl zero", edit: func(c *Config) { c.JetStream.StateTTL = 0 }, want: "jetstream.state_ttl:"},
 	}
 	for _, tt := range tests {
@@ -185,16 +191,17 @@ func TestValidateAcceptsBoundaries(t *testing.T) {
 		{name: "password with spaces", edit: func(c *Config) { c.NATS.User, c.NATS.Password = "rta", " secret " }},
 		{name: "token only", edit: func(c *Config) { c.NATS.Token = "tok" }},
 		{name: "creds file", edit: func(c *Config) { c.NATS.CredsFile = "/tmp/rta.creds" }},
-		{name: "tls enabled plaintext", edit: func(c *Config) { c.NATS.TLS.Enabled = true }},
 		{name: "tls url", edit: func(c *Config) {
 			c.NATS.Servers = []string{"tls://h:4222"}
 			c.NATS.TLS.Enabled = true
 		}},
 		{name: "insecure tls", edit: func(c *Config) {
+			c.NATS.Servers = []string{"tls://h:4222"}
 			c.NATS.TLS.Enabled = true
 			c.NATS.TLS.InsecureSkipVerify = true
 		}},
 		{name: "client cert", edit: func(c *Config) {
+			c.NATS.Servers = []string{"tls://h:4222"}
 			c.NATS.TLS.Enabled = true
 			c.NATS.TLS.CertFile = "/tmp/cert.pem"
 			c.NATS.TLS.KeyFile = "/tmp/key.pem"
@@ -231,9 +238,10 @@ func TestValidateAcceptsBoundaries(t *testing.T) {
 		{name: "ack pending equals max active", edit: func(c *Config) { c.JetStream.Consumer.MaxAckPending = 2000 }},
 		{name: "retries zero", edit: func(c *Config) { c.Token.RequestRetries = 0 }},
 		{name: "token timeout cap", edit: func(c *Config) { c.Token.RequestTimeout = Duration(time.Minute) }},
-		{name: "cancel just longer than max age", edit: func(c *Config) {
+		{name: "cancel ttl meets margin", edit: func(c *Config) {
 			c.JetStream.Jobs.MaxAge = Duration(48 * time.Hour)
-			c.JetStream.CancelTTL = Duration(48*time.Hour + time.Second)
+			c.JetStream.CancelMargin = Duration(24 * time.Hour)
+			c.JetStream.CancelTTL = Duration(72 * time.Hour)
 		}},
 	}
 	for _, tt := range tests {

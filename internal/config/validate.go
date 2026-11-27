@@ -16,6 +16,7 @@ package config
 
 import (
 	"errors"
+	"math"
 	"net"
 	"net/url"
 	"path/filepath"
@@ -71,7 +72,10 @@ func (c *Config) validateNATS() []error {
 			Text:  "must have between 1 and " + strconv.Itoa(maxServers) + " servers, got " + strconv.Itoa(len(c.NATS.Servers)),
 		})
 	}
-	tlsURL := false
+	wantScheme := "nats"
+	if c.NATS.TLS.Enabled {
+		wantScheme = "tls"
+	}
 	seen := make(map[string]int, len(c.NATS.Servers))
 	for i, raw := range c.NATS.Servers {
 		field := indexed("nats.servers", i)
@@ -89,8 +93,11 @@ func (c *Config) validateNATS() []error {
 			continue
 		}
 		seen[canon] = i
-		if strings.HasPrefix(canon, "tls://") {
-			tlsURL = true
+		if !strings.HasPrefix(canon, wantScheme+"://") {
+			errs = add(errs, &FieldError{
+				Field: field,
+				Text:  "scheme must be " + wantScheme + " when nats.tls.enabled is " + strconv.FormatBool(c.NATS.TLS.Enabled),
+			})
 		}
 	}
 
@@ -122,11 +129,11 @@ func (c *Config) validateNATS() []error {
 	if tls.InsecureSkipVerify && tls.CAFile != "" {
 		errs = add(errs, &FieldError{Field: "nats.tls", Text: "insecure_skip_verify and ca_file are mutually exclusive"})
 	}
-	needsTLS := tlsURL || tls.CertFile != "" || tls.KeyFile != "" || tls.CAFile != "" || tls.InsecureSkipVerify
+	needsTLS := tls.CertFile != "" || tls.KeyFile != "" || tls.CAFile != "" || tls.InsecureSkipVerify
 	if needsTLS && !tls.Enabled {
 		errs = add(errs, &FieldError{
 			Field: "nats.tls.enabled",
-			Text:  "must be true when a server uses tls, or when a certificate, CA, or insecure_skip_verify is set",
+			Text:  "must be true when a certificate, CA, or insecure_skip_verify is set",
 		})
 	}
 	errs = add(errs, absPath("nats.creds_file", c.NATS.CredsFile, false))
@@ -440,15 +447,32 @@ func (c *Config) validateJetStream() []error {
 		})
 	}
 	cancelOK := durationBetween("jetstream.cancel_ttl", c.JetStream.CancelTTL, maxTTL) == nil
+	marginOK := durationBetween("jetstream.cancel_margin", c.JetStream.CancelMargin, maxTTL) == nil
 	errs = add(errs, durationBetween("jetstream.cancel_ttl", c.JetStream.CancelTTL, maxTTL))
+	errs = add(errs, durationBetween("jetstream.cancel_margin", c.JetStream.CancelMargin, maxTTL))
 	errs = add(errs, durationBetween("jetstream.state_ttl", c.JetStream.StateTTL, maxTTL))
-	if cancelOK && ageOK && c.JetStream.CancelTTL <= c.JetStream.Jobs.MaxAge {
-		errs = add(errs, &FieldError{
-			Field: "jetstream.cancel_ttl",
-			Text:  "must be greater than jetstream.jobs.max_age (" + c.JetStream.Jobs.MaxAge.String() + "), got " + c.JetStream.CancelTTL.String(),
-		})
+	if cancelOK && ageOK && marginOK {
+		need, ok := addDuration(c.JetStream.Jobs.MaxAge, c.JetStream.CancelMargin)
+		if !ok {
+			errs = add(errs, &FieldError{Field: "jetstream.cancel_ttl", Text: "overflows"})
+		} else if c.JetStream.CancelTTL < need {
+			errs = add(errs, &FieldError{
+				Field: "jetstream.cancel_ttl",
+				Text: "must be at least jetstream.jobs.max_age plus jetstream.cancel_margin (" +
+					need.String() + "), got " + c.JetStream.CancelTTL.String(),
+			})
+		}
 	}
 	return errs
+}
+
+func addDuration(a, b Duration) (Duration, bool) {
+	aa := time.Duration(a)
+	bb := time.Duration(b)
+	if aa < 0 || bb < 0 || (bb > 0 && aa > time.Duration(math.MaxInt64)-bb) {
+		return 0, false
+	}
+	return Duration(aa + bb), true
 }
 
 func durationBetween(field string, d Duration, high time.Duration) error {
