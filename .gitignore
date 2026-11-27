@@ -4,6 +4,8 @@
 
 *.test
 *.out
+__pycache__/
+*.pyc
 coverage.txt
 coverage.html
 

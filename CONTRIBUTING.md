@@ -42,3 +42,6 @@ JetStream at rest.
 
 Open pull requests against `master`. CI checks formatting, runs
 golangci-lint, `go vet`, and `go test -race ./...`, and builds `rta`.
+The image workflow builds the container on every pull request and does
+not push it. Pushes to `master`, and semver tags `vX.Y.Z`, publish the
+multi-arch image described in the README.

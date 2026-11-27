@@ -100,9 +100,26 @@ directories for the message schemas and the end-to-end environment.
 ## Image
 
 ```bash
-make image          # builds rta:dev
+make image          # builds rta:dev with the same version as make build
 docker run --rm rta:dev --version
 ```
+
+The version string is `git describe --tags --always --dirty`. `make build`
+and `make image` both stamp it into `main.version` with `-ldflags`.
+
+Pull requests build the image and do not push it. That job uploads
+`rta-image.tar` (`docker save` of `rta:dev`) as the `rta-image` artifact.
+
+A push to `master` publishes a `linux/amd64` and `linux/arm64` image:
+
+- `ghcr.io/dynamic-entropy/rta:<full git sha>`
+- `ghcr.io/dynamic-entropy/rta:edge`
+
+A semver git tag `vX.Y.Z` (a pre-release suffix is allowed) publishes that
+sha and `ghcr.io/dynamic-entropy/rta:<tag>`. `edge` moves only with
+`master`. Published images carry SBOM and provenance attestations. The
+binary is cross-compiled: BuildKit's `TARGETOS` and `TARGETARCH` are passed
+to Go, and the runtime stage does not execute a target-architecture binary.
 
 ## License
 

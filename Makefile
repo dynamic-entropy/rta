@@ -2,6 +2,10 @@
 
 BIN := bin/rta
 IMAGE ?= rta:dev
+PLATFORMS ?= linux/amd64,linux/arm64
+PLATFORM ?= linux/arm64
+CROSS_OUT ?= bin/cross
+INDEX_OUT ?= bin/image-index.tar
 COMPOSE := docker compose -f deploy/dev/docker-compose.yml
 
 GOLANGCI_LINT_VERSION := 2.15.0
@@ -13,12 +17,18 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 
 .DEFAULT_GOAL := build
 
-.PHONY: build test vet lint fmt dev-up dev-down dev-smoke compose-up compose-down image clean
+.PHONY: build test vet lint fmt dev-up dev-down dev-smoke compose-up compose-down \
+	version image image-verify image-cross image-cross-check image-index image-publish \
+	image-tags-test clean
 
 build:
 	mkdir -p bin
 	go build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/rta
 	$(BIN) --version
+
+# version is the string build stamps into main.version.
+version:
+	@printf '%s\n' '$(VERSION)'
 
 test:
 	go test -race ./...
@@ -54,7 +64,65 @@ compose-up: dev-up
 compose-down: dev-down
 
 image:
-	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE) .
+	docker build --load --build-arg VERSION='$(VERSION)' -t '$(IMAGE)' .
+
+# image-verify builds bin/rta and the local image and checks they report the
+# same version. The image must also keep the pinned CA bundle and the
+# unprivileged rta user.
+image-verify: build image
+	./bin/rta --version > bin/version.host
+	docker run --rm --network none '$(IMAGE)' --version > bin/version.image
+	cmp bin/version.host bin/version.image
+	docker image inspect --format '{{.Config.User}}' '$(IMAGE)' | grep -qx rta
+	docker run --rm --network none --entrypoint /usr/bin/id '$(IMAGE)' | grep -qx 'uid=65532(rta) gid=65532(rta) groups=65532(rta)'
+	docker run --rm --network none --user root --entrypoint /bin/sh '$(IMAGE)' -c '\
+		awk -F: '\''$$1=="rta" && $$2=="!" { found=1 } END { exit !found }'\'' /etc/shadow && \
+		stat -c %a /etc/shadow | grep -Eq ".0$$"'
+	docker run --rm --network none --entrypoint /bin/sh '$(IMAGE)' -c '\
+		grep -qx "rta:x:65532:65532::/home/rta:/bin/sh" /etc/passwd && \
+		grep -qx "rta:x:65532:" /etc/group && \
+		test -d /home/rta && \
+		test -s /etc/ssl/certs/ca-certificates.crt && \
+		test -s /etc/ssl/cert.pem && \
+		test -s /usr/share/ca-certificates/mozilla/ISRG_Root_X1.crt && \
+		test -s /usr/local/share/rta/LICENSE && \
+		test -s /usr/local/share/rta/NOTICE'
+
+# image-cross exports the binary stage for one platform. PLATFORM is
+# linux/amd64 or linux/arm64. The Go compile runs on the builder.
+image-cross:
+	rm -rf '$(CROSS_OUT)'
+	mkdir -p '$(CROSS_OUT)'
+	docker buildx build \
+		--platform '$(PLATFORM)' \
+		--target binary \
+		--build-arg VERSION='$(VERSION)' \
+		--provenance=false \
+		--output type=local,dest='$(CROSS_OUT)/' \
+		.
+
+image-cross-check:
+	$(MAKE) image-cross PLATFORM=linux/amd64 CROSS_OUT=bin/cross/linux-amd64
+	$(MAKE) image-cross PLATFORM=linux/arm64 CROSS_OUT=bin/cross/linux-arm64
+	python3 scripts/image-check.py elf bin/cross/linux-amd64/rta amd64
+	python3 scripts/image-check.py elf bin/cross/linux-arm64/rta arm64
+
+# image-index writes an OCI layout for both platforms, including SBOM and
+# provenance, and checks the binaries inside it. It does not push.
+image-index:
+	VERSION='$(VERSION)' PLATFORMS='$(PLATFORMS)' \
+		bash scripts/image-buildx.sh index '$(INDEX_OUT)'
+	python3 scripts/image-check.py index '$(INDEX_OUT)' '$(VERSION)'
+
+# image-publish pushes that image. TAGS_FILE is one
+# ghcr.io/dynamic-entropy/rta:<tag> reference per line.
+image-publish:
+	@test -n '$(TAGS_FILE)'
+	VERSION='$(VERSION)' PLATFORMS='$(PLATFORMS)' \
+		bash scripts/image-buildx.sh push '$(TAGS_FILE)'
+
+image-tags-test:
+	bash scripts/image-tags_test.sh
 
 clean:
 	rm -rf bin $(TOOLS)
