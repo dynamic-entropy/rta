@@ -84,9 +84,25 @@ func TestNewRejectsBadInput(t *testing.T) {
 		t.Fatal("unknown lane accepted")
 	}
 	bad = fresh()
-	bad.Agent.ID = "rta.test"
+	bad.Agent.ID = ".rta"
 	if _, err := New(bad, q, exec); err == nil {
-		t.Fatal("dotted id accepted")
+		t.Fatal("leading dot accepted")
+	}
+	named := fresh()
+	named.Agent.ID = "rta-01.cern.ch"
+	sup, err := New(named, q, exec)
+	if err != nil {
+		t.Fatalf("fqdn id: %v", err)
+	}
+	if sup.agentID != "rta-01.cern.ch" {
+		t.Fatalf("id %q", sup.agentID)
+	}
+	if _, err := successResult(Assignment{
+		Job:      testJob(t, "job-fqdn", msg.LaneNormal),
+		Delivery: 1,
+		AgentID:  sup.agentID,
+	}); err != nil {
+		t.Fatalf("result agent id: %v", err)
 	}
 	empty := fresh()
 	empty.Agent.ID = ""

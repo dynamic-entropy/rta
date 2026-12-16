@@ -522,7 +522,7 @@ func (r *TransferResult) Validate() error {
 	if r.Attempt < 0 {
 		return fieldErr("attempt", "must not be negative")
 	}
-	if err := validateNATSToken("agent_id", r.AgentID); err != nil {
+	if err := validateAgentID("agent_id", r.AgentID); err != nil {
 		return err
 	}
 	if r.Delivery < 0 {

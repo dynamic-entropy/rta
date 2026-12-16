@@ -203,19 +203,22 @@ func (s *Supervisor) validate(id string) error {
 		id = next
 	}
 	if !agentIDOK(id) {
-		return errors.New("agent: id must contain only letters, digits, hyphen, and underscore")
+		return errors.New("agent: id must start with a letter or digit and contain only letters, digits, '.', '_', and '-'")
 	}
 	s.agentID = id
 	return nil
 }
 
+// agentIDOK matches config's agent.id rule and TransferResult.agent_id.
+// A hostname or FQDN is valid. The first character is a letter or digit.
 func agentIDOK(id string) bool {
 	if id == "" || len(id) > 128 {
 		return false
 	}
-	for _, r := range id {
+	for i, r := range id {
 		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case i > 0 && (r == '.' || r == '_' || r == '-'):
 		default:
 			return false
 		}
