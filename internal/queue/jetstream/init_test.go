@@ -506,7 +506,12 @@ func assertLayout(t *testing.T, js jetstream.JetStream, cfg *config.Config) {
 		t.Errorf("rucio extra %+v", rc)
 	}
 
-	assertBucket(t, js, "rta_cancel", "cancel tombstones keyed by transfer id", 14*24*time.Hour, cfg.JetStream.Replicas, time.Minute)
+	cancelTTL := 14 * 24 * time.Hour
+	if cancelTTL < jobs.Config.MaxAge+time.Duration(cfg.JetStream.CancelMargin) {
+		t.Errorf("rta_cancel ttl %s is below jobs max age %s plus cancel margin %s",
+			cancelTTL, jobs.Config.MaxAge, cfg.JetStream.CancelMargin)
+	}
+	assertBucket(t, js, "rta_cancel", "cancel tombstones keyed by transfer id", cancelTTL, cfg.JetStream.Replicas, time.Minute)
 	assertBucket(t, js, "rta_state", "transfer state keyed by transfer id", 7*24*time.Hour, cfg.JetStream.Replicas, 0)
 }
 

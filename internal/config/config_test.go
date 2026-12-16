@@ -93,6 +93,11 @@ func TestDefaultsMatchDesign(t *testing.T) {
 	if cfg.JetStream.CancelTTL != Duration(14*24*time.Hour) || cfg.JetStream.CancelMargin != Duration(7*24*time.Hour) || cfg.JetStream.StateTTL != week {
 		t.Fatalf("ttl cancel %s state %s", cfg.JetStream.CancelTTL, cfg.JetStream.StateTTL)
 	}
+	// rta_cancel must outlive the queue time and the transfer.
+	if cfg.JetStream.CancelTTL < cfg.JetStream.Jobs.MaxAge+cfg.JetStream.CancelMargin {
+		t.Fatalf("cancel ttl %s is below jobs max age %s plus cancel margin %s",
+			cfg.JetStream.CancelTTL, cfg.JetStream.Jobs.MaxAge, cfg.JetStream.CancelMargin)
+	}
 	if len(cfg.NATS.Servers) != 0 || cfg.NATS.User != "" || bool(cfg.NATS.TLS.Enabled) {
 		t.Fatalf("nats should be unset: %+v", cfg.NATS)
 	}
