@@ -31,6 +31,12 @@ and waits until each node reports a meta group of size 3. `make dev-smoke`
 runs `nats server report jetstream` inside `nats-box` and checks that the
 meta group has 3 peers and a leader.
 
+`rta admin init --config deploy/rta.example.yaml` creates the streams,
+lane consumers, and KV buckets on that cluster. Pass `--vo` once per
+Rucio VO to add a `rucio-<vo>` results consumer. A second run is a
+no-op. Differences on objects that already exist are printed and
+applied only with `--apply`.
+
 The cluster config under `deploy/dev/` is for local development: plaintext
 on the Compose network, host ports on `127.0.0.1` only. JetStream clients
 log in as `rta` / `dev-rta-pass`. The system login is `sys` /

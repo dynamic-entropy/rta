@@ -40,9 +40,10 @@ func newContractEnv(t *testing.T) *queuetest.Env {
 	t.Helper()
 	// nats-server v2.15.3 checkConfig sets AckWait = BackOff[0] and
 	// pedantic mode rejects a consumer where they differ. The schedule
-	// is the design's 30s, 2m, 5m. CancelTTL stays longer than a lease
-	// step so ordinary advances do not purge tombstones.
-	backOff := []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minute}
+	// is the design's 2m, 5m, 10m, so the first entry is the 120s
+	// AckWait. CancelTTL stays longer than a lease step so ordinary
+	// advances do not purge tombstones.
+	backOff := []time.Duration{2 * time.Minute, 5 * time.Minute, 10 * time.Minute}
 	ackWait := backOff[0]
 	const (
 		maxDeliver = 5

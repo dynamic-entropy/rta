@@ -35,8 +35,8 @@
       "minimum": 0
     },
     "agent_id": {
-      "$ref": "#/$defs/natsToken",
-      "description": "Agent that ran the transfer."
+      "$ref": "#/$defs/agentID",
+      "description": "Agent that ran the transfer. Same alphabet as agent.id, so a hostname or FQDN such as rta-01.cern.ch is valid. This value is not a NATS subject token."
     },
     "delivery": {
       "type": "integer",
@@ -208,6 +208,13 @@
       "type": "string",
       "minLength": 1,
       "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "agentID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "description": "A letter or digit, then letters, digits, '.', '_', and '-', at most 128 characters."
     },
     "hexID": {
       "type": "string",
