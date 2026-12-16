@@ -139,6 +139,7 @@ internal/agent/       supervisor
 internal/lanes/       weighted-fair lane scheduler
 internal/tpc/         one-transfer state machine
 internal/tpc/perfmarker/  performance-marker stream parser
+internal/tpc/classify/    FTS error classification and HTTP status mapping
 internal/webdav/      HEAD, PROPFIND, MKCOL, DELETE
 internal/httpclient/  per-endpoint transports and CA pool
 internal/token/       headers, expiry check, refresh
@@ -157,7 +158,8 @@ whose leases expire on an injected clock. `internal/queue/queuetest`
 is the contract memq passes; the JetStream broker will run it too.
 Jobs, results, cancels, and token messages go through `msg.Encode`.
 `internal/tpc/perfmarker` parses the performance-marker stream on a
-TPC 202 response.
+TPC 202 response. `internal/tpc/classify` ports the FTS retry table,
+maps HTTP statuses, and builds the `<SCOPE> [<errno>] <text>` message.
 `internal/httpclient` pools one transport per storage endpoint, loads
 the IGTF CA directory, and dials with the configured IP preference.
 
