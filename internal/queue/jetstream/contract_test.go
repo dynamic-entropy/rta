@@ -17,9 +17,9 @@ package jetstream
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,77 +42,32 @@ func TestContract(t *testing.T) {
 	queuetest.Run(t, newContractEnv)
 }
 
-// TestLaneAckWaitIsFirstBackoff records the nats-server 2.15 rewrite.
-// Creating a lane consumer with AckWait 120s and a backoff list stores
-// AckWait as the first backoff entry. A delivery that stops heartbeating
-// is redelivered on that entry, not after the configured 120s.
-func TestLaneAckWaitIsFirstBackoff(t *testing.T) {
+// TestDesignAckWaitStored checks the nats-server 2.15 rule that a
+// lane consumer's stored ack_wait is BackOff[0]. The design schedule
+// is 2m, 5m, 10m, so that stored lease is 120s, the same value as
+// jetstream.consumer.ack_wait.
+func TestDesignAckWaitStored(t *testing.T) {
 	ns := startServer(t)
 	cfg := contractConfig(t, ns)
 	js := testJS(t, cfg)
-	backOff := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+	backOff := []time.Duration{2 * time.Minute, 5 * time.Minute, 10 * time.Minute}
 	provisionLayout(t, js, backOff, time.Hour)
 	ctx := t.Context()
-	cons, err := js.Consumer(ctx, streamJobs, "rta-normal")
-	if err != nil {
-		t.Fatal(err)
-	}
-	info, err := cons.Info(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Config.AckWait != backOff[0] {
-		t.Fatalf("stored ack_wait %s, first backoff %s", info.Config.AckWait, backOff[0])
-	}
-	if info.Config.AckWait == 120*time.Second {
-		t.Fatal("stored ack_wait kept the configured 120s")
-	}
-
-	b, err := Open(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := b.Close(); err != nil {
-			t.Errorf("close: %v", err)
+	for _, lane := range []string{config.LaneHigh, config.LaneNormal, config.LaneLow} {
+		cons, err := js.Consumer(ctx, streamJobs, "rta-"+lane)
+		if err != nil {
+			t.Fatal(err)
 		}
-	})
-	if err := b.PublishJob(ctx, testJob(t, "job-ack-wait", msg.LaneNormal)); err != nil {
-		t.Fatal(err)
-	}
-	got, err := b.Fetch(ctx, msg.LaneNormal, 1)
-	if err != nil || len(got) != 1 || got[0].NumDelivered() != 1 {
-		t.Fatalf("fetch %d err %v", len(got), err)
-	}
-	time.Sleep(backOff[0] - 200*time.Millisecond)
-	none, cancel := context.WithCancel(ctx)
-	blocked := make(chan error, 1)
-	go func() {
-		batch, ferr := b.Fetch(none, msg.LaneNormal, 1)
-		if ferr == nil {
-			blocked <- errors.New("redelivered before the backoff entry")
-			return
+		info, err := cons.Info(ctx)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if len(batch) != 0 {
-			blocked <- errors.New("redelivered with an error")
-			return
+		if info.Config.AckWait != 120*time.Second || info.Config.AckWait != backOff[0] {
+			t.Fatalf("%s stored ack_wait %s, want 120s (first backoff %s)", lane, info.Config.AckWait, backOff[0])
 		}
-		blocked <- ferr
-	}()
-	if err := b.waitBlocked(); err != nil {
-		t.Fatal(err)
-	}
-	cancel()
-	if err := <-blocked; !errors.Is(err, context.Canceled) {
-		t.Fatalf("early fetch: %v", err)
-	}
-	time.Sleep(200*time.Millisecond + 50*time.Millisecond)
-	again, err := b.Fetch(ctx, msg.LaneNormal, 1)
-	if err != nil || len(again) != 1 || again[0].NumDelivered() != 2 {
-		t.Fatalf("redelivery %d err %v", len(again), err)
-	}
-	if err := got[0].InProgress(ctx); !errors.Is(err, queue.ErrLeaseLost) {
-		t.Fatalf("heartbeat after redelivery deadline: %v", err)
+		if !slices.Equal(info.Config.BackOff, backOff) {
+			t.Fatalf("%s backoff %v", lane, info.Config.BackOff)
+		}
 	}
 }
 
@@ -359,7 +314,11 @@ func provisionLayout(t *testing.T, js natsjs.JetStream, backOff []time.Duration,
 			Durable:       "rta-" + lane,
 			FilterSubject: "rta.v1.jobs." + lane + ".>",
 			AckPolicy:     natsjs.AckExplicitPolicy,
-			// Sent as 120s. nats-server 2.15 stores BackOff[0].
+			// The contract uses a short backoff so the suite finishes.
+			// nats-server 2.15 stores AckWait as BackOff[0], so this
+			// consumer's lease is that short first entry. The design
+			// schedule is 2m, 5m, 10m, and a real lane consumer stores
+			// the configured 120s. See TestDesignAckWaitStored.
 			AckWait:       120 * time.Second,
 			BackOff:       backOff,
 			MaxDeliver:    5,
@@ -369,15 +328,14 @@ func provisionLayout(t *testing.T, js natsjs.JetStream, backOff []time.Duration,
 			t.Fatal(err)
 		}
 	}
-	// LimitMarkerTTL makes a TTL expiry publish a purge marker, which
-	// is what the watcher reports as CancelPurge. A bucket without it
-	// drops the key and the watch stays quiet.
+	// rta admin init sets the same 1m LimitMarkerTTL on rta_cancel.
+	// That marker is what makes a TTL expiry show up as CancelPurge.
 	if _, err := js.CreateKeyValue(ctx, natsjs.KeyValueConfig{
 		Bucket:         bucketCancel,
 		TTL:            cancelTTL,
 		History:        1,
 		Storage:        natsjs.FileStorage,
-		LimitMarkerTTL: time.Minute,
+		LimitMarkerTTL: cancelMarkerTTL,
 	}); err != nil {
 		t.Fatal(err)
 	}

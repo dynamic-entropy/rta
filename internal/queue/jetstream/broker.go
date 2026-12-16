@@ -41,9 +41,10 @@ var _ queue.Broker = (*Broker)(nil)
 //
 // The layout must already exist. rta admin init creates it. Lease
 // windows come from the lane consumer as the server stored it.
-// nats-server 2.15 sets AckWait to BackOff[0] whenever backoff is set,
-// and checkPending expires a delivery at BackOff[rdc], so a heartbeat
-// refreshes that attempt's backoff entry and not a longer AckWait.
+// nats-server 2.15 sets AckWait to BackOff[0]. The default schedule
+// is 2m, 5m, 10m, so the stored lease is the configured 120s.
+// checkPending expires a delivery at BackOff[rdc], and a heartbeat
+// refreshes that attempt's entry.
 type Broker struct {
 	nc       *nats.Conn
 	js       natsjs.JetStream
