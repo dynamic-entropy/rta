@@ -13,10 +13,13 @@
 // limitations under the License.
 
 // Package token builds COPY bearer headers, reads an unverified JWT exp,
-// and redacts tokens in logs.
+// redacts tokens in logs, and refreshes a token that will not last the
+// transfer.
 //
-// Refresh is not implemented here. When a token runs short, a later
-// change asks Rucio for a new one. This package only decides which
-// credential goes on which header, how much life an unverified exp
-// still has, and how to keep a token out of a slog record.
+// Client asks queue.Broker for a replacement when Remaining is shorter
+// than the pickup or finalization need. Refreshed tokens are cached per
+// VO, RSE, and role, and concurrent callers share one request. A timeout,
+// an error reply, or a token that is still too short is a recoverable
+// TOKEN_EXPIRED. Opaque tokens skip the lifetime check. Logs go through
+// Redact, and the refresh path does not write the token.
 package token
