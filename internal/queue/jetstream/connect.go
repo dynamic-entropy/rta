@@ -26,9 +26,18 @@ import (
 	"github.com/dynamic-entropy/rta/internal/config"
 )
 
-const connectTimeout = 10 * time.Second
+const (
+	connectTimeout = 10 * time.Second
+	reconnectWait  = 100 * time.Millisecond
+)
 
 func connect(ctx context.Context, cfg *config.Config) (*nats.Conn, error) {
+	// admin init is a short command. A dropped connection should fail
+	// the run, not sit in a reconnect loop.
+	return dial(ctx, cfg, "rta-admin-init", false)
+}
+
+func dial(ctx context.Context, cfg *config.Config, name string, reconnect bool) (*nats.Conn, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -42,9 +51,16 @@ func connect(ctx context.Context, cfg *config.Config) (*nats.Conn, error) {
 		return nil, ctx.Err()
 	}
 	opts := []nats.Option{
-		nats.Name("rta-admin-init"),
+		nats.Name(name),
 		nats.Timeout(timeout),
-		nats.MaxReconnects(0),
+	}
+	if reconnect {
+		opts = append(opts,
+			nats.MaxReconnects(-1),
+			nats.ReconnectWait(reconnectWait),
+		)
+	} else {
+		opts = append(opts, nats.MaxReconnects(0))
 	}
 	switch {
 	case cfg.NATS.CredsFile != "":
