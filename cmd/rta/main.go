@@ -33,8 +33,9 @@ import (
 var version = "dev"
 
 const (
-	rootUsage  = "usage: rta --version\n       rta config check [--config path]\n"
+	rootUsage  = "usage: rta --version\n       rta config check [--config path]\n       rta admin init [--config path] [--apply] [--vo name]\n"
 	checkUsage = "usage: rta config check [--config path]\n"
+	adminUsage = "usage: rta admin init [--config path] [--apply] [--vo name]\n"
 )
 
 func main() {
@@ -48,6 +49,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 func runWith(args []string, stdout, stderr io.Writer, environ []string) int {
 	if len(args) > 0 && args[0] == "config" {
 		return runConfig(args[1:], stdout, stderr, environ)
+	}
+	if len(args) > 0 && args[0] == "admin" {
+		return runAdmin(args[1:], stdout, stderr, environ)
 	}
 	fs := flag.NewFlagSet("rta", flag.ContinueOnError)
 	fs.SetOutput(stderr)

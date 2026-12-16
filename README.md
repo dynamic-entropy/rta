@@ -128,14 +128,45 @@ The example file targets the dev cluster in `deploy/dev/` (plaintext,
 user `rta`). Production enables `nats.tls` and injects the password or
 a creds file through the environment.
 
+## JetStream layout
+
+`rta admin init` creates the design layout from the loaded config:
+the `RTA_JOBS` work queue, lane consumers `rta-high`, `rta-normal`,
+and `rta-low`, the `RTA_RESULTS` stream, a `rucio-<vo>` consumer for
+each `--vo`, and the `rta_cancel` and `rta_state` buckets.
+
+```bash
+make dev-up
+rta admin init --config deploy/rta.example.yaml --vo atlas
+rta admin init --config deploy/rta.example.yaml --vo atlas   # unchanged
+```
+
+The first run creates anything that is missing. The second run does
+not write objects that already match. An existing object that differs
+is printed as a field diff and left alone unless `--apply` is set.
+`--vo` may be repeated. Without it, the results stream is still
+created and the receiver can add `rucio-<vo>` later.
+
+The dev cluster has three nodes, so the example uses
+`jetstream.replicas: 3`. A single server needs `jetstream.replicas: 1`.
+
+`RTA_JOBS` keeps a queued job for `jetstream.jobs.max_age`, default
+1 day, the same value as Rucio `[rta] jobs_max_age` (86400 seconds).
+Lane backoff is 30s, 2m, 5m. nats-server 2.15 stores that consumer's
+`ack_wait` as the first backoff interval (30s). The config field
+`jetstream.consumer.ack_wait` (default 120s) stays the agent's fencing
+budget. The results consumer has no backoff, so its `ack_wait` is the
+configured 120s, and its delivery limit is unlimited so a result is
+not dropped after five tries.
+
 ## Layout
 
 ```
-cmd/rta/              process entrypoint (rta --version, rta config check)
+cmd/rta/              process entrypoint (rta --version, rta config check, rta admin init)
 internal/config/      YAML and environment configuration (deploy/rta.example.yaml)
 internal/msg/         v1 message types and validation
 schema/v1/            JSON Schemas shared with Rucio, plus examples
-internal/queue/       Broker interface, memq fake, and queuetest
+internal/queue/       Broker interface, memq fake, queuetest, JetStream provisioning
 internal/agent/       supervisor
 internal/lanes/       weighted-fair lane scheduler
 internal/tpc/         one-transfer state machine
