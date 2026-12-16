@@ -88,6 +88,8 @@ func TestValidateRejects(t *testing.T) {
 		{name: "fetch zero", edit: func(c *Config) { c.Agent.FetchBatch = 0 }, want: "agent.fetch_batch: must be between 1 and 256"},
 		{name: "fetch over cap", edit: func(c *Config) { c.Agent.FetchBatch = 257 }, want: "agent.fetch_batch:"},
 		{name: "lane zero", edit: func(c *Config) { c.Agent.Lanes.Low = 0 }, want: "agent.lanes.low:"},
+		{name: "low floor negative", edit: func(c *Config) { c.Agent.Lanes.LowFloor = -1 }, want: "agent.lanes.low_floor:"},
+		{name: "low floor over 100", edit: func(c *Config) { c.Agent.Lanes.LowFloor = 101 }, want: "agent.lanes.low_floor: must be between 0 and 100"},
 		{name: "heartbeat zero", edit: func(c *Config) { c.Agent.HeartbeatInterval = 0 }, want: "agent.heartbeat_interval:"},
 		{name: "heartbeat too long for ack", edit: func(c *Config) { c.Agent.HeartbeatInterval = Duration(46 * time.Second) }, want: "agent.heartbeat_interval: must be at most 45s"},
 		{name: "ack wait inside margin", edit: func(c *Config) {

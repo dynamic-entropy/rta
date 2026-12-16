@@ -45,6 +45,7 @@ var envSetters = map[string]func(*Config, string) error{
 	"RTA_AGENT_LANES_HIGH":                   setInt(func(c *Config) *int { return &c.Agent.Lanes.High }),
 	"RTA_AGENT_LANES_NORMAL":                 setInt(func(c *Config) *int { return &c.Agent.Lanes.Normal }),
 	"RTA_AGENT_LANES_LOW":                    setInt(func(c *Config) *int { return &c.Agent.Lanes.Low }),
+	"RTA_AGENT_LANES_LOW_FLOOR":              setInt(func(c *Config) *int { return &c.Agent.Lanes.LowFloor }),
 	"RTA_LIMITS_PER_HOST":                    setInt(func(c *Config) *int { return &c.Limits.PerHost }),
 	"RTA_LIMITS_PER_LINK":                    setInt(func(c *Config) *int { return &c.Limits.PerLink }),
 	"RTA_LIMITS_HOLDING_QUEUE":               setInt(func(c *Config) *int { return &c.Limits.HoldingQueue }),

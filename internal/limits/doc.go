@@ -24,9 +24,11 @@
 //
 // The queue is not a single FIFO. A waiter is granted when its own
 // host and link have a free slot, even if an older waiter for a
-// saturated link is still queued. When the queue is at its bound,
-// Acquire returns ErrFull for a job that would have to wait, and Full
-// is how the fetch loop stops pulling. A job that fits is still
-// admitted, so a full queue of one link does not block a transfer on
-// another.
+// saturated link is still queued. Inside one link the waiters are
+// drained by lane weight, work-conserving, with the same low-lane floor
+// the fetch loop uses, so a full link does not serve only high forever.
+// When the queue is at its bound, Acquire returns ErrFull for a job
+// that would have to wait, and Full is how the fetch loop stops pulling.
+// A job that fits is still admitted, so a full queue of one link does
+// not block a transfer on another.
 package limits

@@ -212,6 +212,9 @@ func (c *Config) validateAgent() []error {
 		weightsOK = false
 		errs = add(errs, rangeField("agent.lanes.low", c.Agent.Lanes.Low, 1, maxLaneWeight))
 	}
+	if !inRange(c.Agent.Lanes.LowFloor, 0, 100) {
+		errs = add(errs, rangeField("agent.lanes.low_floor", c.Agent.Lanes.LowFloor, 0, 100))
+	}
 	if maxOK && weightsOK {
 		if _, _, _, err := c.laneSlots(); err != nil {
 			errs = add(errs, err)

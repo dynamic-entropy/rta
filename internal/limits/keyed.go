@@ -22,6 +22,7 @@ import (
 	"sync/atomic"
 
 	"github.com/dynamic-entropy/rta/internal/config"
+	"github.com/dynamic-entropy/rta/internal/lanes"
 )
 
 // ErrFull means the job would have to wait and the holding queue is
@@ -43,6 +44,8 @@ type Lease interface {
 type Permit struct {
 	k        *Keyed
 	target   Target
+	bucket   *bucket
+	lane     int
 	released atomic.Bool
 }
 
@@ -54,7 +57,7 @@ func (p *Permit) Release() {
 	if !p.released.CompareAndSwap(false, true) {
 		return
 	}
-	p.k.release(p.target)
+	p.k.release(p.target, p.bucket, p.lane)
 }
 
 // Keyed is the per-host and per-link semaphore, plus the bounded
@@ -62,8 +65,9 @@ func (p *Permit) Release() {
 //
 // A zero per-host or per-link value is unlimited and never queues a
 // job on that axis. Both axes are taken together: a job either gets
-// every host slot and the link slot, or it waits. Waiters are kept in
-// arrival order, but a grant skips a waiter whose key is still full,
+// every host slot and the link slot, or it waits. Waiters for one link
+// are kept per lane and drained by the lane weights, with the same low
+// floor the fetch loop uses. A grant skips a link that is still full,
 // so one saturated link does not head-of-line block another.
 type Keyed struct {
 	mu    sync.Mutex
@@ -74,7 +78,11 @@ type Keyed struct {
 	hosts map[string]int
 	links map[string]int
 
-	waiters   []*Waiter
+	buckets  map[string]*bucket
+	hostWait map[string]map[*bucket]struct{}
+	live     int
+	alloc    *lanes.Allocator
+
 	listeners []chan struct{}
 }
 
@@ -89,7 +97,9 @@ type Waiter struct {
 	lease   Lease
 	ready   chan struct{}
 	permit  *Permit
+	bucket  *bucket
 	granted bool
+	dropped bool
 }
 
 // New builds a gate from the limits section of the config.
@@ -107,13 +117,30 @@ func New(lim config.Limits) (*Keyed, error) {
 	if lim.HoldingQueue < 1 {
 		return nil, errors.New("limits: holding_queue must be greater than or equal to 1")
 	}
+	alloc, err := lanes.New(1, lanes.DefaultWeights())
+	if err != nil {
+		return nil, err
+	}
 	return &Keyed{
-		hostN: lim.PerHost,
-		linkN: lim.PerLink,
-		holdN: lim.HoldingQueue,
-		hosts: make(map[string]int),
-		links: make(map[string]int),
+		hostN:    lim.PerHost,
+		linkN:    lim.PerLink,
+		holdN:    lim.HoldingQueue,
+		hosts:    make(map[string]int),
+		links:    make(map[string]int),
+		buckets:  make(map[string]*bucket),
+		hostWait: make(map[string]map[*bucket]struct{}),
+		alloc:    alloc,
 	}, nil
+}
+
+// SetScheduler installs the lane weights used to drain a full link.
+// A nil allocator leaves the default 60/30/10 weights in place. Call it
+// before any Acquire; it is not safe to change during a drain.
+func (k *Keyed) SetScheduler(a *lanes.Allocator) {
+	if k == nil || a == nil {
+		return
+	}
+	k.alloc = a
 }
 
 // Acquire claims target.
@@ -165,19 +192,27 @@ func (k *Keyed) Begin(target Target, lease Lease) (*Permit, *Waiter, error) {
 	target = normalize(target)
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	b := k.bucket(target)
+	lane := lanes.Index(target.Lane)
 	if k.fits(target) {
 		k.take(target)
-		return &Permit{k: k, target: target}, nil, nil
+		b.active[lane]++
+		return &Permit{k: k, target: target, bucket: b, lane: lane}, nil, nil
 	}
-	if len(k.waiters) >= k.holdN {
+	if k.live >= k.holdN {
+		k.dropBucket(b)
 		return nil, nil, ErrFull
 	}
 	w := &Waiter{
 		target: target,
 		lease:  lease,
 		ready:  make(chan struct{}),
+		bucket: b,
 	}
-	k.waiters = append(k.waiters, w)
+	b.q[lane].push(w)
+	b.waiting++
+	k.live++
+	k.index(b)
 	return nil, w, nil
 }
 
@@ -226,7 +261,7 @@ func (k *Keyed) Room(ctx context.Context) error {
 		return err
 	}
 	k.mu.Lock()
-	if len(k.waiters) < k.holdN {
+	if k.live < k.holdN {
 		k.mu.Unlock()
 		return nil
 	}
@@ -262,10 +297,14 @@ func (k *Keyed) Beat(ctx context.Context) error {
 		return err
 	}
 	k.mu.Lock()
-	leases := make([]Lease, 0, len(k.waiters))
-	for _, w := range k.waiters {
-		if w.lease != nil && !w.granted {
-			leases = append(leases, w.lease)
+	leases := make([]Lease, 0, k.live)
+	for _, b := range k.buckets {
+		for i := range b.q {
+			b.q[i].walk(func(w *Waiter) {
+				if w.lease != nil && !w.granted {
+					leases = append(leases, w.lease)
+				}
+			})
 		}
 	}
 	k.mu.Unlock()
@@ -288,7 +327,7 @@ func (k *Keyed) Beat(ctx context.Context) error {
 func (k *Keyed) Full() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return len(k.waiters) >= k.holdN
+	return k.live >= k.holdN
 }
 
 // Vacant is how many more waiters the holding queue can accept.
@@ -297,7 +336,7 @@ func (k *Keyed) Full() bool {
 func (k *Keyed) Vacant() int {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	n := k.holdN - len(k.waiters)
+	n := k.holdN - k.live
 	if n < 0 {
 		return 0
 	}
@@ -308,7 +347,7 @@ func (k *Keyed) Vacant() int {
 func (k *Keyed) Waiting() int {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return len(k.waiters)
+	return k.live
 }
 
 // HostInUse is how many granted transfers currently hold host.
@@ -325,11 +364,18 @@ func (k *Keyed) LinkInUse(link string) int {
 	return k.links[link]
 }
 
-func (k *Keyed) release(target Target) {
+func (k *Keyed) release(target Target, b *bucket, lane int) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if b != nil && lane >= 0 && lane < len(b.active) && b.active[lane] > 0 {
+		b.active[lane]--
+	}
 	k.give(target)
-	k.promote()
+	if b != nil {
+		k.grantWhile(b)
+	}
+	k.grantHosts(target.Hosts, b)
+	k.dropBucket(b)
 }
 
 func (k *Keyed) fits(t Target) bool {
@@ -380,47 +426,31 @@ func (k *Keyed) give(t Target) {
 	}
 }
 
-// promote grants every queued job that now fits, oldest first, and
-// leaves the ones that do not. Skipping a saturated key is what keeps
-// one link from blocking the rest of the queue.
-func (k *Keyed) promote() {
-	kept := make([]*Waiter, 0, len(k.waiters))
-	moved := false
-	for _, w := range k.waiters {
-		if w.granted {
-			continue
-		}
-		if !k.fits(w.target) {
-			kept = append(kept, w)
-			continue
-		}
-		k.take(w.target)
-		w.permit = &Permit{k: k, target: w.target}
-		w.granted = true
-		moved = true
-		close(w.ready)
-	}
-	k.waiters = kept
-	if moved {
-		k.opened()
-	}
-}
-
 func (k *Keyed) remove(w *Waiter) {
-	for i, cur := range k.waiters {
-		if cur != w {
-			continue
-		}
-		k.waiters = append(k.waiters[:i], k.waiters[i+1:]...)
-		k.opened()
+	if w == nil || w.dropped || w.granted {
 		return
 	}
+	w.dropped = true
+	if w.bucket != nil {
+		i := lanes.Index(w.target.Lane)
+		w.bucket.q[i].dropLive()
+		if w.bucket.waiting > 0 {
+			w.bucket.waiting--
+		}
+		if w.bucket.waiting == 0 {
+			k.unindex(w.bucket)
+		}
+	}
+	if k.live > 0 {
+		k.live--
+	}
+	k.opened()
 }
 
 // opened wakes Room when a queue slot may have freed. Listeners retry
 // Acquire, which returns ErrFull again if the slot was taken.
 func (k *Keyed) opened() {
-	if len(k.waiters) >= k.holdN {
+	if k.live >= k.holdN {
 		return
 	}
 	for _, ch := range k.listeners {
@@ -441,7 +471,7 @@ func (k *Keyed) dropListener(ch chan struct{}) {
 
 func normalize(t Target) Target {
 	if len(t.Hosts) == 0 {
-		return Target{Link: t.Link}
+		return Target{Link: t.Link, Lane: t.Lane}
 	}
 	seen := make(map[string]struct{}, len(t.Hosts))
 	hosts := make([]string, 0, len(t.Hosts))
@@ -456,5 +486,5 @@ func normalize(t Target) Target {
 		hosts = append(hosts, h)
 	}
 	slices.Sort(hosts)
-	return Target{Hosts: hosts, Link: t.Link}
+	return Target{Hosts: hosts, Link: t.Link, Lane: t.Lane}
 }

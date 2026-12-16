@@ -68,6 +68,10 @@ agent:
     normal: 30
     # RTA_AGENT_LANES_LOW=10
     low: 10
+    # Percent of the capacity low keeps while it has work.
+    # floor(low_floor/100 * max_active). The default matches the weight.
+    # RTA_AGENT_LANES_LOW_FLOOR=10
+    low_floor: 10
 
 limits:
   # 0 is unlimited. A positive cap cannot exceed agent.max_active.

@@ -28,7 +28,7 @@ func TestDefaultsMatchDesign(t *testing.T) {
 	if cfg.Agent.MaxActive != 2000 || cfg.Agent.FetchBatch != 256 {
 		t.Fatalf("agent concurrency: %+v", cfg.Agent)
 	}
-	if cfg.Agent.Lanes != (Lanes{High: 60, Normal: 30, Low: 10}) {
+	if cfg.Agent.Lanes != (Lanes{High: 60, Normal: 30, Low: 10, LowFloor: 10}) {
 		t.Fatalf("lanes: %+v", cfg.Agent.Lanes)
 	}
 	if cfg.Agent.HeartbeatInterval != Duration(30*time.Second) || cfg.Agent.DrainTimeout != Duration(10*time.Minute) {

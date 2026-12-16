@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/dynamic-entropy/rta/internal/config"
+	"github.com/dynamic-entropy/rta/internal/lanes"
 	"github.com/dynamic-entropy/rta/internal/limits"
 	"github.com/dynamic-entropy/rta/internal/msg"
 	"github.com/dynamic-entropy/rta/internal/queue"
@@ -38,23 +39,28 @@ const settleTimeout = 15 * time.Second
 
 // Supervisor pulls jobs, runs them, and settles their leases.
 //
-// Run fetches one lane until ctx is cancelled. Cancellation is the
-// SIGTERM path: the caller closes ctx when the process is asked to stop.
-// Run returns after the drain finishes. It is not safe to call Run twice.
+// Run fetches until ctx is cancelled. With no WithLane option it asks
+// the lane scheduler which lane has the greatest deficit and fetches
+// only that lane. Cancellation is the SIGTERM path: the caller closes
+// ctx when the process is asked to stop. Run returns after the drain
+// finishes. It is not safe to call Run twice.
 type Supervisor struct {
-	broker     queue.Broker
-	exec       Executor
-	lane       msg.Lane
-	agentID    string
-	maxActive  int
-	fetchBatch int
-	heartbeat  time.Duration
-	drainFor   time.Duration
-	ackWait    time.Duration
-	liveness   string
-	log        *slog.Logger
-	clk        clock
-	limits     *limits.Keyed
+	broker       queue.Broker
+	exec         Executor
+	lane         msg.Lane
+	agentID      string
+	maxActive    int
+	fetchBatch   int
+	heartbeat    time.Duration
+	drainFor     time.Duration
+	ackWait      time.Duration
+	liveness     string
+	log          *slog.Logger
+	clk          clock
+	limits       *limits.Keyed
+	alloc        *lanes.Allocator
+	pendingEvery time.Duration
+	backlog      laneBacklog
 
 	mu            sync.Mutex
 	jobs          map[*job]struct{}
@@ -97,8 +103,16 @@ type job struct {
 }
 
 type fetchResult struct {
+	lane  msg.Lane
 	batch []queue.Delivery
 	err   error
+	idle  bool
+}
+
+type choice struct {
+	lane msg.Lane
+	n    int
+	err  error
 }
 
 // Option configures a Supervisor.
@@ -113,8 +127,8 @@ func WithLogger(log *slog.Logger) Option {
 	}
 }
 
-// WithLane selects the only lane this supervisor fetches.
-// The default is normal. Weighted lanes come later.
+// WithLane pins the supervisor to one lane. Without it, Run serves
+// high, normal, and low by the configured weights.
 func WithLane(lane msg.Lane) Option {
 	return func(s *Supervisor) { s.lane = lane }
 }
@@ -139,6 +153,14 @@ func withDrain(ch chan struct{}) Option {
 	return func(s *Supervisor) { s.drainNote = ch }
 }
 
+func withPendingEvery(d time.Duration) Option {
+	return func(s *Supervisor) {
+		if d > 0 {
+			s.pendingEvery = d
+		}
+	}
+}
+
 // New builds a supervisor. cfg supplies the agent id, slot cap, fetch
 // batch, heartbeat, drain timeout, liveness path, and AckWait. New checks
 // those fields. It does not re-run config.Validate; the process does that
@@ -152,19 +174,19 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 		return nil, errors.New("agent: executor is nil")
 	}
 	s := &Supervisor{
-		broker:     broker,
-		exec:       exec,
-		lane:       msg.LaneNormal,
-		maxActive:  cfg.Agent.MaxActive,
-		fetchBatch: cfg.Agent.FetchBatch,
-		heartbeat:  time.Duration(cfg.Agent.HeartbeatInterval),
-		drainFor:   time.Duration(cfg.Agent.DrainTimeout),
-		ackWait:    time.Duration(cfg.JetStream.Consumer.AckWait),
-		liveness:   cfg.Agent.LivenessFile,
-		log:        slog.Default(),
-		clk:        wallClock{},
-		jobs:       make(map[*job]struct{}),
-		stopping:   make(chan struct{}),
+		broker:       broker,
+		exec:         exec,
+		maxActive:    cfg.Agent.MaxActive,
+		fetchBatch:   cfg.Agent.FetchBatch,
+		heartbeat:    time.Duration(cfg.Agent.HeartbeatInterval),
+		drainFor:     time.Duration(cfg.Agent.DrainTimeout),
+		ackWait:      time.Duration(cfg.JetStream.Consumer.AckWait),
+		liveness:     cfg.Agent.LivenessFile,
+		log:          slog.Default(),
+		clk:          wallClock{},
+		pendingEvery: pendingRefresh,
+		jobs:         make(map[*job]struct{}),
+		stopping:     make(chan struct{}),
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -174,10 +196,25 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 	if err := s.validate(cfg.Agent.ID); err != nil {
 		return nil, err
 	}
+	if s.pendingEvery <= 0 {
+		s.pendingEvery = pendingRefresh
+	}
+	s.backlog.ttl = s.pendingEvery
+	alloc, err := lanes.New(s.maxActive, lanes.Weights{
+		High:         cfg.Agent.Lanes.High,
+		Normal:       cfg.Agent.Lanes.Normal,
+		Low:          cfg.Agent.Lanes.Low,
+		FloorPercent: cfg.Agent.Lanes.LowFloor,
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.alloc = alloc
 	lim, err := limits.New(cfg.Limits)
 	if err != nil {
 		return nil, err
 	}
+	lim.SetScheduler(alloc)
 	s.limits = lim
 	buf := s.maxActive
 	if hq := cfg.Limits.HoldingQueue; hq > 0 && buf <= math.MaxInt-hq {
@@ -191,7 +228,7 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 }
 
 func (s *Supervisor) validate(id string) error {
-	if s.lane != msg.LaneHigh && s.lane != msg.LaneNormal && s.lane != msg.LaneLow {
+	if s.lane != "" && s.lane != msg.LaneHigh && s.lane != msg.LaneNormal && s.lane != msg.LaneLow {
 		return errors.New("agent: lane must be high, normal, or low")
 	}
 	if s.maxActive < 1 {
@@ -290,7 +327,19 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	var (
 		fetching bool
 		drainC   <-chan time.Time
+		pollC    <-chan time.Time
 	)
+	// The poll backs off between pending snapshots when no lane has
+	// work. It is wall time, not the lease clock: publishing a job
+	// should be visible without advancing the test clock.
+	poll := time.NewTimer(s.pendingEvery)
+	stopTimer(poll)
+	defer stopTimer(poll)
+	armPoll := func() {
+		stopTimer(poll)
+		poll.Reset(s.pendingEvery)
+		pollC = poll.C
+	}
 	armDrain := func() {
 		if !s.enterDrain(s.clk.Now()) {
 			return
@@ -310,11 +359,9 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		if s.settled(fetching) {
 			return s.takeErr()
 		}
-		if !s.isDraining() && !fetching && !s.backingOff() {
-			if n := s.fetchN(); n > 0 {
-				s.launchFetch(ctx, n)
-				fetching = true
-			}
+		if !s.isDraining() && !fetching && !s.backingOff() && pollC == nil && s.canFetch() {
+			s.launchSchedule(ctx)
+			fetching = true
 		}
 
 		select {
@@ -333,11 +380,21 @@ func (s *Supervisor) Run(ctx context.Context) error {
 			if s.pastDrain(now) || s.isDraining() {
 				s.abortAll()
 			}
+		case <-pollC:
+			pollC = nil
 		case res := <-s.fetchCh:
 			fetching = false
-			s.handleFetch(ctx, res)
+			if res.idle {
+				if s.canFetch() {
+					armPoll()
+				}
+			} else {
+				s.handleFetch(ctx, res)
+			}
 		case <-s.jobDone:
+			pollC = nil
 		case <-s.wake:
+			pollC = nil
 		}
 
 		if s.settled(fetching) {
@@ -370,7 +427,15 @@ func (s *Supervisor) fetchN() int {
 	return s.fetchBatch
 }
 
-func (s *Supervisor) launchFetch(ctx context.Context, n int) {
+func (s *Supervisor) canFetch() bool {
+	return s.fetchN() > 0
+}
+
+func (s *Supervisor) weighted() bool {
+	return s.lane == ""
+}
+
+func (s *Supervisor) launchSchedule(ctx context.Context) {
 	// The child is cancelled when Run's context ends and when drain
 	// starts, so a blocked Fetch does not sit out the drain timeout.
 	fetchCtx, cancel := context.WithCancel(ctx)
@@ -382,12 +447,102 @@ func (s *Supervisor) launchFetch(ctx context.Context, n int) {
 	s.mu.Unlock()
 	s.wg.Go(func() {
 		defer cancel()
-		batch, err := s.broker.Fetch(fetchCtx, s.lane, n)
+		choice := s.choose(fetchCtx)
+		if choice.err != nil {
+			select {
+			case s.fetchCh <- fetchResult{err: choice.err}:
+			case <-s.stopping:
+			}
+			return
+		}
+		if choice.n < 1 {
+			select {
+			case s.fetchCh <- fetchResult{idle: true}:
+			case <-s.stopping:
+			}
+			return
+		}
+		callCtx := fetchCtx
+		if s.weighted() {
+			var cancelWait context.CancelFunc
+			callCtx, cancelWait = context.WithTimeout(fetchCtx, pendingFetchWait)
+			defer cancelWait()
+		}
+		batch, err := s.broker.Fetch(callCtx, choice.lane, choice.n)
+		if s.weighted() && (err != nil || len(batch) < choice.n) {
+			s.backlog.invalidate()
+		}
+		if errors.Is(err, context.DeadlineExceeded) && len(batch) == 0 {
+			select {
+			case s.fetchCh <- fetchResult{idle: true}:
+			case <-s.stopping:
+			}
+			return
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			err = nil
+		}
 		select {
-		case s.fetchCh <- fetchResult{batch: batch, err: err}:
+		case s.fetchCh <- fetchResult{lane: choice.lane, batch: batch, err: err}:
 		case <-s.stopping:
 		}
 	})
+}
+
+func (s *Supervisor) choose(ctx context.Context) choice {
+	if !s.weighted() {
+		n := s.fetchN()
+		if n < 1 {
+			return choice{}
+		}
+		return choice{lane: s.lane, n: n}
+	}
+	free := s.fetchN()
+	if free < 1 {
+		return choice{}
+	}
+	counts, fresh := s.backlog.get(time.Now())
+	if !fresh {
+		if err := ctx.Err(); err != nil {
+			return choice{err: err}
+		}
+		pending, err := s.broker.Pending(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				return choice{err: ctx.Err()}
+			}
+			return choice{err: err}
+		}
+		counts = pending.Counts()
+		s.backlog.store(counts, time.Now())
+	}
+	if counts[0] == 0 && counts[1] == 0 && counts[2] == 0 {
+		return choice{}
+	}
+	lane, n, ok := s.alloc.Grant(s.laneActive(), counts)
+	if !ok || n < 1 {
+		return choice{}
+	}
+	if n > free {
+		n = free
+	}
+	if n > s.fetchBatch {
+		n = s.fetchBatch
+	}
+	s.backlog.reserve(lanes.Index(lane), n)
+	return choice{lane: lane, n: n}
+}
+
+func (s *Supervisor) laneActive() (out [3]int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for j := range s.jobs {
+		if j.holding || j.settling || j.transfer == nil {
+			continue
+		}
+		out[lanes.Index(j.transfer.Lane)]++
+	}
+	return out
 }
 
 func (s *Supervisor) handleFetch(ctx context.Context, res fetchResult) {
@@ -397,7 +552,11 @@ func (s *Supervisor) handleFetch(ctx context.Context, res fetchResult) {
 	if res.err == nil || errors.Is(res.err, context.Canceled) {
 		return
 	}
-	s.log.Error("fetch", "lane", string(s.lane), "err", res.err)
+	lane := res.lane
+	if lane == "" {
+		lane = s.lane
+	}
+	s.log.Error("fetch", "lane", string(lane), "err", res.err)
 	if errors.Is(res.err, queue.ErrClosed) {
 		s.setErr(res.err)
 		s.enterDrain(s.clk.Now())

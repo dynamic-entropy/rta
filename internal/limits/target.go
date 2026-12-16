@@ -32,10 +32,14 @@ import (
 // distinct host. Link is the source/destination pair, "src -> dst",
 // using those same authorities. An empty Link skips the link cap.
 // The gate treats both as opaque keys; TargetFromJob is what fills
-// them from a job.
+// them from a job. Lane selects which queue the waiter joins when the
+// link is full.
 type Target struct {
 	Hosts []string
 	Link  string
+	// Lane is the job's priority lane. An empty lane is normal, which
+	// keeps a queue of lane-less waiters in arrival order.
+	Lane msg.Lane
 }
 
 // TargetFromJob keys a job by its first source and its destination.
@@ -64,7 +68,7 @@ func TargetFromJob(job *msg.TransferJob) (Target, error) {
 	if dst != src {
 		hosts = append(hosts, dst)
 	}
-	return Target{Hosts: hosts, Link: src + " -> " + dst}, nil
+	return Target{Hosts: hosts, Link: src + " -> " + dst, Lane: job.Lane}, nil
 }
 
 // authority is the per-host key: lowercase host, default port 443,
