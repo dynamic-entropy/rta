@@ -152,12 +152,14 @@ The dev cluster has three nodes, so the example uses
 
 `RTA_JOBS` keeps a queued job for `jetstream.jobs.max_age`, default
 1 day, the same value as Rucio `[rta] jobs_max_age` (86400 seconds).
-Lane backoff is 30s, 2m, 5m. nats-server 2.15 stores that consumer's
-`ack_wait` as the first backoff interval (30s). The config field
-`jetstream.consumer.ack_wait` (default 120s) stays the agent's fencing
-budget. The results consumer has no backoff, so its `ack_wait` is the
-configured 120s, and its delivery limit is unlimited so a result is
-not dropped after five tries.
+Lane backoff is 2m, 5m, 10m. nats-server 2.15 stores a consumer's
+`ack_wait` as the first backoff interval, so the first entry is 2m
+and the stored lease matches `jetstream.consumer.ack_wait` (120s).
+The results consumer has no backoff, so its `ack_wait` is that same
+120s, and its delivery limit is unlimited so a result is not dropped
+after five tries. `rta_cancel` keeps delete markers for 1m
+(`LimitMarkerTTL`) so an expired tombstone is delivered to watchers
+as a purge.
 
 ## Layout
 
