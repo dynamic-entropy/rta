@@ -1,0 +1,14 @@
+Perf Marker
+    Timestamp: 1701280383
+    State: Running
+    State description: Mover created
+    Stripe Index: 0
+    Stripe Start Time: 1701280378
+    Stripe Last Transferred: 1701280383
+    Stripe Transfer Time: 4
+    Stripe Bytes Transferred: 391110656
+    Stripe Status: RUNNING
+    Total Stripe Count: 1
+    RemoteConnections: tcp:[2001:718:401:6017:2::21]:20457
+End
+success: Created

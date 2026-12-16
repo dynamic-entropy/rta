@@ -1,0 +1,1 @@
+failure: Remote side failed with status code 404; error message: "no such file", local=/tmp/a, remote=https://example/b

@@ -19,7 +19,7 @@ SOURCE_DATE_EPOCH := $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
 
 .DEFAULT_GOAL := build
 
-.PHONY: build test vet lint fmt dev-up dev-down dev-smoke compose-up compose-down \
+.PHONY: build test vet lint fmt fuzz dev-up dev-down dev-smoke compose-up compose-down \
 	version image image-verify image-cross image-cross-check image-index image-publish \
 	image-tags-test clean
 
@@ -37,6 +37,11 @@ test:
 
 vet:
 	go vet ./...
+
+# fuzz runs the perf-marker parser fuzzer for a few seconds. The seed
+# corpus also runs under `make test`. CI uses the same budget.
+fuzz:
+	go test -fuzz=FuzzParse -fuzztime=5s ./internal/tpc/perfmarker
 
 fmt: $(GOLANGCI_LINT)
 	$(GOLANGCI_LINT) fmt
