@@ -111,6 +111,7 @@ bare number of seconds. The shortest accepted duration is 1s.
 | `token.request_timeout`, `token.request_retries` | 5s, 2 |
 | `metrics.enabled`, `metrics.listen` | false, `127.0.0.1:9464` |
 | `jetstream.replicas` | 3 |
+| `jetstream.jobs.max_age` | 1d (86400s, Rucio `[rta] jobs_max_age`) |
 | `jetstream.consumer.ack_wait` | 120s |
 
 Lane slots are `floor(weight / sum * max_active)`. At the default

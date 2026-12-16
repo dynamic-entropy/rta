@@ -158,9 +158,9 @@ jetstream:
     # Rucio submitter retries inside this window are deduplicated.
     # RTA_JETSTREAM_JOBS_DUPLICATES=15m
     duplicates: 15m
-    # Set this to Rucio's max_time_in_queue ceiling.
-    # RTA_JETSTREAM_JOBS_MAX_AGE=7d
-    max_age: 7d
+    # 1 day, the same value as Rucio [rta] jobs_max_age (86400s).
+    # RTA_JETSTREAM_JOBS_MAX_AGE=1d
+    max_age: 1d
   consumer:
     # The agent aborts a transfer it has not extended for ack_wait-30s,
     # which is before the server redelivers it.
@@ -179,8 +179,8 @@ jetstream:
     max_age: 7d
     # RTA_JETSTREAM_RESULTS_DUPLICATES=1h
     duplicates: 1h
-  # At least jobs.max_age plus cancel_margin. 14d is 7d of queue
-  # plus 7d of transfer time, about 300 GiB at 2s/MiB.
+  # At least jobs.max_age plus cancel_margin. 14d covers the 1d
+  # queue plus 7d of transfer time, about 300 GiB at 2s/MiB.
   # RTA_JETSTREAM_CANCEL_TTL=14d
   cancel_ttl: 14d
   # Transfer-time headroom. Shorten it for a dev cluster.

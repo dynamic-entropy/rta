@@ -83,7 +83,8 @@ func TestDefaultsMatchDesign(t *testing.T) {
 		}
 	}
 	week := Duration(7 * 24 * time.Hour)
-	if cfg.JetStream.Jobs.Duplicates != Duration(15*time.Minute) || cfg.JetStream.Jobs.MaxAge != week {
+	// Decision log #10: RTA_JOBS MaxAge is 1 day, matching Rucio [rta] jobs_max_age (86400s).
+	if cfg.JetStream.Jobs.Duplicates != Duration(15*time.Minute) || cfg.JetStream.Jobs.MaxAge != Duration(24*time.Hour) {
 		t.Fatalf("jobs: %+v", cfg.JetStream.Jobs)
 	}
 	if cfg.JetStream.Results.MaxAge != week || cfg.JetStream.Results.Duplicates != Duration(time.Hour) {
