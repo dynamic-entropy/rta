@@ -1,0 +1,736 @@
+// Copyright 2026 The rta Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package agent
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/dynamic-entropy/rta/internal/config"
+	"github.com/dynamic-entropy/rta/internal/msg"
+	"github.com/dynamic-entropy/rta/internal/queue"
+)
+
+const settleTimeout = 15 * time.Second
+
+// Supervisor pulls jobs, runs them, and settles their leases.
+//
+// Run fetches one lane until ctx is cancelled. Cancellation is the
+// SIGTERM path: the caller closes ctx when the process is asked to stop.
+// Run returns after the drain finishes. It is not safe to call Run twice.
+type Supervisor struct {
+	broker     queue.Broker
+	exec       Executor
+	lane       msg.Lane
+	agentID    string
+	maxActive  int
+	fetchBatch int
+	heartbeat  time.Duration
+	drainFor   time.Duration
+	ackWait    time.Duration
+	liveness   string
+	log        *slog.Logger
+	clk        clock
+
+	mu            sync.Mutex
+	jobs          map[*job]struct{}
+	draining      bool
+	drainDeadline time.Time
+	backoff       bool
+	err           error
+	fetchCancel   context.CancelFunc
+	loops         uint64
+
+	jobDone  chan struct{}
+	fetchCh  chan fetchResult
+	stopping chan struct{}
+	wg       sync.WaitGroup
+
+	// Test hooks. Nil in production.
+	started   chan struct{}
+	beatNote  chan struct{}
+	drainNote chan struct{}
+}
+
+type job struct {
+	del        queue.Delivery
+	transfer   *msg.TransferJob
+	n          uint64
+	cancel     context.CancelFunc
+	lastExtend time.Time
+	fenced     bool
+	aborted    bool
+	retired    bool
+}
+
+type fetchResult struct {
+	batch []queue.Delivery
+	err   error
+}
+
+// Option configures a Supervisor.
+type Option func(*Supervisor)
+
+// WithLogger sets the logger. Nil uses slog.Default.
+func WithLogger(log *slog.Logger) Option {
+	return func(s *Supervisor) {
+		if log != nil {
+			s.log = log
+		}
+	}
+}
+
+// WithLane selects the only lane this supervisor fetches.
+// The default is normal. Weighted lanes come later.
+func WithLane(lane msg.Lane) Option {
+	return func(s *Supervisor) { s.lane = lane }
+}
+
+func withClock(c clock) Option {
+	return func(s *Supervisor) {
+		if c != nil {
+			s.clk = c
+		}
+	}
+}
+
+func withStarted(ch chan struct{}) Option {
+	return func(s *Supervisor) { s.started = ch }
+}
+
+func withBeat(ch chan struct{}) Option {
+	return func(s *Supervisor) { s.beatNote = ch }
+}
+
+func withDrain(ch chan struct{}) Option {
+	return func(s *Supervisor) { s.drainNote = ch }
+}
+
+// New builds a supervisor. cfg supplies the agent id, slot cap, fetch
+// batch, heartbeat, drain timeout, liveness path, and AckWait. New checks
+// those fields. It does not re-run config.Validate; the process does that
+// before calling New. A nil broker or executor is rejected. An empty agent
+// id is filled with rta- plus random hex.
+func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) (*Supervisor, error) {
+	if broker == nil {
+		return nil, errors.New("agent: broker is nil")
+	}
+	if exec == nil {
+		return nil, errors.New("agent: executor is nil")
+	}
+	s := &Supervisor{
+		broker:     broker,
+		exec:       exec,
+		lane:       msg.LaneNormal,
+		maxActive:  cfg.Agent.MaxActive,
+		fetchBatch: cfg.Agent.FetchBatch,
+		heartbeat:  time.Duration(cfg.Agent.HeartbeatInterval),
+		drainFor:   time.Duration(cfg.Agent.DrainTimeout),
+		ackWait:    time.Duration(cfg.JetStream.Consumer.AckWait),
+		liveness:   cfg.Agent.LivenessFile,
+		log:        slog.Default(),
+		clk:        wallClock{},
+		jobs:       make(map[*job]struct{}),
+		stopping:   make(chan struct{}),
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(s)
+		}
+	}
+	if err := s.validate(cfg.Agent.ID); err != nil {
+		return nil, err
+	}
+	s.jobDone = make(chan struct{}, s.maxActive)
+	s.fetchCh = make(chan fetchResult, 1)
+	s.log = s.log.With("agent_id", s.agentID)
+	return s, nil
+}
+
+func (s *Supervisor) validate(id string) error {
+	if s.lane != msg.LaneHigh && s.lane != msg.LaneNormal && s.lane != msg.LaneLow {
+		return errors.New("agent: lane must be high, normal, or low")
+	}
+	if s.maxActive < 1 {
+		return errors.New("agent: max_active must be positive")
+	}
+	if s.fetchBatch < 1 {
+		return errors.New("agent: fetch_batch must be positive")
+	}
+	if s.heartbeat <= 0 {
+		return errors.New("agent: heartbeat interval must be positive")
+	}
+	if s.drainFor <= 0 {
+		return errors.New("agent: drain timeout must be positive")
+	}
+	if s.ackWait <= config.LeaseAbortMargin {
+		return fmt.Errorf("agent: ack_wait must be greater than %s", config.LeaseAbortMargin)
+	}
+	limit := (s.ackWait - config.LeaseAbortMargin) / 2
+	if s.heartbeat > limit {
+		return fmt.Errorf("agent: heartbeat interval %s is longer than %s", s.heartbeat, limit)
+	}
+	if s.liveness != "" && !filepath.IsAbs(s.liveness) {
+		return errors.New("agent: liveness file must be an absolute path")
+	}
+	if id == "" {
+		next, err := newAgentID()
+		if err != nil {
+			return err
+		}
+		id = next
+	}
+	if !agentIDOK(id) {
+		return errors.New("agent: id must contain only letters, digits, hyphen, and underscore")
+	}
+	s.agentID = id
+	return nil
+}
+
+func agentIDOK(id string) bool {
+	if id == "" || len(id) > 128 {
+		return false
+	}
+	for _, r := range id {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func newAgentID() (string, error) {
+	var b [4]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("agent: id: %w", err)
+	}
+	return "rta-" + hex.EncodeToString(b[:]), nil
+}
+
+// Run fetches and supervises until ctx is cancelled and the drain completes.
+// A nil ctx is rejected. A closed broker returns queue.ErrClosed after the
+// jobs already held are fenced or released.
+func (s *Supervisor) Run(ctx context.Context) error {
+	if ctx == nil {
+		return errors.New("agent: nil context")
+	}
+	if s.agentID == "" {
+		return errors.New("agent: supervisor was not constructed with New")
+	}
+	ticker := s.clk.NewTicker(s.heartbeat)
+	defer ticker.Stop()
+	var drainTimer timer
+	defer func() {
+		if drainTimer != nil {
+			drainTimer.Stop()
+		}
+	}()
+	defer func() {
+		s.cancelFetch()
+		close(s.stopping)
+		s.wg.Wait()
+	}()
+
+	s.touch(s.clk.Now())
+	if s.started != nil {
+		close(s.started)
+	}
+
+	// stop is nil once draining has begun. A closed ctx.Done would
+	// otherwise be ready on every select and the loop would spin.
+	stop := ctx.Done()
+	var (
+		fetching bool
+		drainC   <-chan time.Time
+	)
+	armDrain := func() {
+		if !s.enterDrain(s.clk.Now()) {
+			return
+		}
+		s.cancelFetch()
+		if drainTimer != nil {
+			drainTimer.Stop()
+		}
+		drainTimer = s.clk.NewTimer(s.drainFor)
+		drainC = drainTimer.C()
+	}
+	for {
+		if stop != nil && ctx.Err() != nil {
+			stop = nil
+			armDrain()
+		}
+		if s.settled(fetching) {
+			return s.takeErr()
+		}
+		if !s.isDraining() && !fetching && !s.backingOff() {
+			if n := s.fetchN(); n > 0 {
+				s.launchFetch(ctx, n)
+				fetching = true
+			}
+		}
+
+		select {
+		case <-stop:
+			stop = nil
+			armDrain()
+		case now := <-ticker.C():
+			s.touch(now)
+			s.clearBackoff()
+			s.beat(ctx, now)
+			if s.pastDrain(now) {
+				s.abortAll()
+			}
+			s.note(s.beatNote)
+		case now := <-drainC:
+			if s.pastDrain(now) || s.isDraining() {
+				s.abortAll()
+			}
+		case res := <-s.fetchCh:
+			fetching = false
+			s.handleFetch(ctx, res)
+		case <-s.jobDone:
+		}
+
+		if s.settled(fetching) {
+			return s.takeErr()
+		}
+	}
+}
+
+func (s *Supervisor) fetchN() int {
+	free := s.free()
+	if free < 1 {
+		return 0
+	}
+	if free < s.fetchBatch {
+		return free
+	}
+	return s.fetchBatch
+}
+
+func (s *Supervisor) launchFetch(ctx context.Context, n int) {
+	// The child is cancelled when Run's context ends and when drain
+	// starts, so a blocked Fetch does not sit out the drain timeout.
+	fetchCtx, cancel := context.WithCancel(ctx)
+	s.mu.Lock()
+	if s.fetchCancel != nil {
+		s.fetchCancel()
+	}
+	s.fetchCancel = cancel
+	s.mu.Unlock()
+	s.wg.Go(func() {
+		defer cancel()
+		batch, err := s.broker.Fetch(fetchCtx, s.lane, n)
+		select {
+		case s.fetchCh <- fetchResult{batch: batch, err: err}:
+		case <-s.stopping:
+		}
+	})
+}
+
+func (s *Supervisor) handleFetch(ctx context.Context, res fetchResult) {
+	for _, d := range res.batch {
+		s.startJob(ctx, d)
+	}
+	if res.err == nil || errors.Is(res.err, context.Canceled) {
+		return
+	}
+	s.log.Error("fetch", "lane", string(s.lane), "err", res.err)
+	if errors.Is(res.err, queue.ErrClosed) {
+		s.setErr(res.err)
+		s.enterDrain(s.clk.Now())
+		s.cancelFetch()
+		s.abortAll()
+		return
+	}
+	s.mu.Lock()
+	s.backoff = true
+	s.mu.Unlock()
+}
+
+func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
+	transfer := d.Job()
+	jobCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	j := &job{
+		del:        d,
+		transfer:   transfer,
+		n:          d.NumDelivered(),
+		cancel:     cancel,
+		lastExtend: s.clk.Now(),
+	}
+	s.mu.Lock()
+	s.jobs[j] = struct{}{}
+	s.mu.Unlock()
+	s.log.Info("started", "transfer_id", transfer.TransferID, "delivery", j.n)
+	s.wg.Go(func() {
+		result, err := s.exec.Execute(jobCtx, Assignment{
+			Job:      transfer,
+			Delivery: j.n,
+			AgentID:  s.agentID,
+		})
+		s.finish(ctx, j, result, err)
+	})
+}
+
+func (s *Supervisor) finish(ctx context.Context, j *job, result *msg.TransferResult, execErr error) {
+	defer s.retire(j)
+	if execErr != nil && !errors.Is(execErr, context.Canceled) {
+		s.log.Error("executor", "transfer_id", j.transfer.TransferID, "err", execErr)
+	}
+	switch {
+	case s.isFenced(j):
+		return
+	case result != nil && execErr == nil:
+		s.publishAndAck(ctx, j, result)
+	default:
+		if !s.isFenced(j) {
+			s.release(ctx, j.del)
+		}
+	}
+}
+
+func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.TransferResult) {
+	id := j.transfer.TransferID
+	if s.isFenced(j) {
+		return
+	}
+	out, err := s.prepare(j, result)
+	if err != nil {
+		s.log.Error("result", "transfer_id", id, "err", err)
+		if !s.isFenced(j) {
+			s.release(ctx, j.del)
+		}
+		return
+	}
+	settle, cancel := s.settleContext(ctx)
+	defer cancel()
+	if err := j.del.InProgress(settle); err != nil {
+		if errors.Is(err, queue.ErrLeaseLost) || errors.Is(err, queue.ErrSettled) {
+			s.fence(j, err)
+			return
+		}
+	}
+	if s.isFenced(j) {
+		return
+	}
+	if err := s.broker.PublishResult(settle, out); err != nil {
+		s.log.Error("publish result", "transfer_id", id, "err", err)
+		if !s.isFenced(j) && !errors.Is(err, queue.ErrLeaseLost) {
+			s.release(ctx, j.del)
+		}
+		return
+	}
+	if s.isFenced(j) {
+		s.log.Warn("fenced after publish", "transfer_id", id)
+		return
+	}
+	if err := j.del.Ack(settle); err != nil {
+		s.log.Error("ack", "transfer_id", id, "err", err)
+		return
+	}
+	s.log.Info("finished", "transfer_id", id, "state", string(out.State), "delivery", j.n)
+}
+
+func (s *Supervisor) prepare(j *job, result *msg.TransferResult) (*msg.TransferResult, error) {
+	if result == nil {
+		return nil, errors.New("agent: result is nil")
+	}
+	if j.n > uint64(math.MaxInt64) {
+		return nil, errors.New("agent: delivery count overflows")
+	}
+	cp := *result
+	cp.AgentID = s.agentID
+	cp.Delivery = int64(j.n)
+	return msg.NewTransferResult(&cp, sourceURLs(j.transfer))
+}
+
+func (s *Supervisor) release(ctx context.Context, d queue.Delivery) {
+	id := ""
+	if d.Job() != nil {
+		id = d.Job().TransferID
+	}
+	settle, cancel := s.settleContext(ctx)
+	defer cancel()
+	if err := d.Nak(settle, 0); err != nil {
+		s.log.Error("release", "transfer_id", id, "err", err)
+		return
+	}
+	s.log.Info("released", "transfer_id", id)
+}
+
+func (s *Supervisor) beat(ctx context.Context, now time.Time) {
+	limit := s.ackWait - config.LeaseAbortMargin
+	for _, j := range s.snapshot() {
+		s.beatOne(ctx, j, now, limit)
+	}
+}
+
+func (s *Supervisor) beatOne(ctx context.Context, j *job, now time.Time, limit time.Duration) {
+	s.mu.Lock()
+	if j.fenced || j.retired {
+		s.mu.Unlock()
+		return
+	}
+	last := j.lastExtend
+	s.mu.Unlock()
+
+	settle, cancel := s.settleContext(ctx)
+	defer cancel()
+	err := j.del.InProgress(settle)
+	if err == nil {
+		s.markExtended(j, now)
+		return
+	}
+	if errors.Is(err, queue.ErrSettled) {
+		return
+	}
+	if errors.Is(err, queue.ErrLeaseLost) || now.Sub(last) >= limit {
+		s.fence(j, err)
+	}
+}
+
+func (s *Supervisor) fence(j *job, cause error) {
+	s.mu.Lock()
+	if j.fenced || j.retired {
+		s.mu.Unlock()
+		return
+	}
+	j.fenced = true
+	cancel := j.cancel
+	id := j.transfer.TransferID
+	s.mu.Unlock()
+	s.log.Warn("lease lost", "transfer_id", id, "err", cause)
+	cancel()
+}
+
+func (s *Supervisor) abortAll() {
+	s.mu.Lock()
+	var cancel []context.CancelFunc
+	for j := range s.jobs {
+		if j.fenced || j.retired || j.aborted {
+			continue
+		}
+		j.aborted = true
+		cancel = append(cancel, j.cancel)
+	}
+	s.mu.Unlock()
+	if len(cancel) == 0 {
+		return
+	}
+	s.log.Info("drain deadline", "releases", len(cancel))
+	for _, fn := range cancel {
+		fn()
+	}
+}
+
+func (s *Supervisor) retire(j *job) {
+	s.mu.Lock()
+	j.retired = true
+	delete(s.jobs, j)
+	s.mu.Unlock()
+	select {
+	case s.jobDone <- struct{}{}:
+	case <-s.stopping:
+	}
+}
+
+func (s *Supervisor) enterDrain(now time.Time) bool {
+	s.mu.Lock()
+	if s.draining {
+		s.mu.Unlock()
+		return false
+	}
+	s.draining = true
+	s.drainDeadline = now.Add(s.drainFor)
+	s.mu.Unlock()
+	s.log.Info("draining", "timeout", s.drainFor.String())
+	s.note(s.drainNote)
+	return true
+}
+
+func (s *Supervisor) pastDrain(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.draining && !s.drainDeadline.IsZero() && !now.Before(s.drainDeadline)
+}
+
+func (s *Supervisor) isDraining() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.draining
+}
+
+func (s *Supervisor) isFenced(j *job) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return j.fenced
+}
+
+func (s *Supervisor) settled(fetching bool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.draining && len(s.jobs) == 0 && !fetching
+}
+
+func (s *Supervisor) free() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.maxActive - len(s.jobs)
+}
+
+func (s *Supervisor) backingOff() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.backoff
+}
+
+func (s *Supervisor) clearBackoff() {
+	s.mu.Lock()
+	s.backoff = false
+	s.mu.Unlock()
+}
+
+func (s *Supervisor) setErr(err error) {
+	s.mu.Lock()
+	if s.err == nil {
+		s.err = err
+	}
+	s.mu.Unlock()
+}
+
+func (s *Supervisor) takeErr() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.err
+}
+
+// settleContext is a short context for ack, nak, and heartbeat calls.
+// It is detached from ctx so a drain cancellation does not fail the
+// settle of a job that already finished.
+func (s *Supervisor) settleContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+}
+
+func (s *Supervisor) markExtended(j *job, now time.Time) {
+	s.mu.Lock()
+	if !j.fenced && !j.retired {
+		j.lastExtend = now
+	}
+	s.mu.Unlock()
+}
+
+func (s *Supervisor) snapshot() []*job {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*job, 0, len(s.jobs))
+	for j := range s.jobs {
+		out = append(out, j)
+	}
+	return out
+}
+
+func (s *Supervisor) cancelFetch() {
+	s.mu.Lock()
+	cancel := s.fetchCancel
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// note delivers one edge to a test hook. A full buffer means the test is
+// not keeping up; blocking there stalls the supervisor on purpose so the
+// signal is not dropped. Production passes a nil channel.
+func (s *Supervisor) note(ch chan struct{}) {
+	if ch == nil {
+		return
+	}
+	select {
+	case ch <- struct{}{}:
+	case <-s.stopping:
+	}
+}
+
+func (s *Supervisor) touch(now time.Time) {
+	s.mu.Lock()
+	s.loops++
+	n := s.loops
+	path := s.liveness
+	s.mu.Unlock()
+	if path == "" {
+		return
+	}
+	body := now.UTC().Format(time.RFC3339Nano) + " " + strconv.FormatUint(n, 10) + "\n"
+	if err := writeAtomic(path, []byte(body)); err != nil {
+		s.log.Error("liveness", "path", path, "err", err)
+	}
+}
+
+func writeAtomic(path string, body []byte) error {
+	dir := filepath.Dir(path)
+	f, err := os.CreateTemp(dir, ".rta-liveness-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	ok := false
+	defer func() {
+		if !ok {
+			_ = os.Remove(tmp)
+		}
+	}()
+	if _, err := f.Write(body); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	// The kubelet exec probe runs as a different user and must be able to read the file.
+	if err := os.Chmod(tmp, 0o644); err != nil { //nolint:gosec // G302: probe readers are not the file owner
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return err
+	}
+	ok = true
+	return nil
+}
+
+func sourceURLs(job *msg.TransferJob) []string {
+	if job == nil {
+		return nil
+	}
+	urls := make([]string, len(job.Sources))
+	for i := range job.Sources {
+		urls[i] = job.Sources[i].URL
+	}
+	return urls
+}

@@ -12,9 +12,11 @@ so scaling out means running more of the same process. The HTTP listener
 is an optional Prometheus `/metrics` endpoint, bound locally and off
 unless configured.
 
-Configuration is loaded from YAML and the environment. Message types
-and the queue broker are in place. The copy engine and the Rucio
-transfertool land in later changes.
+Configuration is loaded from YAML and the environment. Message types,
+the queue broker, and the supervisor are in place. The supervisor
+fetches one lane, heartbeats leases, and drains on shutdown. Each job
+runs through an executor; the copy engine is not wired in yet. The
+Rucio transfertool lands in a later change.
 
 ## Requirements
 
@@ -135,7 +137,7 @@ internal/config/      YAML and environment configuration (deploy/rta.example.yam
 internal/msg/         v1 message types and validation
 schema/v1/            JSON Schemas shared with Rucio, plus examples
 internal/queue/       Broker interface, memq fake, and queuetest
-internal/agent/       supervisor
+internal/agent/       supervisor: slots, heartbeats, fencing, drain
 internal/lanes/       weighted-fair lane scheduler
 internal/tpc/         one-transfer state machine
 internal/tpc/perfmarker/  performance-marker stream parser
