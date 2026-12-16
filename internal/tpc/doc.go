@@ -12,10 +12,27 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package tpc runs one WLCG HTTPS third-party copy: the pre- and
-// post-transfer steps, the performance-marker stream, and error
-// classification.
+// Package tpc runs one WLCG HTTPS third-party copy.
 //
-// The performance-marker parser is package perfmarker.
-// The error classifier is package classify.
+// [Engine.Copy] sends the COPY. davs and dav are rewritten to https and
+// http before the request is built. The header set is the one gfal and
+// davix send: Source or Destination, Credential: none, X-No-Delegate,
+// the bearer pair from internal/token, Overwrite, RequireChecksumVerification,
+// SciTag when one is set, and X-Number-Of-Streams when the count is
+// above one or the caller asks for the header. The request context is
+// pinned to HTTP/1.1 so a cancelled transfer closes the TCP connection
+// instead of resetting an HTTP/2 stream.
+//
+// Redirects go through internal/webdav. That client reissues COPY with
+// the same headers, refuses an http target, and stops on a loop.
+//
+// 201 and 204 are synchronous success. A 202 body is parsed by
+// internal/tpc/perfmarker. The deadline is the configured base plus
+// the per-MiB term, unless the request sets its own timeout. A gap
+// with no marker, or markers whose byte count does not move, is
+// STALLED. HTTP statuses, transport errors, marker terminal lines,
+// the deadline, and stalls are classified by internal/tpc/classify.
+//
+// Preparation and finalization (checksums, MKCOL, cleanup) are a
+// later step. This package only runs the COPY.
 package tpc
