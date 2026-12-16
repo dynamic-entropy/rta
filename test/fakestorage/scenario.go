@@ -317,6 +317,26 @@ func (s signalStep) run(q *stepCtx) (bool, error) {
 // the response until a receive, the client leaves, or the server stops.
 func Signal(ch chan<- struct{}) Step { return signalStep{ch: ch} }
 
+type waitStep struct{ ch <-chan struct{} }
+
+func (s waitStep) run(q *stepCtx) (bool, error) {
+	if s.ch == nil {
+		return true, errors.New("wait on a nil channel")
+	}
+	select {
+	case <-s.ch:
+		return false, nil
+	case <-q.r.Context().Done():
+		return true, errClientClosed
+	case <-q.srv.ctx.Done():
+		return true, errServerClosed
+	}
+}
+
+// Wait blocks the response until ch receives or is closed.
+// The client leaving or the server stopping ends the step as a close.
+func Wait(ch <-chan struct{}) Step { return waitStep{ch: ch} }
+
 type redirectStep struct{ loc string }
 
 func (s redirectStep) run(q *stepCtx) (bool, error) {

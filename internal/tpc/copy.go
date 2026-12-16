@@ -186,7 +186,20 @@ func (e *Engine) Copy(ctx context.Context, req Request) (out *Outcome, err error
 	}
 	// A close error replaces a synchronous success. A classified
 	// failure, including a marker result, already explains the COPY.
+	// A cancelled COPY is closed without reading the rest of the
+	// body. Draining it can return the TCP connection to the pool,
+	// and the TPC cancel rule is that the connection dies.
 	defer func() {
+		if resp == nil || resp.Body == nil {
+			return
+		}
+		if errors.Is(ctx.Err(), context.Canceled) {
+			_ = resp.Body.Close()
+			if err == nil && (out == nil || out.Error == nil) {
+				out, err = nil, ctx.Err()
+			}
+			return
+		}
 		derr := drain(resp)
 		if derr == nil || err != nil || (out != nil && out.Error != nil) {
 			return

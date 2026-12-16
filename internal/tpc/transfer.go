@@ -72,6 +72,14 @@ type Job struct {
 	// Log receives skip and cleanup warnings. Bearer tokens are
 	// redacted. Nil discards the log.
 	Log *slog.Logger
+	// NoteCopyStart runs immediately before the COPY request is sent.
+	// Nil skips the call. A multi-source attempt calls it once per COPY.
+	NoteCopyStart func()
+	// NoteCopySuccess runs after COPY has succeeded and before
+	// finalization. A true result means an external cancel already
+	// fired: the copy is still success, finalization is skipped, and
+	// the destination is not deleted. Nil returns false.
+	NoteCopySuccess func() bool
 }
 
 // Report is the outcome of Transfer.
@@ -138,11 +146,41 @@ func (e *Engine) Transfer(ctx context.Context, job Job) (*Report, error) {
 }
 
 func (e *Engine) strictCopy(ctx context.Context, job Job) (*Report, error) {
-	out, err := e.Copy(ctx, job.Copy)
+	out, _, err := e.copyNoted(ctx, job)
 	if err != nil {
 		return nil, err
 	}
 	return &Report{Outcome: out, Error: out.Error}, nil
+}
+
+// copyNoted sends one COPY and tells the caller when success has won
+// against a cancel that arrived as the response completed. won is true
+// only after a successful COPY whose NoteCopySuccess says the cancel
+// lost. Finalization must not run in that case: the context is already
+// cancelled, and deleting the destination would throw away a finished file.
+func (e *Engine) copyNoted(ctx context.Context, job Job) (out *Outcome, won bool, err error) {
+	if job.NoteCopyStart != nil {
+		job.NoteCopyStart()
+	}
+	out, err = e.Copy(ctx, job.Copy)
+	if err != nil || out == nil || out.Error != nil {
+		return out, false, err
+	}
+	if job.NoteCopySuccess != nil && job.NoteCopySuccess() {
+		return out, true, nil
+	}
+	return out, false, nil
+}
+
+// DeleteDestination removes a partial file after a cancelled COPY.
+// ctx must not be the cancelled transfer context. A 404 is success.
+// The destination bearer is refreshed when Tokens is set and the
+// current token will not cover the delete.
+func (e *Engine) DeleteDestination(ctx context.Context, job Job) {
+	if e == nil || e.web == nil || ctx == nil {
+		return
+	}
+	e.cleanup(ctx, job, job.Copy.DestinationToken, jobLogger(job.Log))
 }
 
 func (e *Engine) checkedCopy(ctx context.Context, job Job) (*Report, error) {
@@ -185,9 +223,12 @@ func (e *Engine) checkedCopy(ctx context.Context, job Job) (*Report, error) {
 		return rep, err
 	}
 
-	out, err := e.Copy(ctx, job.Copy)
+	out, won, err := e.copyNoted(ctx, job)
 	if err != nil {
 		return nil, err
+	}
+	if won {
+		return &Report{Outcome: out}, nil
 	}
 	if out.Error != nil {
 		return e.copyFailed(ctx, job, algo, out, log)
@@ -443,6 +484,12 @@ func absent(scope msg.Scope, phase msg.Phase, err error) (*msg.TransferError, er
 }
 
 func webErr(scope msg.Scope, phase msg.Phase, err error) (*msg.TransferError, error) {
+	// Cancellation is not a storage failure. Classifying it would
+	// publish FAILED while the supervisor still has to ack CANCELED
+	// or release the lease on shutdown.
+	if errors.Is(err, context.Canceled) {
+		return nil, err
+	}
 	if werr, ok := errors.AsType[*webdav.Error](err); ok {
 		if werr.StatusCode >= http.StatusBadRequest && werr.StatusCode <= 599 {
 			c, cerr := classify.FromHTTP(scope, phase, werr.StatusCode, clip(werr.Error()))

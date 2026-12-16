@@ -74,6 +74,11 @@ const (
 	CancelDelete
 	// CancelPurge removes a tombstone because its TTL elapsed or it was purged.
 	CancelPurge
+	// CancelResync means the watch was recreated after a disconnect or
+	// a dropped consumer. Puts that arrived while it was down are not
+	// replayed. The key is empty. Callers still holding work should
+	// IsCancelled each in-flight id, because the bucket has the truth.
+	CancelResync
 	// CancelSnapshotDone marks the end of the initial replay.
 	// It is sent after the latest value of every key that existed when
 	// the watch started, and also when the bucket was empty.

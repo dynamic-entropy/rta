@@ -102,6 +102,9 @@ type Queue struct {
 	cancelOrder []string
 	cancelRev   uint64
 	watchers    []*watcher
+	// cancelMuted drops live watch events. ResumeCancels clears it and
+	// sends CancelResync without replaying what was missed.
+	cancelMuted bool
 
 	states   map[string]*stateEntry
 	stateRev uint64

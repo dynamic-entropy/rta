@@ -92,6 +92,7 @@ func (t *TPC) Execute(ctx context.Context, a Assignment) (*msg.TransferResult, e
 
 	modes := attemptModes(a.Job.Options)
 	var last attempt
+	h := cancelHandleFrom(ctx)
 	for i := range a.Job.Sources {
 		src := a.Job.Sources[i]
 		srcTok, err := t.ensure(ctx, a.Job, src, msg.RoleSource, src.Token, need)
@@ -108,8 +109,16 @@ func (t *TPC) Execute(ctx context.Context, a Assignment) (*msg.TransferResult, e
 			if m > 0 {
 				t.log.Info("push fallback", "transfer_id", a.Job.TransferID, "source", src.URL)
 			}
-			rep, err := t.engine.Transfer(ctx, t.transferJob(a.Job, src, srcTok, destTok, mode))
+			active := t.transferJob(a.Job, src, srcTok, destTok, mode)
+			if h != nil {
+				active.NoteCopyStart = h.markCopying
+				active.NoteCopySuccess = h.commitSuccess
+			}
+			rep, err := t.engine.Transfer(ctx, active)
 			if err != nil {
+				if h != nil && h.shouldDelete(active.CleanupOnFailure) {
+					t.deletePartial(ctx, active)
+				}
 				return nil, err
 			}
 			if rep == nil {
@@ -311,6 +320,17 @@ func (t *TPC) result(a Assignment, started time.Time, last attempt) (*msg.Transf
 		Metadata:         meta,
 	}
 	return msg.NewTransferResult(out, sourceURLs(a.Job))
+}
+
+const cleanupTimeout = 30 * time.Second
+
+// deletePartial removes a destination a cancelled COPY may have created.
+// The timeout is detached from the transfer context, which is already
+// cancelled and would fail the DELETE and any token refresh.
+func (t *TPC) deletePartial(parent context.Context, job tpc.Job) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), cleanupTimeout)
+	defer cancel()
+	t.engine.DeleteDestination(ctx, job)
 }
 
 func throughput(bytes int64, elapsed time.Duration) int64 {

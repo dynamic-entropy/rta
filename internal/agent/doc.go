@@ -30,7 +30,15 @@
 // is full waits in a bounded holding queue, still heartbeated, and a
 // full queue stops the fetch. One saturated link does not hold up a
 // job for a different link. The holding queue drains by the same lane
-// weights. Cancel dispatch comes later.
+// weights.
+//
+// One watch on rta_cancel aborts an in-flight transfer by cancelling
+// its context. The id is registered before IsCancelled, so a tombstone
+// that arrives as the job is picked up cannot be missed. A cancel after
+// COPY has succeeded does not change the result: DONE is published and
+// the destination is kept. Shutdown still releases the lease and does
+// not publish CANCELED. A watch that is recreated after a disconnect
+// checks IsCancelled for every id still in flight.
 //
 // Before the copy, the supervisor compare-and-swaps rta_state to
 // ACTIVE. A fresh lease held by another owner releases the delivery

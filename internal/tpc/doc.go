@@ -21,7 +21,8 @@
 // SciTag when one is set, and X-Number-Of-Streams when the count is
 // above one or the caller asks for the header. The request context is
 // pinned to HTTP/1.1 so a cancelled transfer closes the TCP connection
-// instead of resetting an HTTP/2 stream.
+// instead of resetting an HTTP/2 stream. The body is not drained after
+// that cancel, so the connection is not returned to the pool.
 //
 // Redirects go through internal/webdav. That client reissues COPY with
 // the same headers, refuses an http target, and stops on a loop.
