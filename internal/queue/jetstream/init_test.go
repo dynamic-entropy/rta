@@ -395,7 +395,7 @@ func assertLayout(t *testing.T, js jetstream.JetStream, cfg *config.Config) {
 		t.Errorf("jobs compression %s", jobs.Config.Compression)
 	}
 
-	backoff := []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minute}
+	backoff := []time.Duration{2 * time.Minute, 5 * time.Minute, 10 * time.Minute}
 	for _, lane := range []string{"high", "normal", "low"} {
 		name := "rta-" + lane
 		info := consumerInfo(t, js, "RTA_JOBS", name)
@@ -412,12 +412,11 @@ func assertLayout(t *testing.T, js jetstream.JetStream, cfg *config.Config) {
 		if c.AckPolicy != jetstream.AckExplicitPolicy {
 			t.Errorf("%s ack %s", name, c.AckPolicy)
 		}
-		// nats-server 2.15.3 stores ack_wait as backoff[0] whenever backoff is set.
-		if c.AckWait != backoff[0] {
-			t.Errorf("%s ack wait %s, want first backoff %s", name, c.AckWait, backoff[0])
-		}
-		if time.Duration(cfg.JetStream.Consumer.AckWait) == c.AckWait {
-			t.Errorf("%s stored the config ack_wait; server 2.15 no longer rewrites it", name)
+		// nats-server 2.15.3 stores ack_wait as backoff[0]. The default
+		// schedule starts at 2m, so the stored lease equals the
+		// configured 120s ack_wait.
+		if c.AckWait != backoff[0] || c.AckWait != time.Duration(cfg.JetStream.Consumer.AckWait) {
+			t.Errorf("%s ack wait %s, config %s, first backoff %s", name, c.AckWait, cfg.JetStream.Consumer.AckWait, backoff[0])
 		}
 		if c.MaxDeliver != 5 {
 			t.Errorf("%s max deliver %d", name, c.MaxDeliver)
@@ -507,8 +506,8 @@ func assertLayout(t *testing.T, js jetstream.JetStream, cfg *config.Config) {
 		t.Errorf("rucio extra %+v", rc)
 	}
 
-	assertBucket(t, js, "rta_cancel", "cancel tombstones keyed by transfer id", 14*24*time.Hour, cfg.JetStream.Replicas)
-	assertBucket(t, js, "rta_state", "transfer state keyed by transfer id", 7*24*time.Hour, cfg.JetStream.Replicas)
+	assertBucket(t, js, "rta_cancel", "cancel tombstones keyed by transfer id", 14*24*time.Hour, cfg.JetStream.Replicas, time.Minute)
+	assertBucket(t, js, "rta_state", "transfer state keyed by transfer id", 7*24*time.Hour, cfg.JetStream.Replicas, 0)
 }
 
 func assertUnlimited(t *testing.T, name string, cfg jetstream.StreamConfig) {
@@ -519,7 +518,7 @@ func assertUnlimited(t *testing.T, name string, cfg jetstream.StreamConfig) {
 	}
 }
 
-func assertBucket(t *testing.T, js jetstream.JetStream, bucket, description string, ttl time.Duration, replicas int) {
+func assertBucket(t *testing.T, js jetstream.JetStream, bucket, description string, ttl time.Duration, replicas int, marker time.Duration) {
 	t.Helper()
 	ctx := t.Context()
 	info := streamInfo(t, js, "KV_"+bucket)
@@ -561,6 +560,9 @@ func assertBucket(t *testing.T, js jetstream.JetStream, bucket, description stri
 	if c.Compression != jetstream.NoCompression {
 		t.Errorf("%s compression %s", bucket, c.Compression)
 	}
+	if c.SubjectDeleteMarkerTTL != marker || c.AllowMsgTTL != (marker > 0) {
+		t.Errorf("%s limit marker %s allow msg ttl %v", bucket, c.SubjectDeleteMarkerTTL, c.AllowMsgTTL)
+	}
 	kv, err := js.KeyValue(ctx, bucket)
 	if err != nil {
 		t.Fatal(err)
@@ -569,9 +571,9 @@ func assertBucket(t *testing.T, js jetstream.JetStream, bucket, description stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status.Bucket() != bucket || status.TTL() != ttl || status.History() != 1 || status.BackingStore() != "JetStream" || status.IsCompressed() {
-		t.Errorf("%s status bucket %s ttl %s history %d store %s compressed %v",
-			bucket, status.Bucket(), status.TTL(), status.History(), status.BackingStore(), status.IsCompressed())
+	if status.Bucket() != bucket || status.TTL() != ttl || status.History() != 1 || status.BackingStore() != "JetStream" || status.IsCompressed() || status.LimitMarkerTTL() != marker {
+		t.Errorf("%s status bucket %s ttl %s history %d store %s compressed %v marker %s",
+			bucket, status.Bucket(), status.TTL(), status.History(), status.BackingStore(), status.IsCompressed(), status.LimitMarkerTTL())
 	}
 }
 

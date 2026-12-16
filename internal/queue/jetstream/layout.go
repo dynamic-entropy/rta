@@ -40,6 +40,13 @@ const (
 	// like a diff the next time Init reads the consumer.
 	pullMaxWaiting = 512
 
+	// cancelMarkerTTL is how long rta_cancel keeps the marker left
+	// when a tombstone expires. A non-zero LimitMarkerTTL is what
+	// makes nats-server publish that marker, which watchers see as a
+	// purge. One minute is long enough to observe and far shorter
+	// than the bucket TTL. The server rejects a marker shorter than 1s.
+	cancelMarkerTTL = time.Minute
+
 	maxVOLen = 64
 )
 
@@ -101,9 +108,10 @@ func laneConsumer(cfg *config.Config, lane string) jetstream.ConsumerConfig {
 		FilterSubject: "rta.v1.jobs." + lane + ".>",
 		DeliverPolicy: jetstream.DeliverAllPolicy,
 		AckPolicy:     jetstream.AckExplicitPolicy,
-		// Sent as configured. nats-server 2.15 rewrites AckWait to
-		// BackOff[0] when BackOff is set; diff treats that stored
-		// value as a match. See diffConsumer.
+		// Sent as configured. nats-server 2.15 stores AckWait as
+		// BackOff[0]. The default schedule starts at 2m, so that stored
+		// lease equals the 120s AckWait. diff treats either value as a
+		// match. See diffConsumer.
 		AckWait:       time.Duration(cfg.JetStream.Consumer.AckWait),
 		MaxDeliver:    cfg.JetStream.Consumer.MaxDeliver,
 		BackOff:       durations(cfg.JetStream.Consumer.BackOff),
@@ -136,7 +144,9 @@ func resultConsumer(cfg *config.Config, vo string) jetstream.ConsumerConfig {
 }
 
 func cancelBucket(cfg *config.Config) jetstream.KeyValueConfig {
-	return bucketConfig(bucketCancel, cancelDescription, time.Duration(cfg.JetStream.CancelTTL), cfg.JetStream.Replicas)
+	kv := bucketConfig(bucketCancel, cancelDescription, time.Duration(cfg.JetStream.CancelTTL), cfg.JetStream.Replicas)
+	kv.LimitMarkerTTL = cancelMarkerTTL
+	return kv
 }
 
 func stateBucket(cfg *config.Config) jetstream.KeyValueConfig {
@@ -184,25 +194,33 @@ func bucketStream(kv jetstream.KeyValueConfig) jetstream.StreamConfig {
 	if storage != jetstream.MemoryStorage {
 		storage = jetstream.FileStorage
 	}
+	allowTTL := false
+	var marker time.Duration
+	if kv.LimitMarkerTTL > 0 {
+		allowTTL = true
+		marker = kv.LimitMarkerTTL
+	}
 	return jetstream.StreamConfig{
-		Name:              "KV_" + kv.Bucket,
-		Description:       kv.Description,
-		Subjects:          []string{"$KV." + kv.Bucket + ".>"},
-		Retention:         jetstream.LimitsPolicy,
-		Discard:           jetstream.DiscardNew,
-		MaxAge:            kv.TTL,
-		Duplicates:        dup,
-		MaxMsgs:           -1,
-		MaxBytes:          maxBytes,
-		MaxMsgsPerSubject: history,
-		MaxConsumers:      -1,
-		MaxMsgSize:        maxMsg,
-		Storage:           storage,
-		Replicas:          replicas,
-		AllowRollup:       true,
-		DenyDelete:        true,
-		AllowDirect:       true,
-		Compression:       jetstream.NoCompression,
+		Name:                   "KV_" + kv.Bucket,
+		Description:            kv.Description,
+		Subjects:               []string{"$KV." + kv.Bucket + ".>"},
+		Retention:              jetstream.LimitsPolicy,
+		Discard:                jetstream.DiscardNew,
+		MaxAge:                 kv.TTL,
+		Duplicates:             dup,
+		MaxMsgs:                -1,
+		MaxBytes:               maxBytes,
+		MaxMsgsPerSubject:      history,
+		MaxConsumers:           -1,
+		MaxMsgSize:             maxMsg,
+		Storage:                storage,
+		Replicas:               replicas,
+		AllowRollup:            true,
+		DenyDelete:             true,
+		AllowDirect:            true,
+		Compression:            jetstream.NoCompression,
+		AllowMsgTTL:            allowTTL,
+		SubjectDeleteMarkerTTL: marker,
 	}
 }
 

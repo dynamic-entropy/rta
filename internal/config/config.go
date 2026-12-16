@@ -339,8 +339,9 @@ type Consumer struct {
 	// MaxDeliver is how many times a job is handed out. The default is 5.
 	MaxDeliver int `yaml:"max_deliver"`
 	// BackOff is the redelivery delay after each failed delivery. The
-	// default is 30s, 2m, 5m. The last interval repeats if MaxDeliver
-	// is longer than this list.
+	// default is 2m, 5m, 10m. The first entry equals AckWait: nats-server
+	// 2.15 stores ack_wait as that first entry, so the lease stays 120s.
+	// The last interval repeats if MaxDeliver is longer than this list.
 	BackOff []Duration `yaml:"backoff"`
 	// MaxAckPending must be at least this agent's MaxActive, and at
 	// least the fleet's combined MaxActive. The default is 10000,
@@ -409,9 +410,9 @@ func Defaults() Config {
 				AckWait:    Duration(120 * time.Second),
 				MaxDeliver: 5,
 				BackOff: []Duration{
-					Duration(30 * time.Second),
 					Duration(2 * time.Minute),
 					Duration(5 * time.Minute),
+					Duration(10 * time.Minute),
 				},
 				MaxAckPending: 10000,
 			},

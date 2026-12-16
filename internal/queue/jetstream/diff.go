@@ -68,6 +68,8 @@ func diffBucket(got, want jetstream.StreamConfig) []Diff {
 	diffs = addBool(diffs, "allow_direct", got.AllowDirect, want.AllowDirect)
 	diffs = addBool(diffs, "no_ack", got.NoAck, want.NoAck)
 	diffs = addStr(diffs, "compression", got.Compression.String(), want.Compression.String())
+	diffs = addBool(diffs, "allow_msg_ttl", got.AllowMsgTTL, want.AllowMsgTTL)
+	diffs = addDur(diffs, "limit_marker_ttl", got.SubjectDeleteMarkerTTL, want.SubjectDeleteMarkerTTL)
 	return diffs
 }
 

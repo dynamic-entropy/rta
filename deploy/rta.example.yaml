@@ -168,9 +168,11 @@ jetstream:
     ack_wait: 120s
     # RTA_JETSTREAM_CONSUMER_MAX_DELIVER=5
     max_deliver: 5
-    # The last interval repeats when max_deliver is longer than this list.
-    # RTA_JETSTREAM_CONSUMER_BACKOFF=30s,2m,5m
-    backoff: [30s, 2m, 5m]
+    # The first entry equals ack_wait. nats-server 2.15 stores ack_wait
+    # as that entry, so the lease stays 120s. The last interval repeats
+    # when max_deliver is longer than this list.
+    # RTA_JETSTREAM_CONSUMER_BACKOFF=2m,5m,10m
+    backoff: [2m, 5m, 10m]
     # At least this agent's max_active, and at least the fleet's combined cap.
     # RTA_JETSTREAM_CONSUMER_MAX_ACK_PENDING=10000
     max_ack_pending: 10000
@@ -181,6 +183,8 @@ jetstream:
     duplicates: 1h
   # At least jobs.max_age plus cancel_margin. 14d covers the 1d
   # queue plus 7d of transfer time, about 300 GiB at 2s/MiB.
+  # rta admin init also sets LimitMarkerTTL to 1m on rta_cancel so an
+  # expired tombstone is published to watchers as a purge.
   # RTA_JETSTREAM_CANCEL_TTL=14d
   cancel_ttl: 14d
   # Transfer-time headroom. Shorten it for a dev cluster.
