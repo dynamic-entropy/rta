@@ -25,6 +25,8 @@ import (
 	"time"
 
 	"github.com/dynamic-entropy/rta/internal/msg"
+	"github.com/dynamic-entropy/rta/internal/queue/memq"
+	"github.com/dynamic-entropy/rta/internal/token"
 	"github.com/dynamic-entropy/rta/test/fakestorage"
 )
 
@@ -481,6 +483,156 @@ func TestMultiSourceConcurrent(t *testing.T) {
 	if first != nil {
 		t.Fatal(first)
 	}
+}
+
+func TestFallbackRefreshBeforeFinalize(t *testing.T) {
+	body := []byte("hello rta")
+	now := time.Unix(1_700_000_000, 0)
+	oldTok := testJWT(now.Add(10*time.Second).Unix(), "old-sig")
+	newTok := testJWT(now.Add(2*time.Hour).Unix(), "new-sig")
+	var calls int
+	q := memq.New(memq.Options{})
+	t.Cleanup(func() { _ = q.Close() })
+	q.SetTokenHandler(func(_ context.Context, req *msg.TokenRequest) (*msg.TokenReply, error) {
+		calls++
+		if req.Role != msg.RoleDestination || req.MinValidSeconds != 300 {
+			t.Errorf("refresh role %s min %d", req.Role, req.MinValidSeconds)
+		}
+		return msg.NewTokenReply(newTok, now.Add(2*time.Hour).Unix())
+	})
+	client, err := token.New(q, token.Settings{
+		Margin:  300 * time.Second,
+		Timeout: time.Second,
+		Now:     func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const src2 = "https://se2.example/present"
+	srv := fakestorage.New(t,
+		fakestorage.WithDir("/dst"),
+		fakestorage.Copy("/dst/f",
+			fakestorage.Status(http.StatusInternalServerError, "first"),
+			fakestorage.Store("/dst/f", body),
+			fakestorage.Created(),
+		),
+	)
+	eng, _ := newEngine(t, quietTimeouts(), srv)
+	job := readyJob("https://se1.example/missing", srv.URL+"/dst/f", body, msg.ChecksumNone, "")
+	job.Sources = []msg.Endpoint{{URL: job.Copy.Source, Token: "t1"}, {URL: src2, Token: "t2"}}
+	job.Copy.DestinationToken = msg.Secret(oldTok)
+	job.CleanupOnFailure = false
+	job.Tokens = client
+	job.Destination = token.Subject{
+		VO: "atlas", TransferID: "job1",
+		RequestID: "11111111-1111-4111-8111-111111111111",
+		RSEID:     "22222222-2222-4222-8222-222222222222",
+		Role:      msg.RoleDestination,
+	}
+	rep := mustTransfer(t, eng, job)
+	if rep.Error != nil || rep.SourceURLUsed != src2 {
+		t.Fatalf("used %s error %v", rep.SourceURLUsed, rep.Error)
+	}
+	if calls != 1 {
+		t.Fatalf("refreshes %d", calls)
+	}
+	var heads []fakestorage.Record
+	var copies int
+	for _, rec := range srv.Requests() {
+		switch rec.Method {
+		case http.MethodHead:
+			heads = append(heads, rec)
+		case fakestorage.MethodCopy:
+			copies++
+			if !strings.Contains(rec.Header.Get("Authorization"), "old-sig") {
+				t.Fatalf("copy authorization %q", rec.Header.Get("Authorization"))
+			}
+		}
+	}
+	if copies != 2 || len(heads) != 2 {
+		t.Fatalf("copies %d heads %d in %s", copies, len(heads), requestLine(srv.Requests()))
+	}
+	final := heads[len(heads)-1].Header.Get("Authorization")
+	if !strings.Contains(final, "new-sig") || strings.Contains(final, "old-sig") {
+		t.Fatalf("final authorization %q", final)
+	}
+}
+
+func TestFallbackRefreshFailureIsTokenExpired(t *testing.T) {
+	body := []byte("hello rta")
+	now := time.Unix(1_700_000_000, 0)
+	oldTok := testJWT(now.Add(10*time.Second).Unix(), "old-sig")
+	q := memq.New(memq.Options{})
+	t.Cleanup(func() { _ = q.Close() })
+	q.SetTokenHandler(func(context.Context, *msg.TokenRequest) (*msg.TokenReply, error) {
+		return msg.NewTokenReplyError("EXPIRED", "no token")
+	})
+	client, err := token.New(q, token.Settings{
+		Margin:  300 * time.Second,
+		Timeout: time.Second,
+		Now:     func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := fakestorage.New(t,
+		fakestorage.WithDir("/dst"),
+		fakestorage.Copy("/dst/f", fakestorage.Store("/dst/f", body), fakestorage.Created()),
+	)
+	eng, _ := newEngine(t, quietTimeouts(), srv)
+	job := readyJob(srv.URL+"/src/f", srv.URL+"/dst/f", body, msg.ChecksumNone, "")
+	job.FallbackPush = true
+	job.Copy.DestinationToken = msg.Secret(oldTok)
+	job.CleanupOnFailure = true
+	job.Tokens = client
+	job.Destination = token.Subject{
+		VO: "atlas", TransferID: "job1",
+		RequestID: "11111111-1111-4111-8111-111111111111",
+		RSEID:     "22222222-2222-4222-8222-222222222222",
+		Role:      msg.RoleDestination,
+	}
+	rep, err := eng.Transfer(t.Context(), job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertTransferError(t, rep, msg.ScopeTransfer, msg.PhaseFinalization, msg.CodeTokenExpired, true, "token was too short")
+	assertNoDelete(t, srv.Requests())
+	if rep.Outcome == nil || rep.Outcome.Error != nil || rep.CopyModeUsed != msg.CopyPull {
+		t.Fatalf("outcome %+v mode %s", rep.Outcome, rep.CopyModeUsed)
+	}
+}
+
+func TestFallbackEEXISTCarriesDstFile(t *testing.T) {
+	body := []byte("already there")
+	sum := adlerHex(body)
+	const src1 = "https://se1.example/a"
+	const src2 = "https://se2.example/b"
+	srv := fakestorage.New(t,
+		fakestorage.WithDir("/dst"),
+		fakestorage.Copy("/dst/f",
+			fakestorage.Store("/dst/f", body),
+			fakestorage.Status(http.StatusPreconditionFailed, "exists"),
+		),
+	)
+	eng, _ := newEngine(t, quietTimeouts(), srv)
+	job := readyJob(src1, srv.URL+"/dst/f", body, msg.ChecksumNone, "")
+	job.Sources = []msg.Endpoint{{URL: src1, Token: "t1"}, {URL: src2, Token: "t2"}}
+	job.Copy.Overwrite = false
+	rep, err := eng.Transfer(t.Context(), job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertTransferError(t, rep, msg.ScopeDestination, msg.PhaseTransfer, msg.CodeEEXIST, false, msg.FileExistsMessage)
+	if rep.DstFile == nil || rep.DstFile.Size != int64(len(body)) || rep.DstFile.ChecksumType != "adler32" || rep.DstFile.ChecksumValue != sum {
+		t.Fatalf("dst_file %+v", rep.DstFile)
+	}
+	if rep.SourceURLUsed != src1 || rep.CopyModeUsed != msg.CopyPull {
+		t.Fatalf("used %s mode %s", rep.SourceURLUsed, rep.CopyModeUsed)
+	}
+	if n := countMethod(srv.Requests(), fakestorage.MethodCopy); n != 1 {
+		t.Fatalf("COPY count %d in %s", n, requestLine(srv.Requests()))
+	}
+	assertNoDelete(t, srv.Requests())
 }
 
 func methodSeq(recs []fakestorage.Record, methods ...string) []string {

@@ -295,16 +295,26 @@ func existReport(algo string, meta *webdav.Meta) (*Report, error) {
 func (e *Engine) copyFailed(ctx context.Context, job Job, algo string, out *Outcome, log *slog.Logger) (*Report, error) {
 	rep := &Report{Outcome: out, Error: out.Error}
 	if out.Error != nil && out.Error.Code == msg.CodeEEXIST {
-		meta, err := e.web.Stat(ctx, job.Copy.Destination, string(job.Copy.DestinationToken), algo)
-		if err == nil {
-			if dst, ok := dstFrom(algo, meta); ok {
-				rep.DstFile = dst
-			}
-		}
+		rep.DstFile = e.existingDst(ctx, job, algo)
 		return rep, nil
 	}
 	e.cleanup(ctx, job, job.Copy.DestinationToken, log)
 	return rep, nil
+}
+
+// existingDst reads the destination after EEXIST. A stat failure leaves
+// the report without dst_file, matching a destination that did not
+// return a size and a checksum.
+func (e *Engine) existingDst(ctx context.Context, job Job, algo string) *msg.DstFile {
+	meta, err := e.web.Stat(ctx, job.Copy.Destination, string(job.Copy.DestinationToken), algo)
+	if err != nil {
+		return nil
+	}
+	dst, ok := dstFrom(algo, meta)
+	if !ok {
+		return nil
+	}
+	return dst
 }
 
 func (e *Engine) finalize(ctx context.Context, job Job, mode msg.ChecksumMode, algo, sourceSum string, sourceSize int64, destToken msg.Secret, out *Outcome, log *slog.Logger) (*Report, error) {

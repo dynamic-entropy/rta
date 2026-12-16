@@ -283,7 +283,7 @@ func (e *Engine) copyWithFallback(ctx context.Context, job Job, algo string, sum
 	blamed := retarget(job.Copy.Mode, out.Error)
 	if !pushFallback(job.FallbackPush, job.Copy.Mode, blamed) {
 		e.cleanupPartial(ctx, job, blamed, log)
-		return attemptReport(job.Copy.Source, job.Copy.Mode, out, blamed), nil
+		return e.copyFailure(ctx, job, algo, out, blamed), nil
 	}
 	log.Info("pull failed; trying push")
 	e.cleanupPartial(ctx, job, blamed, log)
@@ -304,18 +304,37 @@ func (e *Engine) copyWithFallback(ctx context.Context, job Job, algo string, sum
 	}
 	blamed = retarget(msg.CopyPush, out.Error)
 	e.cleanupPartial(ctx, pushed, blamed, log)
-	return attemptReport(pushed.Copy.Source, msg.CopyPush, out, blamed), nil
+	return e.copyFailure(ctx, pushed, algo, out, blamed), nil
 }
 
 func (e *Engine) finishAttempt(ctx context.Context, job Job, algo string, sumMode msg.ChecksumMode, sourceSum string, sourceSize int64, out *Outcome, log *slog.Logger) (*Report, error) {
 	if job.StrictCopy {
 		return attemptReport(job.Copy.Source, job.Copy.Mode, out, out.Error), nil
 	}
-	rep, err := e.finalize(ctx, job, sumMode, algo, sourceSum, sourceSize, job.Copy.DestinationToken, out, log)
+	destToken, terr, err := refreshDest(ctx, job, job.Copy.DestinationToken)
+	if err != nil {
+		return nil, err
+	}
+	if terr != nil {
+		// The copy is on disk, but finalization could not be authorized.
+		// FTS leaves the file when the refresh inside the size stat fails.
+		rep := &Report{Outcome: out, Error: terr}
+		stampReport(rep, job.Copy.Source, job.Copy.Mode)
+		return rep, nil
+	}
+	rep, err := e.finalize(ctx, job, sumMode, algo, sourceSum, sourceSize, destToken, out, log)
 	if rep != nil {
 		stampReport(rep, job.Copy.Source, job.Copy.Mode)
 	}
 	return rep, err
+}
+
+func (e *Engine) copyFailure(ctx context.Context, job Job, algo string, out *Outcome, blamed *msg.TransferError) *Report {
+	rep := attemptReport(job.Copy.Source, job.Copy.Mode, out, blamed)
+	if blamed != nil && blamed.Code == msg.CodeEEXIST {
+		rep.DstFile = e.existingDst(ctx, job, algo)
+	}
+	return rep
 }
 
 func (e *Engine) cleanupPartial(ctx context.Context, job Job, err *msg.TransferError, log *slog.Logger) {
