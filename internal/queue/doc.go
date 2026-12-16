@@ -16,6 +16,7 @@
 // results, watch cancels, record transfer state, and request tokens.
 //
 // Broker is the agent's view of that bus. An in-memory implementation
-// lives in package memq, and a JetStream implementation can satisfy the
-// same interface. The shared contract is package queuetest.
+// lives in package memq. Package jetstream is the NATS JetStream
+// implementation and provisions the durable layout. The shared contract
+// is package queuetest.
 package queue

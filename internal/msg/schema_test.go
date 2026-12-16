@@ -151,6 +151,31 @@ func TestSchemaURLShapes(t *testing.T) {
 	}
 }
 
+func TestSchemaAgentIDAllowsFQDN(t *testing.T) {
+	t.Parallel()
+	sch := compileSchema(t, "transfer_result.json")
+	base := example(t, "transfer_result.json")
+	data := mutate(t, base, func(obj map[string]any) {
+		obj["agent_id"] = "rta-01.cern.ch"
+	})
+	validateInstance(t, sch, data)
+	result, err := ParseTransferResult(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.AgentID != "rta-01.cern.ch" {
+		t.Fatalf("agent id %q", result.AgentID)
+	}
+	for _, id := range []string{".rta", "rta 1", "rta*1", ""} {
+		bad := mutate(t, base, func(obj map[string]any) {
+			obj["agent_id"] = id
+		})
+		rejectInstance(t, sch, bad)
+		_, err := ParseTransferResult(bad)
+		requireValidation(t, err, "agent_id")
+	}
+}
+
 func TestSchemaAllowsUnknownProperties(t *testing.T) {
 	t.Parallel()
 	data := mutate(t, example(t, "transfer_job.json"), func(obj map[string]any) {

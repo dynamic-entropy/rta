@@ -37,7 +37,7 @@ type Env struct {
 
 	// BackOff is the automatic redelivery schedule. Index n-1 is the
 	// lease for delivery n. Nil means every automatic lease is AckWait.
-	// The design schedule is 30s, 2m, 5m.
+	// The design schedule is 2m, 5m, 10m.
 	BackOff []time.Duration
 
 	// MaxDeliver is the delivery cap the broker was configured with.

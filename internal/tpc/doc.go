@@ -17,4 +17,5 @@
 // classification.
 //
 // The performance-marker parser is package perfmarker.
+// The error classifier is package classify.
 package tpc

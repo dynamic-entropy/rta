@@ -119,8 +119,40 @@ const (
 	CodeENOSPC = "ENOSPC"
 	// CodeECANCELED is the code for a cancelled copy.
 	CodeECANCELED = "ECANCELED"
+	// CodeEIO is the code for a local I/O error and for an HTTP 5xx other than 507.
+	CodeEIO = "EIO"
+	// CodeE2BIG is the code for an argument list that is too long.
+	CodeE2BIG = "E2BIG"
+	// CodeEAGAIN is the code for a temporary resource shortage.
+	CodeEAGAIN = "EAGAIN"
+	// CodeEFAULT is the code for a bad address.
+	CodeEFAULT = "EFAULT"
+	// CodeEISDIR is the code for a path that is a directory.
+	CodeEISDIR = "EISDIR"
+	// CodeENOTDIR is the code for a path component that is not a directory.
+	CodeENOTDIR = "ENOTDIR"
+	// CodeENAMETOOLONG is the code for a file name that is too long.
+	CodeENAMETOOLONG = "ENAMETOOLONG"
+	// CodeEFBIG is the code for a file that is too large.
+	CodeEFBIG = "EFBIG"
+	// CodeEROFS is the code for a read-only file system.
+	CodeEROFS = "EROFS"
+	// CodeEPROTONOSUPPORT is the code for a protocol the peer does not support.
+	CodeEPROTONOSUPPORT = "EPROTONOSUPPORT"
+	// CodeETIMEDOUT is the code for a timeout.
+	CodeETIMEDOUT = "ETIMEDOUT"
+	// CodeECONNRESET is the code for a connection reset.
+	CodeECONNRESET = "ECONNRESET"
+	// CodeECONNREFUSED is the code for a connection that was refused.
+	CodeECONNREFUSED = "ECONNREFUSED"
 	// CodeTokenExpired means a token was too short and refresh did not fix it.
 	CodeTokenExpired = "TOKEN_EXPIRED"
+	// CodeStalled means markers stopped or made no progress.
+	CodeStalled = "STALLED"
+	// CodeLeaseLost means the broker lease was lost.
+	CodeLeaseLost = "LEASE_LOST"
+	// CodeUnknown is the code for an errno outside the classified set.
+	CodeUnknown = "EUNKNOWN"
 )
 
 // MaxErrorMessageRunes is the Rucio Request.err_msg column width.
@@ -133,25 +165,54 @@ const FileExistsMessage = "Destination file exists and overwrite is not enabled"
 
 // errnoNumber is the bracket Rucio and FTS already match for that code.
 var errnoNumber = map[string]string{
-	CodeEPERM:     "1",
-	CodeENOENT:    "2",
-	CodeEACCES:    "13",
-	CodeEEXIST:    "17",
-	CodeENOSPC:    "28",
-	CodeECANCELED: "125",
+	CodeEPERM:           "1",
+	CodeENOENT:          "2",
+	CodeEIO:             "5",
+	CodeE2BIG:           "7",
+	CodeEAGAIN:          "11",
+	CodeEACCES:          "13",
+	CodeEFAULT:          "14",
+	CodeEEXIST:          "17",
+	CodeENOTDIR:         "20",
+	CodeEISDIR:          "21",
+	CodeEFBIG:           "27",
+	CodeENOSPC:          "28",
+	CodeEROFS:           "30",
+	CodeENAMETOOLONG:    "36",
+	CodeEPROTONOSUPPORT: "93",
+	CodeECONNRESET:      "104",
+	CodeETIMEDOUT:       "110",
+	CodeECONNREFUSED:    "111",
+	CodeECANCELED:       "125",
 }
 
 // canonicalErrorText is the sentence after the bracket. A constructor may
 // append one suffix detail; the canonical sentence stays intact so the
 // finisher and suspicious-replica patterns keep matching.
 var canonicalErrorText = map[string]string{ //nolint:gosec // G101: error sentences, not credentials
-	CodeEEXIST:       FileExistsMessage,
-	CodeEACCES:       "Permission denied",
-	CodeEPERM:        "Operation not permitted",
-	CodeENOENT:       "No such file or directory",
-	CodeENOSPC:       "No space left on device",
-	CodeECANCELED:    "Operation canceled",
-	CodeTokenExpired: "token was too short",
+	CodeEEXIST:          FileExistsMessage,
+	CodeEACCES:          "Permission denied",
+	CodeEPERM:           "Operation not permitted",
+	CodeENOENT:          "No such file or directory",
+	CodeEIO:             "Input/output error",
+	CodeE2BIG:           "Argument list too long",
+	CodeEAGAIN:          "Resource temporarily unavailable",
+	CodeEFAULT:          "Bad address",
+	CodeEISDIR:          "Is a directory",
+	CodeENOTDIR:         "Not a directory",
+	CodeENAMETOOLONG:    "File name too long",
+	CodeEFBIG:           "File too large",
+	CodeENOSPC:          "No space left on device",
+	CodeEROFS:           "Read-only file system",
+	CodeEPROTONOSUPPORT: "Protocol not supported",
+	CodeECONNRESET:      "Connection reset by peer",
+	CodeECONNREFUSED:    "Connection refused",
+	CodeETIMEDOUT:       "Connection timed out",
+	CodeECANCELED:       "Operation canceled",
+	CodeTokenExpired:    "token was too short",
+	CodeStalled:         "transfer stalled",
+	CodeLeaseLost:       "lease lost",
+	CodeUnknown:         "unclassified transfer error",
 }
 
 var transferMessagePattern = regexp.MustCompile(`^(SOURCE|DESTINATION|TRANSFER) \[([0-9]+|[A-Z][A-Z0-9_]*)\] \S(.*\S)?$`)
@@ -522,7 +583,7 @@ func (r *TransferResult) Validate() error {
 	if r.Attempt < 0 {
 		return fieldErr("attempt", "must not be negative")
 	}
-	if err := validateNATSToken("agent_id", r.AgentID); err != nil {
+	if err := validateAgentID("agent_id", r.AgentID); err != nil {
 		return err
 	}
 	if r.Delivery < 0 {
