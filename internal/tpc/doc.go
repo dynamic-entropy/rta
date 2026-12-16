@@ -33,6 +33,9 @@
 // STALLED. HTTP statuses, transport errors, marker terminal lines,
 // the deadline, and stalls are classified by internal/tpc/classify.
 //
-// Preparation and finalization (checksums, MKCOL, cleanup) are a
-// later step. This package only runs the COPY.
+// [Engine.Transfer] runs the pre- and post-transfer steps around
+// [Engine.Copy]: source checksum, destination existence, parent
+// MKCOL, the size check, the destination checksum, and cleanup.
+// A checksum the server does not support is skipped. strict_copy
+// runs only the COPY.
 package tpc

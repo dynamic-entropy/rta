@@ -76,6 +76,7 @@ answers the cancelled attempt with no success line, and the retry with
 | `Stall()` | Waits until the client leaves or the server stops. |
 | `Signal(ch)` | Sends on `ch` from the handler goroutine. A full channel blocks the response. |
 | `Store(path, body)` | Puts `body` in the file store. Does not write a response. The parent collection must exist. |
+| `StoreRequest(body)` | Puts `body` at the request path. Does not write a response. The parent collection must exist. |
 
 `Success`, `Failure`, `Aborted`, `DPMSuccess`, and `DPMFailed` send 202
 themselves when the status is not written yet. Marker blocks do not:
