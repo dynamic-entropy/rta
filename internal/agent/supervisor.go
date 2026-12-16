@@ -100,6 +100,12 @@ type job struct {
 	// admitted means Execute has been entered. Drain releases every
 	// job that has not been admitted yet.
 	admitted bool
+	// owned is set after this agent CAS-claims rta_state. stateRev is
+	// that revision. stateMu keeps the claim, the heartbeat refresh,
+	// and the terminal write from interleaving.
+	owned    bool
+	stateRev uint64
+	stateMu  sync.Mutex
 }
 
 type fetchResult struct {
@@ -661,6 +667,21 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 	j.holding = false
 	s.mu.Unlock()
 
+	decision, claimErr := s.claim(jobCtx, j)
+	if claimErr != nil || decision != claimRun {
+		permit.Release()
+		s.markSettling(j)
+		if decision == claimAck && claimErr == nil {
+			s.ackQuiet(ctx, j)
+			return
+		}
+		if claimErr == nil {
+			claimErr = errNotOwner
+		}
+		s.finish(ctx, j, nil, claimErr)
+		return
+	}
+
 	s.log.Info("started", "transfer_id", j.transfer.TransferID, "delivery", j.n)
 	result, err := s.exec.Execute(jobCtx, Assignment{
 		Job:      j.transfer,
@@ -703,29 +724,31 @@ func (s *Supervisor) nudge() {
 
 func (s *Supervisor) finish(ctx context.Context, j *job, result *msg.TransferResult, execErr error) {
 	defer s.retire(j)
-	if execErr != nil && !errors.Is(execErr, context.Canceled) {
+	if execErr != nil && !errors.Is(execErr, context.Canceled) && !errors.Is(execErr, errNotOwner) {
 		s.log.Error("executor", "transfer_id", j.transfer.TransferID, "err", execErr)
 	}
-	switch {
-	case s.isFenced(j):
+	if s.isFenced(j) {
+		s.abandon(ctx, j)
 		return
-	case result != nil && execErr == nil:
-		s.publishAndAck(ctx, j, result)
-	default:
-		if !s.isFenced(j) {
-			s.release(ctx, j.del)
-		}
 	}
+	if result != nil && execErr == nil {
+		s.publishAndAck(ctx, j, result)
+		return
+	}
+	s.abandon(ctx, j)
+	s.release(ctx, j.del)
 }
 
 func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.TransferResult) {
 	id := j.transfer.TransferID
 	if s.isFenced(j) {
+		s.abandon(ctx, j)
 		return
 	}
 	out, err := s.prepare(j, result)
 	if err != nil {
 		s.log.Error("result", "transfer_id", id, "err", err)
+		s.abandon(ctx, j)
 		if !s.isFenced(j) {
 			s.release(ctx, j.del)
 		}
@@ -736,18 +759,24 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 	if err := j.del.InProgress(settle); err != nil {
 		if errors.Is(err, queue.ErrLeaseLost) || errors.Is(err, queue.ErrSettled) {
 			s.fence(j, err)
+			s.abandon(ctx, j)
 			return
 		}
 	}
 	if s.isFenced(j) {
+		s.abandon(ctx, j)
 		return
 	}
 	if err := s.broker.PublishResult(settle, out); err != nil {
 		s.log.Error("publish result", "transfer_id", id, "err", err)
+		s.abandon(ctx, j)
 		if !s.isFenced(j) && !errors.Is(err, queue.ErrLeaseLost) {
 			s.release(ctx, j.del)
 		}
 		return
+	}
+	if err := s.writeTerminal(settle, j, out.State); err != nil {
+		s.log.Error("state", "transfer_id", id, "err", err)
 	}
 	if s.isFenced(j) {
 		s.log.Warn("fenced after publish", "transfer_id", id)
@@ -758,6 +787,23 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 		return
 	}
 	s.log.Info("finished", "transfer_id", id, "state", string(out.State), "delivery", j.n)
+}
+
+// ackQuiet settles a delivery whose terminal rta_state was already
+// written. The result is not published again.
+func (s *Supervisor) ackQuiet(ctx context.Context, j *job) {
+	defer s.retire(j)
+	id := ""
+	if j.transfer != nil {
+		id = j.transfer.TransferID
+	}
+	settle, cancel := s.settleContext(ctx)
+	defer cancel()
+	if err := j.del.Ack(settle); err != nil {
+		s.log.Error("ack", "transfer_id", id, "err", err)
+		return
+	}
+	s.log.Info("finished", "transfer_id", id, "state", "duplicate", "delivery", j.n)
 }
 
 func (s *Supervisor) prepare(j *job, result *msg.TransferResult) (*msg.TransferResult, error) {
@@ -818,6 +864,7 @@ func (s *Supervisor) beatOne(ctx context.Context, j *job, now time.Time, limit t
 	err := j.del.InProgress(settle)
 	if err == nil {
 		s.markExtended(j, now)
+		s.refreshState(settle, j, now)
 		return
 	}
 	if errors.Is(err, queue.ErrSettled) {

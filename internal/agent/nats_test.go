@@ -16,6 +16,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"slices"
@@ -260,6 +261,13 @@ type jsBroker struct {
 	mu       sync.Mutex
 	order    []string
 	once     sync.Once
+	states   map[string]*jsState
+	stateRev uint64
+}
+
+type jsState struct {
+	raw []byte
+	rev uint64
 }
 
 func startJS(t *testing.T, ackWait time.Duration) *jsBroker {
@@ -328,7 +336,10 @@ func startJS(t *testing.T, ackWait time.Duration) *jsBroker {
 		ns.Shutdown()
 		t.Fatalf("consumer: %v", err)
 	}
-	return &jsBroker{ns: ns, nc: nc, js: js, cons: cons, resultsS: results, lane: msg.LaneNormal}
+	return &jsBroker{
+		ns: ns, nc: nc, js: js, cons: cons, resultsS: results, lane: msg.LaneNormal,
+		states: make(map[string]*jsState),
+	}
 }
 
 func (b *jsBroker) shutdown() {
@@ -508,16 +519,73 @@ func (b *jsBroker) WatchCancels(context.Context) (<-chan queue.CancelEvent, erro
 
 func (b *jsBroker) IsCancelled(context.Context, string) (bool, error) { return false, nil }
 
-func (b *jsBroker) GetState(context.Context, string) (queue.State, uint64, error) {
-	return queue.State{}, 0, queue.ErrNotFound
+func (b *jsBroker) GetState(ctx context.Context, id string) (queue.State, uint64, error) {
+	if err := ctx.Err(); err != nil {
+		return queue.State{}, 0, err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	entry := b.states[id]
+	if entry == nil {
+		return queue.State{}, 0, queue.ErrNotFound
+	}
+	var st queue.State
+	if err := json.Unmarshal(entry.raw, &st); err != nil {
+		return queue.State{}, 0, err
+	}
+	return st, entry.rev, nil
 }
 
-func (b *jsBroker) SetState(context.Context, string, queue.State) (uint64, error) {
-	return 0, errors.New("agent test: state is not used")
+func (b *jsBroker) SetState(ctx context.Context, id string, st queue.State) (uint64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if err := st.Validate(id); err != nil {
+		return 0, err
+	}
+	raw, err := json.Marshal(st)
+	if err != nil {
+		return 0, err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.stateRev++
+	b.states[id] = &jsState{raw: raw, rev: b.stateRev}
+	return b.stateRev, nil
 }
 
-func (b *jsBroker) CASState(context.Context, string, queue.State, uint64) (uint64, error) {
-	return 0, errors.New("agent test: state is not used")
+func (b *jsBroker) CASState(ctx context.Context, id string, st queue.State, rev uint64) (uint64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if err := st.Validate(id); err != nil {
+		return 0, err
+	}
+	raw, err := json.Marshal(st)
+	if err != nil {
+		return 0, err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	entry := b.states[id]
+	if rev == 0 {
+		if entry != nil {
+			return 0, queue.ErrConflict
+		}
+		b.stateRev++
+		b.states[id] = &jsState{raw: raw, rev: b.stateRev}
+		return b.stateRev, nil
+	}
+	if entry == nil {
+		return 0, queue.ErrNotFound
+	}
+	if entry.rev != rev {
+		return 0, queue.ErrConflict
+	}
+	b.stateRev++
+	entry.raw = raw
+	entry.rev = b.stateRev
+	return entry.rev, nil
 }
 
 func (b *jsBroker) RequestToken(context.Context, *msg.TokenRequest) (*msg.TokenReply, error) {

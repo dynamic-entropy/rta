@@ -31,4 +31,10 @@
 // full queue stops the fetch. One saturated link does not hold up a
 // job for a different link. The holding queue drains by the same lane
 // weights. Cancel dispatch comes later.
+//
+// Before the copy, the supervisor compare-and-swaps rta_state to
+// ACTIVE. A fresh lease held by another owner releases the delivery
+// instead of copying. The same heartbeat that extends the JetStream
+// lease refreshes that record. DONE or FAILED is written after the
+// result publish. TPC is the executor that runs the copy.
 package agent
