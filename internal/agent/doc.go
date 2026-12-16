@@ -12,6 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package agent supervises in-flight transfers: lane scheduling, slot
-// limits, lease heartbeats, cancel dispatch, and drain.
+// Package agent supervises in-flight transfers.
+//
+// One fetch loop pulls a single lane, bounded by max_active. Each job
+// runs on its own goroutine with its own context. One ticker heartbeats
+// every lease. A lease that cannot be extended for AckWait minus 30s is
+// fenced: the transfer is aborted and no result is published, so the
+// broker can redeliver it. Cancelling Run is the SIGTERM path. Fetching
+// stops, in-flight work may finish until drain_timeout, and whatever
+// remains is aborted and released with Nak(0).
+//
+// The result is published before the delivery is acked. Lane weights,
+// per-link caps, and cancel dispatch come later.
 package agent

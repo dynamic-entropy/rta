@@ -12,9 +12,11 @@ so scaling out means running more of the same process. The HTTP listener
 is an optional Prometheus `/metrics` endpoint, bound locally and off
 unless configured.
 
-Configuration is loaded from YAML and the environment. Message types
-and the queue broker are in place. The copy engine and the Rucio
-transfertool land in later changes.
+Configuration is loaded from YAML and the environment. Message types,
+the queue broker, and the supervisor are in place. The supervisor
+fetches one lane, heartbeats leases, and drains on shutdown. Each job
+runs through an executor; the copy engine is not wired in yet. The
+Rucio transfertool lands in a later change.
 
 ## Requirements
 
@@ -111,6 +113,7 @@ bare number of seconds. The shortest accepted duration is 1s.
 | `token.request_timeout`, `token.request_retries` | 5s, 2 |
 | `metrics.enabled`, `metrics.listen` | false, `127.0.0.1:9464` |
 | `jetstream.replicas` | 3 |
+| `jetstream.jobs.max_age` | 1d (86400s, Rucio `[rta] jobs_max_age`) |
 | `jetstream.consumer.ack_wait` | 120s |
 
 Lane slots are `floor(weight / sum * max_active)`. At the default
@@ -127,15 +130,48 @@ The example file targets the dev cluster in `deploy/dev/` (plaintext,
 user `rta`). Production enables `nats.tls` and injects the password or
 a creds file through the environment.
 
+## JetStream layout
+
+`rta admin init` creates the design layout from the loaded config:
+the `RTA_JOBS` work queue, lane consumers `rta-high`, `rta-normal`,
+and `rta-low`, the `RTA_RESULTS` stream, a `rucio-<vo>` consumer for
+each `--vo`, and the `rta_cancel` and `rta_state` buckets.
+
+```bash
+make dev-up
+rta admin init --config deploy/rta.example.yaml --vo atlas
+rta admin init --config deploy/rta.example.yaml --vo atlas   # unchanged
+```
+
+The first run creates anything that is missing. The second run does
+not write objects that already match. An existing object that differs
+is printed as a field diff and left alone unless `--apply` is set.
+`--vo` may be repeated. Without it, the results stream is still
+created and the receiver can add `rucio-<vo>` later.
+
+The dev cluster has three nodes, so the example uses
+`jetstream.replicas: 3`. A single server needs `jetstream.replicas: 1`.
+
+`RTA_JOBS` keeps a queued job for `jetstream.jobs.max_age`, default
+1 day, the same value as Rucio `[rta] jobs_max_age` (86400 seconds).
+Lane backoff is 2m, 5m, 10m. nats-server 2.15 stores a consumer's
+`ack_wait` as the first backoff interval, so the first entry is 2m
+and the stored lease matches `jetstream.consumer.ack_wait` (120s).
+The results consumer has no backoff, so its `ack_wait` is that same
+120s, and its delivery limit is unlimited so a result is not dropped
+after five tries. `rta_cancel` keeps delete markers for 1m
+(`LimitMarkerTTL`) so an expired tombstone is delivered to watchers
+as a purge.
+
 ## Layout
 
 ```
-cmd/rta/              process entrypoint (rta --version, rta config check)
+cmd/rta/              process entrypoint (rta --version, rta config check, rta admin init)
 internal/config/      YAML and environment configuration (deploy/rta.example.yaml)
 internal/msg/         v1 message types and validation
 schema/v1/            JSON Schemas shared with Rucio, plus examples
-internal/queue/       Broker interface, memq fake, and queuetest
-internal/agent/       supervisor
+internal/queue/       Broker interface, memq fake, queuetest, JetStream broker
+internal/agent/       supervisor: slots, heartbeats, fencing, drain
 internal/lanes/       weighted-fair lane scheduler
 internal/tpc/         one-transfer state machine
 internal/tpc/perfmarker/  performance-marker stream parser
@@ -154,7 +190,7 @@ deploy/dev/           3-node NATS JetStream cluster for local development
 broker the agent uses to fetch jobs, publish results, watch cancels,
 and store transfer state. `internal/queue/memq` is an in-memory broker
 whose leases expire on an injected clock. `internal/queue/queuetest`
-is the contract memq passes; the JetStream broker will run it too.
+is the contract memq and the JetStream broker both pass.
 Jobs, results, cancels, and token messages go through `msg.Encode`.
 `internal/tpc/perfmarker` parses the performance-marker stream on a
 TPC 202 response.
