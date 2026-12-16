@@ -214,6 +214,36 @@ func TestDialHostPreferenceOverridesDefault(t *testing.T) {
 	}
 }
 
+func TestIPPreferenceHostKeysAreCaseInsensitive(t *testing.T) {
+	ca := makeCA(t, "case-ca")
+	dir := t.TempDir()
+	writeHash(t, dir, "abc12345.0", ca.pem)
+	c := newClient(t, dir, func(cfg *config.Config) {
+		cfg.HTTP.IPPreference = config.IPv6
+		cfg.HTTP.IPPreferenceHosts = map[string]string{
+			"SE.Example":         config.IPv4,
+			"Other.Example:8443": config.IPv4,
+			"[2001:DB8::1]":      config.IPv4,
+		}
+	})
+	cases := []struct {
+		hostport string
+		want     string
+	}{
+		{hostport: "se.example:443", want: config.IPv4},
+		{hostport: "other.example:8443", want: config.IPv4},
+		{hostport: "[2001:db8::1]:443", want: config.IPv4},
+		{hostport: "unlisted.example:443", want: config.IPv6},
+	}
+	for _, tc := range cases {
+		t.Run(tc.hostport, func(t *testing.T) {
+			if got := c.preference(t.Context(), tc.hostport); got != tc.want {
+				t.Fatalf("preference = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestDialRequestPreferenceOverridesConfig(t *testing.T) {
 	ca := makeCA(t, "req-pref-ca")
 	dir := t.TempDir()
@@ -352,6 +382,70 @@ func TestReloadKeepsPoolWhenDirectoryIsUnreadable(t *testing.T) {
 	}
 	if err := roundTrip(t.Context(), c, srv.URL); err != nil {
 		t.Fatalf("failed reload dropped the previous pool: %v", err)
+	}
+}
+
+func TestReloadClosesIdleConnections(t *testing.T) {
+	cases := []struct {
+		name  string
+		http1 bool
+		tls12 bool
+	}{
+		{name: "http1", http1: true, tls12: true},
+		{name: "http2", http1: false, tls12: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ca1 := makeCA(t, "idle-before-"+tc.name)
+			ca2 := makeCA(t, "idle-after-"+tc.name)
+			dir := t.TempDir()
+			writeHash(t, dir, "11111111.0", ca1.pem)
+			leaf := makeLeaf(t, ca1, []net.IP{net.ParseIP("127.0.0.1")})
+			srv := startTLS(t, nil, leaf, nil, tc.tls12)
+
+			c := newClient(t, dir, func(cfg *config.Config) {
+				cfg.Limits.PerHost = 4
+			})
+			ctx := t.Context()
+			if tc.http1 {
+				ctx = WithForceHTTP1(ctx)
+			}
+			var reused []bool
+			var mu sync.Mutex
+			trip := func() error {
+				reqCtx := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+					GotConn: func(info httptrace.GotConnInfo) {
+						mu.Lock()
+						reused = append(reused, info.Reused)
+						mu.Unlock()
+					},
+				})
+				return roundTrip(reqCtx, c, srv.URL)
+			}
+			if err := trip(); err != nil {
+				t.Fatalf("first request: %v", err)
+			}
+			if err := trip(); err != nil {
+				t.Fatalf("second request: %v", err)
+			}
+			mu.Lock()
+			got := append([]bool(nil), reused...)
+			mu.Unlock()
+			if len(got) != 2 || got[0] || !got[1] {
+				t.Fatalf("before reload GotConn.Reused = %v, want [false true]", got)
+			}
+
+			if err := os.Remove(filepath.Join(dir, "11111111.0")); err != nil {
+				t.Fatal(err)
+			}
+			writeHash(t, dir, "22222222.0", ca2.pem)
+			if err := c.Reload(); err != nil {
+				t.Fatal(err)
+			}
+			if err := trip(); err == nil {
+				t.Fatal("request reused an idle connection after the CA was removed")
+			}
+		})
 	}
 }
 

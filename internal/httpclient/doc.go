@@ -24,7 +24,8 @@
 //
 // Trust anchors are the IGTF hashed directory in http.ca_path. Files
 // named hhhhhhhh.d, including symlinks to a PEM, are loaded into an
-// x509.CertPool. SIGHUP reloads the directory and swaps the pool.
+// x509.CertPool. SIGHUP reloads the directory, swaps the pool, and
+// closes idle connections so the next request uses the new roots.
 // http.append_system_roots adds the system roots. The client does not
 // use a client certificate.
 //

@@ -174,7 +174,7 @@ func New(cfg config.Config, opts ...Option) (*Client, error) {
 		maxConns:       cfg.Limits.PerHost,
 		maxIdle:        idleConns(cfg.Limits.PerHost, cfg.Agent.MaxActive),
 		ipPreference:   cfg.HTTP.IPPreference,
-		ipHosts:        cfg.HTTP.IPPreferenceHosts,
+		ipHosts:        lowerHostKeys(cfg.HTTP.IPPreferenceHosts),
 		caPath:         path,
 		systemRoots:    bool(cfg.HTTP.AppendSystemRoots),
 		sessions:       tls.NewLRUClientSessionCache(cfg.HTTP.SessionCacheSize),
@@ -261,7 +261,9 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 // Reload reads the CA directory and swaps the trust pool.
 // A failed read leaves the previous pool in place. SIGHUP calls Reload.
 // The swap is atomic: a handshake uses either the old pool or the new
-// one, never a partial mix.
+// one, never a partial mix. After a successful swap, idle connections
+// are closed so the next request handshakes with the new pool. A
+// connection that is already in a transfer stays up.
 func (c *Client) Reload() error {
 	c.reloadMu.Lock()
 	defer c.reloadMu.Unlock()
@@ -276,6 +278,7 @@ func (c *Client) Reload() error {
 		return ErrClosed
 	}
 	c.roots.Store(pool)
+	c.CloseIdleConnections()
 	return nil
 }
 
@@ -379,7 +382,8 @@ func (c *Client) preference(ctx context.Context, hostport string) string {
 }
 
 // hostPreference matches http.ip_preference_hosts. Keys are host,
-// host:port, or [ipv6]:port. The full address wins over the host.
+// host:port, or [ipv6]:port, stored in lowercase so they match the
+// host endpointOf already folded. The full address wins over the host.
 func (c *Client) hostPreference(hostport string) (string, bool) {
 	if len(c.ipHosts) == 0 {
 		return "", false
@@ -403,6 +407,21 @@ func (c *Client) hostPreference(hostport string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// lowerHostKeys folds ip_preference_hosts keys. Request hosts are
+// already lowercase, and DNS names and IP text are case-insensitive.
+// A key the config accepts, such as SE.Example, would otherwise never
+// match.
+func lowerHostKeys(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return in
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[strings.ToLower(k)] = v
+	}
+	return out
 }
 
 func (c *Client) newTransport(network string, http1 bool) *http.Transport {
