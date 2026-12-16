@@ -255,6 +255,17 @@ func TestCancelStopsBeforeTheNextSourceOrPush(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("transfer did not stop")
 	}
+	// The handler records the COPY after the client has gone. Wait
+	// for that record so a fast cancel is not counted as zero copies.
+	waitCtx, waitCancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer waitCancel()
+	closed, err := srv.WaitClosed(waitCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if closed.Method != fakestorage.MethodCopy || closed.Path != "/dst/f" {
+		t.Fatalf("closed %s %s", closed.Method, closed.Path)
+	}
 	if n := countMethod(srv.Requests(), fakestorage.MethodCopy); n != 1 {
 		t.Fatalf("COPY count %d in %s", n, requestLine(srv.Requests()))
 	}
