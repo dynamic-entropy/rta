@@ -26,6 +26,8 @@ import (
 	"go.uber.org/goleak"
 
 	"github.com/dynamic-entropy/rta/internal/config"
+	"github.com/dynamic-entropy/rta/internal/lanes"
+	"github.com/dynamic-entropy/rta/internal/msg"
 )
 
 func TestMain(m *testing.M) {
@@ -509,6 +511,101 @@ func TestDuplicateHostTakesOneSlot(t *testing.T) {
 	if k.HostInUse("h") != 0 {
 		t.Fatalf("in use %d after release", k.HostInUse("h"))
 	}
+}
+
+func TestLaneAwareDrain(t *testing.T) {
+	const capN = 100
+	floor := capN * 10 / 100
+	k := newKeyed(t, config.Limits{PerLink: capN, HoldingQueue: capN * 4})
+	holds := make([]*Permit, 0, capN)
+	for range capN {
+		p, err := k.Acquire(t.Context(), Target{Link: "a -> b", Lane: msg.LaneHigh}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		holds = append(holds, p)
+	}
+	waiters := make([]*Waiter, 0, capN*3)
+	for _, lane := range []msg.Lane{msg.LaneHigh, msg.LaneNormal, msg.LaneLow} {
+		for range capN {
+			_, w, err := k.Begin(Target{Link: "a -> b", Lane: lane}, nil)
+			if err != nil || w == nil {
+				t.Fatalf("begin %s: %v", lane, err)
+			}
+			waiters = append(waiters, w)
+		}
+	}
+	// A saturated link must not head-of-line block a different link,
+	// even when the oldest waiter on the saturated link is high and a
+	// low waiter is queued behind it.
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	other, err := k.Acquire(ctx, Target{Link: "c -> d", Lane: msg.LaneLow}, nil, nil)
+	if err != nil {
+		t.Fatalf("other link waited behind a full link: %v", err)
+	}
+	other.Release()
+
+	seen := make(map[*Waiter]struct{}, len(waiters))
+	active := [3]int{capN, 0, 0}
+	got := [3]int{}
+	for _, p := range holds {
+		lowQueued := false
+		for _, w := range waiters {
+			if _, ok := seen[w]; ok {
+				continue
+			}
+			if w.target.Lane == msg.LaneLow {
+				lowQueued = true
+				break
+			}
+		}
+		beforeLow := active[2]
+		p.Release()
+		w := newlyGranted(waiters, seen)
+		if w == nil {
+			t.Fatalf("release granted nobody at %v", active)
+		}
+		seen[w] = struct{}{}
+		idx := lanes.Index(w.target.Lane)
+		active[0]--
+		active[idx]++
+		got[idx]++
+		if lowQueued && beforeLow < floor && w.target.Lane != msg.LaneLow {
+			t.Fatalf("granted %s while low %d is below floor %d", w.target.Lane, beforeLow, floor)
+		}
+	}
+	if len(seen) != capN {
+		t.Fatalf("granted %d, want %d", len(seen), capN)
+	}
+	// 60/30/10 of 100, within ±5 percentage points (5 slots).
+	want := [3]int{60, 30, 10}
+	for i, n := range got {
+		if n < want[i]-5 || n > want[i]+5 {
+			t.Fatalf("drained %v, want %v ±5", got, want)
+		}
+	}
+	if got[2] < floor {
+		t.Fatalf("low %d below floor %d", got[2], floor)
+	}
+	for _, w := range waiters {
+		if w.granted {
+			w.permit.Release()
+		}
+	}
+}
+
+func newlyGranted(all []*Waiter, seen map[*Waiter]struct{}) *Waiter {
+	for _, w := range all {
+		if !w.granted {
+			continue
+		}
+		if _, ok := seen[w]; ok {
+			continue
+		}
+		return w
+	}
+	return nil
 }
 
 type countingLease struct {

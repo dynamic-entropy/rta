@@ -14,9 +14,9 @@ unless configured.
 
 Configuration is loaded from YAML and the environment. Message types,
 the queue broker, and the supervisor are in place. The supervisor
-fetches one lane, heartbeats leases, and drains on shutdown. Each job
-runs through an executor; the copy engine is not wired in yet. The
-Rucio transfertool lands in a later change.
+fetches the high, normal, and low lanes by a weighted-fair share,
+heartbeats leases, and drains on shutdown. Each job runs through an
+executor. The Rucio transfertool lands in a later change.
 
 ## Requirements
 
@@ -101,6 +101,7 @@ bare number of seconds. The shortest accepted duration is 1s.
 | `nats.servers` | required |
 | `agent.max_active` | 2000 |
 | `agent.lanes` high / normal / low | 60 / 30 / 10 |
+| `agent.lanes.low_floor` | 10 percent |
 | `agent.fetch_batch` | 256 |
 | `agent.heartbeat_interval` | 30s |
 | `agent.drain_timeout` | 10m |
@@ -117,7 +118,9 @@ bare number of seconds. The shortest accepted duration is 1s.
 | `jetstream.consumer.ack_wait` | 120s |
 
 Lane slots are `floor(weight / sum * max_active)`. At the default
-weights, low is guaranteed `floor(0.10 * max_active)` slots. Two
+weights, low is guaranteed `floor(0.10 * max_active)` slots, which is
+also `agent.lanes.low_floor`. Idle lanes donate their share. A full
+per-link holding queue drains by the same weights. Two
 heartbeat intervals must fit in `ack_wait` minus 30s, so a lost lease
 is aborted before the server redelivers the job. `jetstream.cancel_ttl`
 must be at least `jetstream.jobs.max_age` plus `jetstream.cancel_margin`

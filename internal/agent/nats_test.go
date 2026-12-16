@@ -17,6 +17,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -421,6 +422,27 @@ func (b *jsBroker) record(ev string) {
 	b.mu.Lock()
 	b.order = append(b.order, ev)
 	b.mu.Unlock()
+}
+
+func (b *jsBroker) Pending(ctx context.Context) (queue.LanePending, error) {
+	if err := ctx.Err(); err != nil {
+		return queue.LanePending{}, err
+	}
+	info, err := b.cons.Info(ctx)
+	if err != nil {
+		return queue.LanePending{}, err
+	}
+	n := min(info.NumPending, uint64(math.MaxInt))
+	var out queue.LanePending
+	switch b.lane {
+	case msg.LaneHigh:
+		out.High = int(n)
+	case msg.LaneLow:
+		out.Low = int(n)
+	default:
+		out.Normal = int(n)
+	}
+	return out, nil
 }
 
 func (b *jsBroker) Fetch(ctx context.Context, lane msg.Lane, limit int) ([]queue.Delivery, error) {

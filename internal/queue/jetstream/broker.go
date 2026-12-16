@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"sync"
 	"time"
@@ -258,6 +259,39 @@ func (b *Broker) Fetch(ctx context.Context, lane msg.Lane, limit int) ([]queue.D
 		return b.deliveries(lane, one)
 	}
 	return b.deliveries(lane, append(one, more...))
+}
+
+// Pending implements queue.Broker. Each lane is one ConsumerInfo, which
+// is NumPending on that durable consumer. The agent caches the result;
+// this method itself does not.
+func (b *Broker) Pending(ctx context.Context) (queue.LanePending, error) {
+	if err := ctxOK(ctx); err != nil {
+		return queue.LanePending{}, err
+	}
+	if b.isClosed() {
+		return queue.LanePending{}, queue.ErrClosed
+	}
+	var out queue.LanePending
+	for _, lane := range []msg.Lane{msg.LaneHigh, msg.LaneNormal, msg.LaneLow} {
+		ln := b.lanes[lane]
+		if ln == nil || ln.consumer == nil {
+			return queue.LanePending{}, fmt.Errorf("queue: pending %s: %w", lane, queue.ErrBadLane)
+		}
+		info, err := ln.consumer.Info(ctx)
+		if err != nil {
+			return queue.LanePending{}, fmt.Errorf("queue: pending %s: %w", lane, err)
+		}
+		n := min(info.NumPending, uint64(math.MaxInt))
+		switch lane {
+		case msg.LaneHigh:
+			out.High = int(n)
+		case msg.LaneNormal:
+			out.Normal = int(n)
+		default:
+			out.Low = int(n)
+		}
+	}
+	return out, nil
 }
 
 func (b *Broker) pull(ctx context.Context, cons natsjs.Consumer, n int, wait bool) ([]natsjs.Msg, error) {

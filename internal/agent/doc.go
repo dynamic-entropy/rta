@@ -14,17 +14,21 @@
 
 // Package agent supervises in-flight transfers.
 //
-// One fetch loop pulls a single lane, bounded by max_active. Each job
-// runs on its own goroutine with its own context. One ticker heartbeats
-// every lease. A lease that cannot be extended for AckWait minus 30s is
-// fenced: the transfer is aborted and no result is published, so the
-// broker can redeliver it. Cancelling Run is the SIGTERM path. Fetching
-// stops, in-flight work may finish until drain_timeout, and whatever
-// remains is aborted and released with Nak(0).
+// One fetch loop asks the lane scheduler which of high, normal, and low
+// to serve, then pulls up to that lane's deficit, bounded by max_active
+// and by room in the holding queue. Pending counts come from the broker
+// and are cached, so a job completion does not call ConsumerInfo. Each
+// job runs on its own goroutine with its own context. One ticker
+// heartbeats every lease. A lease that cannot be extended for AckWait
+// minus 30s is fenced: the transfer is aborted and no result is
+// published, so the broker can redeliver it. Cancelling Run is the
+// SIGTERM path. Fetching stops, in-flight work may finish until
+// drain_timeout, and whatever remains is aborted and released with Nak(0).
 //
 // The result is published before the delivery is acked. Per-host and
 // per-link caps sit in front of the transfer: a job whose host or link
 // is full waits in a bounded holding queue, still heartbeated, and a
 // full queue stops the fetch. One saturated link does not hold up a
-// job for a different link. Lane weights and cancel dispatch come later.
+// job for a different link. The holding queue drains by the same lane
+// weights. Cancel dispatch comes later.
 package agent

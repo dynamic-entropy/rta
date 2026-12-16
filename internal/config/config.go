@@ -198,9 +198,13 @@ type Lanes struct {
 	High int `yaml:"high"`
 	// Normal is the normal lane weight. The default is 30.
 	Normal int `yaml:"normal"`
-	// Low is the low lane weight. The default is 10, which is the
-	// floor(0.10 * max_active) guarantee at the default weights.
+	// Low is the low lane weight. The default is 10.
 	Low int `yaml:"low"`
+	// LowFloor is the low lane's minimum share, in percent of the
+	// capacity being shared. 10 means floor(0.10 * capacity) slots
+	// whenever low has work, even when the weight would give it less.
+	// The default is 10. Zero leaves the weight share as the only floor.
+	LowFloor int `yaml:"low_floor"`
 }
 
 // Limits are static safety caps. Rucio's throttler is the real admission
@@ -369,7 +373,7 @@ func Defaults() Config {
 			FetchBatch:        maxFetchBatch,
 			HeartbeatInterval: Duration(30 * time.Second),
 			DrainTimeout:      Duration(10 * time.Minute),
-			Lanes:             Lanes{High: 60, Normal: 30, Low: 10},
+			Lanes:             Lanes{High: 60, Normal: 30, Low: 10, LowFloor: 10},
 		},
 		Limits: Limits{
 			HoldingQueue: 2000,

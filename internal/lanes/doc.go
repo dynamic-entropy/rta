@@ -13,5 +13,13 @@
 // limitations under the License.
 
 // Package lanes assigns free transfer slots across the high, normal,
-// and low lanes with a weighted-fair, work-conserving share.
+// and low lanes.
+//
+// The share is weighted fair and work-conserving. Default weights are
+// 60/30/10. A lane with nothing waiting donates its share to the lanes
+// that have work. The lane served next is the one with the lowest
+// active/share ratio. Low is also guaranteed floor(FloorPercent/100 *
+// capacity) slots whenever it has work, which is floor(0.10 * capacity)
+// at the default, so a saturated high or normal lane cannot starve it.
+// Pick and Grant do not allocate.
 package lanes

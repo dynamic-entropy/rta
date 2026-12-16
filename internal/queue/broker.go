@@ -51,6 +51,19 @@ var (
 	ErrNoResponders = errors.New("queue: no responders")
 )
 
+// LanePending is how many jobs are waiting to be fetched in each lane.
+// It does not include deliveries a consumer already holds.
+type LanePending struct {
+	High   int
+	Normal int
+	Low    int
+}
+
+// Counts is the high, normal, and low backlog, in that order.
+func (p LanePending) Counts() [3]int {
+	return [3]int{p.High, p.Normal, p.Low}
+}
+
 // CancelOp is one step in a cancel watch.
 type CancelOp int
 
@@ -157,6 +170,13 @@ type Broker interface {
 	// ready it returns immediately with as many as are ready, up to limit,
 	// and does not wait to fill the batch.
 	Fetch(ctx context.Context, lane msg.Lane, limit int) ([]Delivery, error)
+
+	// Pending reports how many jobs are waiting to be fetched in each
+	// lane. Deliveries already handed out are not included. The snapshot
+	// can go stale the moment it returns: another consumer may take a job,
+	// or a publish may land. Callers cache it and refresh on a timer
+	// instead of asking again after every completion.
+	Pending(ctx context.Context) (LanePending, error)
 
 	// PublishResult validates result with msg.Encode and stores it. It
 	// returns after the result is durable. Publishing the same transfer

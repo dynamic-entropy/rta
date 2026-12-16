@@ -222,8 +222,25 @@ func TestMaxActiveBoundsFetch(t *testing.T) {
 	}
 }
 
-func TestSingleLane(t *testing.T) {
+func TestWeightedFetchServesEveryLane(t *testing.T) {
 	h := newMem(t, nil, Sleep{})
+	h.publish(t, testJob(t, "job-high", msg.LaneHigh))
+	h.publish(t, testJob(t, "job-normal", msg.LaneNormal))
+	h.publish(t, testJob(t, "job-low", msg.LaneLow))
+	h.waitResult(t, "job-high")
+	h.waitResult(t, "job-normal")
+	h.waitResult(t, "job-low")
+	if err := h.stop(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.q.Results()) != 3 {
+		t.Fatalf("results %+v", h.q.Results())
+	}
+	h.fetchNone(t)
+}
+
+func TestPinnedLaneLeavesTheOthers(t *testing.T) {
+	h := newMem(t, nil, Sleep{}, WithLane(msg.LaneNormal))
 	h.publish(t, testJob(t, "job-high", msg.LaneHigh))
 	h.publish(t, testJob(t, "job-normal", msg.LaneNormal))
 	h.waitResult(t, "job-normal")
@@ -238,6 +255,31 @@ func TestSingleLane(t *testing.T) {
 		t.Fatalf("high lane %s #%d", got.Job().TransferID, got.NumDelivered())
 	}
 	h.fetchNone(t)
+}
+
+func TestPendingIsNotPolledPerCompletion(t *testing.T) {
+	const jobs = 20
+	h := newMem(t, func(cfg *config.Config) {
+		cfg.Agent.MaxActive = 4
+		cfg.Agent.FetchBatch = 1
+	}, Sleep{}, withPendingEvery(2*time.Second))
+	for i := range jobs {
+		h.publish(t, testJob(t, "job-"+strconv.Itoa(i), msg.LaneNormal))
+	}
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) && len(h.q.Results()) < jobs {
+		time.Sleep(5 * time.Millisecond)
+	}
+	calls := h.trace.pending.Load()
+	if len(h.q.Results()) != jobs {
+		t.Fatalf("results %d, pending calls %d", len(h.q.Results()), calls)
+	}
+	if calls < 1 || int(calls) >= jobs {
+		t.Fatalf("pending calls %d for %d jobs", calls, jobs)
+	}
+	if err := h.stop(t); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestHeartbeatExtendsLease(t *testing.T) {
@@ -708,7 +750,7 @@ type memHarness struct {
 	err       error
 }
 
-func newMem(t *testing.T, edit func(*config.Config), exec Executor) *memHarness {
+func newMem(t *testing.T, edit func(*config.Config), exec Executor, opts ...Option) *memHarness {
 	t.Helper()
 	cfg := testConfig(t)
 	if edit != nil {
@@ -723,7 +765,9 @@ func newMem(t *testing.T, edit func(*config.Config), exec Executor) *memHarness 
 	started := make(chan struct{})
 	beats := make(chan struct{}, 8)
 	drained := make(chan struct{}, 1)
-	sup, err := New(*cfg, trace, exec, withClock(clk), withStarted(started), withBeat(beats), withDrain(drained))
+	options := []Option{withClock(clk), withStarted(started), withBeat(beats), withDrain(drained)}
+	options = append(options, opts...)
+	sup, err := New(*cfg, trace, exec, options...)
 	if err != nil {
 		t.Fatalf("new: %v", err)
 	}
@@ -880,11 +924,17 @@ type traceBroker struct {
 	failPublish atomic.Bool
 	limited     atomic.Bool
 	left        atomic.Int32
+	pending     atomic.Int32
 }
 
 func (b *traceBroker) limitOneFetch() {
 	b.left.Store(1)
 	b.limited.Store(true)
+}
+
+func (b *traceBroker) Pending(ctx context.Context) (queue.LanePending, error) {
+	b.pending.Add(1)
+	return b.Broker.Pending(ctx)
 }
 
 func (b *traceBroker) Fetch(ctx context.Context, lane msg.Lane, n int) ([]queue.Delivery, error) {

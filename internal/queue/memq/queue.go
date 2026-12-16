@@ -271,6 +271,36 @@ func (q *Queue) Fetch(ctx context.Context, lane msg.Lane, limit int) ([]queue.De
 	}
 }
 
+// Pending implements queue.Broker. A message still inside its nak delay
+// is not counted: Fetch would not hand it out yet.
+func (q *Queue) Pending(ctx context.Context) (queue.LanePending, error) {
+	if err := ctxOK(ctx); err != nil {
+		return queue.LanePending{}, err
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.closed {
+		return queue.LanePending{}, queue.ErrClosed
+	}
+	now := q.now()
+	return queue.LanePending{
+		High:   readyCount(q.fresh[msg.LaneHigh], now) + readyCount(q.retries[msg.LaneHigh], now) + readyCount(q.waiting[msg.LaneHigh], now),
+		Normal: readyCount(q.fresh[msg.LaneNormal], now) + readyCount(q.retries[msg.LaneNormal], now) + readyCount(q.waiting[msg.LaneNormal], now),
+		Low:    readyCount(q.fresh[msg.LaneLow], now) + readyCount(q.retries[msg.LaneLow], now) + readyCount(q.waiting[msg.LaneLow], now),
+	}, nil
+}
+
+func readyCount(msgs []*message, now time.Time) int {
+	n := 0
+	for _, m := range msgs {
+		if m == nil || m.acked || m.terminated || m.holder != nil || m.readyAt.After(now) {
+			continue
+		}
+		n++
+	}
+	return n
+}
+
 func (q *Queue) endWait() {
 	q.mu.Lock()
 	q.waiters--
