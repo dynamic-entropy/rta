@@ -141,7 +141,7 @@ internal/tpc/         one-transfer state machine
 internal/tpc/perfmarker/  performance-marker stream parser
 internal/webdav/      HEAD, PROPFIND, MKCOL, DELETE
 internal/httpclient/  per-endpoint transports and CA pool
-internal/token/       headers, expiry check, refresh
+internal/token/       COPY bearer headers, unverified expiry, log redaction
 internal/limits/      per-host and per-link caps
 internal/metrics/     Prometheus registry and /metrics
 test/fakestorage/     scriptable third-party-copy server

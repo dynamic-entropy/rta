@@ -21,31 +21,32 @@ import (
 	"strconv"
 )
 
-// redactedToken is the only form of a bearer token that formatting, slog,
-// and encoding/json will emit. The raw token is written only by Encode.
-const redactedToken = "[redacted]"
+// Redacted is the only token text that formatting, slog, and
+// encoding/json emit. Encode is the path that writes the raw token.
+// internal/token uses the same placeholder when it scrubs a raw string.
+const Redacted = "[redacted]"
 
 // Secret is a bearer token. Every default encoding and log path prints
 // [redacted]. Encode copies the raw value into a private wire struct.
 type Secret string
 
 // String returns [redacted].
-func (s Secret) String() string { return redactedToken }
+func (s Secret) String() string { return Redacted }
 
 // GoString returns [redacted].
-func (s Secret) GoString() string { return redactedToken }
+func (s Secret) GoString() string { return Redacted }
 
 // Format returns [redacted] for every verb.
 func (s Secret) Format(f fmt.State, _ rune) {
-	_, _ = fmt.Fprint(f, redactedToken)
+	_, _ = fmt.Fprint(f, Redacted)
 }
 
 // LogValue returns [redacted].
-func (s Secret) LogValue() slog.Value { return slog.StringValue(redactedToken) }
+func (s Secret) LogValue() slog.Value { return slog.StringValue(Redacted) }
 
 // MarshalJSON returns the JSON string "[redacted]". It never emits the token.
 func (s Secret) MarshalJSON() ([]byte, error) {
-	return []byte(`"` + redactedToken + `"`), nil
+	return []byte(`"` + Redacted + `"`), nil
 }
 
 // UnmarshalJSON loads a wire token. Parse is the supported decoder.
@@ -80,12 +81,12 @@ func (e Endpoint) LogValue() slog.Value {
 		slog.String("url", e.URL),
 		slog.String("rse", e.RSE),
 		slog.String("rse_id", e.RSEID),
-		slog.String("token", redactedToken),
+		slog.String("token", Redacted),
 	)
 }
 
 func (e Endpoint) redacted() string {
-	return "{url:" + e.URL + " rse:" + e.RSE + " rse_id:" + e.RSEID + " token:" + redactedToken + "}"
+	return "{url:" + e.URL + " rse:" + e.RSE + " rse_id:" + e.RSEID + " token:" + Redacted + "}"
 }
 
 // String redacts the bearer token.
@@ -104,7 +105,7 @@ func (r TokenReply) LogValue() slog.Value {
 	attrs := []slog.Attr{
 		slog.Int("v", r.Version),
 		slog.Int64("exp", r.Exp),
-		slog.String("token", redactedToken),
+		slog.String("token", Redacted),
 	}
 	if r.Error != nil {
 		attrs = append(attrs, slog.String("error_code", r.Error.Code))
@@ -114,9 +115,9 @@ func (r TokenReply) LogValue() slog.Value {
 
 func (r TokenReply) redacted() string {
 	if r.Error != nil {
-		return "{v:" + itoa(r.Version) + " error:" + r.Error.Code + " token:" + redactedToken + "}"
+		return "{v:" + itoa(r.Version) + " error:" + r.Error.Code + " token:" + Redacted + "}"
 	}
-	return "{v:" + itoa(r.Version) + " exp:" + i64toa(r.Exp) + " token:" + redactedToken + "}"
+	return "{v:" + itoa(r.Version) + " exp:" + i64toa(r.Exp) + " token:" + Redacted + "}"
 }
 
 func itoa(n int) string { return i64toa(int64(n)) }
