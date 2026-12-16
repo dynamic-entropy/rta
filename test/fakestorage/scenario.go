@@ -432,3 +432,26 @@ func Store(path string, body []byte) Step {
 	}
 	return storeStep{path: path, body: append([]byte{}, body...)}
 }
+
+type storeRequestStep struct {
+	body []byte
+}
+
+func (s storeRequestStep) run(q *stepCtx) (bool, error) {
+	p := "/"
+	if q.r.URL != nil && q.r.URL.Path != "" {
+		p = q.r.URL.Path
+	}
+	_, err := q.srv.files.put(p, s.body)
+	return false, err
+}
+
+// StoreRequest saves body at the request path and does not write a
+// response. The parent collection must already exist. Concurrent
+// copies to different paths can share one looping scenario.
+func StoreRequest(body []byte) Step {
+	if body == nil {
+		body = []byte{}
+	}
+	return storeRequestStep{body: append([]byte{}, body...)}
+}
