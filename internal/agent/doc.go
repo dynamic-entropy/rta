@@ -22,6 +22,9 @@
 // stops, in-flight work may finish until drain_timeout, and whatever
 // remains is aborted and released with Nak(0).
 //
-// The result is published before the delivery is acked. Lane weights,
-// per-link caps, and cancel dispatch come later.
+// The result is published before the delivery is acked. Per-host and
+// per-link caps sit in front of the transfer: a job whose host or link
+// is full waits in a bounded holding queue, still heartbeated, and a
+// full queue stops the fetch. One saturated link does not hold up a
+// job for a different link. Lane weights and cancel dispatch come later.
 package agent

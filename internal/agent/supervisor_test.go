@@ -466,6 +466,124 @@ func TestHandoffOnDrainDeadline(t *testing.T) {
 	}
 }
 
+func TestHeldJobKeepsLease(t *testing.T) {
+	hold := newHold(true)
+	h := newMem(t, func(cfg *config.Config) {
+		cfg.Limits.PerLink = 1
+		cfg.Limits.HoldingQueue = 4
+		cfg.Agent.FetchBatch = 1
+	}, hold)
+	h.publish(t, testJob(t, "job-run", msg.LaneNormal))
+	if got := hold.waitStart(t); got != "job-run" {
+		t.Fatalf("started %s", got)
+	}
+	h.publish(t, testJob(t, "job-wait", msg.LaneNormal))
+	waitCond(t, func() bool { return h.sup.limits.Waiting() == 1 })
+	select {
+	case id := <-hold.started:
+		t.Fatalf("held job %s entered the executor", id)
+	case <-time.After(150 * time.Millisecond):
+	}
+	h.advance(t, h.heartbeat)
+	h.advance(t, h.heartbeat)
+	oks := 0
+	for _, ev := range h.trace.events() {
+		if ev == "heartbeat-ok:job-wait" {
+			oks++
+		}
+	}
+	if oks < 2 {
+		t.Fatalf("held heartbeats %d, events %v", oks, h.trace.events())
+	}
+	hold.release <- struct{}{}
+	if got := hold.waitStart(t); got != "job-wait" {
+		t.Fatalf("after the slot freed, started %s", got)
+	}
+	close(hold.release)
+}
+
+func TestSaturatedLinkDoesNotBlockOtherLink(t *testing.T) {
+	hold := newHold(true)
+	h := newMem(t, func(cfg *config.Config) {
+		cfg.Limits.PerLink = 1
+		cfg.Limits.HoldingQueue = 4
+		cfg.Agent.MaxActive = 4
+		cfg.Agent.FetchBatch = 1
+	}, hold)
+	h.publish(t, testJob(t, "job-a", msg.LaneNormal))
+	if got := hold.waitStart(t); got != "job-a" {
+		t.Fatalf("started %s", got)
+	}
+	h.publish(t, testJob(t, "job-a2", msg.LaneNormal))
+	waitCond(t, func() bool { return h.sup.limits.Waiting() == 1 })
+	h.publish(t, testJobAt(t, "job-b", msg.LaneNormal, "davs://se3.example/atlas/file", "davs://se4.example/atlas/file"))
+	if got := hold.waitStart(t); got != "job-b" {
+		t.Fatalf("started %s, want job-b ahead of the saturated link", got)
+	}
+	select {
+	case id := <-hold.started:
+		t.Fatalf("started %s while link A was still full", id)
+	case <-time.After(150 * time.Millisecond):
+	}
+	close(hold.release)
+}
+
+func TestFullHoldingQueueStopsFetch(t *testing.T) {
+	hold := newHold(false)
+	h := newMem(t, func(cfg *config.Config) {
+		cfg.Limits.PerLink = 1
+		cfg.Limits.HoldingQueue = 1
+		cfg.Agent.MaxActive = 4
+		cfg.Agent.FetchBatch = 8
+		cfg.Agent.DrainTimeout = config.Duration(time.Minute)
+	}, hold)
+	h.publish(t, testJob(t, "job-a", msg.LaneNormal))
+	if got := hold.waitStart(t); got != "job-a" {
+		t.Fatalf("started %s", got)
+	}
+	h.publish(t, testJob(t, "job-a2", msg.LaneNormal))
+	waitCond(t, func() bool { return h.sup.limits.Full() })
+	h.publish(t, testJob(t, "job-a3", msg.LaneNormal))
+	// Two ticks force the fetch loop to run again after the publish.
+	h.advance(t, h.heartbeat)
+	h.advance(t, h.heartbeat)
+	time.Sleep(150 * time.Millisecond)
+	h.sup.mu.Lock()
+	n := len(h.sup.jobs)
+	h.sup.mu.Unlock()
+	if n != 2 {
+		t.Fatalf("in flight %d, want 2 while the holding queue is full", n)
+	}
+	if err := h.finish(t); err != nil {
+		t.Fatal(err)
+	}
+	var third queue.Delivery
+	for range 3 {
+		got := h.fetch(t, msg.LaneNormal)
+		if got.Job().TransferID == "job-a3" {
+			third = got
+		}
+	}
+	if third == nil || third.NumDelivered() != 1 {
+		if third == nil {
+			t.Fatal("job-a3 was not left on the broker")
+		}
+		t.Fatalf("job-a3 delivery %d, want 1", third.NumDelivered())
+	}
+}
+
+func waitCond(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("condition not met")
+}
+
 type holdExec struct {
 	started  chan string
 	canceled chan string
@@ -859,6 +977,14 @@ func testConfig(t *testing.T) *config.Config {
 	cfg.Agent.LivenessFile = filepath.Join(t.TempDir(), "live")
 	cfg.JetStream.Consumer.AckWait = config.Duration(120 * time.Second)
 	return &cfg
+}
+
+func testJobAt(t *testing.T, id string, lane msg.Lane, src, dst string) *msg.TransferJob {
+	t.Helper()
+	job := testJob(t, id, lane)
+	job.Sources[0].URL = src
+	job.Destination.URL = dst
+	return job
 }
 
 func testJob(t *testing.T, id string, lane msg.Lane) *msg.TransferJob {

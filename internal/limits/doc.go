@@ -12,6 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package limits enforces static per-host and per-link concurrency caps
-// and the local holding queue for jobs waiting on a full link.
+// Package limits enforces the static per-host and per-link caps.
+//
+// Rucio's throttler is the real admission control. These caps are a
+// local safety net: one semaphore per endpoint authority and one per
+// source/destination link, both taken from config. A job that fits
+// runs immediately. A job whose host or link is full waits in one
+// bounded holding queue, and Beat keeps extending its lease so the
+// broker does not redeliver it. The job is not NAK'd; a NAK would burn
+// a delivery count.
+//
+// The queue is not a single FIFO. A waiter is granted when its own
+// host and link have a free slot, even if an older waiter for a
+// saturated link is still queued. When the queue is at its bound,
+// Acquire returns ErrFull for a job that would have to wait, and Full
+// is how the fetch loop stops pulling. A job that fits is still
+// admitted, so a full queue of one link does not block a transfer on
+// another.
 package limits

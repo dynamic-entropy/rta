@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/dynamic-entropy/rta/internal/config"
+	"github.com/dynamic-entropy/rta/internal/limits"
 	"github.com/dynamic-entropy/rta/internal/msg"
 	"github.com/dynamic-entropy/rta/internal/queue"
 )
@@ -53,6 +54,7 @@ type Supervisor struct {
 	liveness   string
 	log        *slog.Logger
 	clk        clock
+	limits     *limits.Keyed
 
 	mu            sync.Mutex
 	jobs          map[*job]struct{}
@@ -65,6 +67,7 @@ type Supervisor struct {
 
 	jobDone  chan struct{}
 	fetchCh  chan fetchResult
+	wake     chan struct{}
 	stopping chan struct{}
 	wg       sync.WaitGroup
 
@@ -83,6 +86,14 @@ type job struct {
 	fenced     bool
 	aborted    bool
 	retired    bool
+	// holding means the job is in the limits queue, so it does not take
+	// a max_active slot. settling means the transfer has finished and
+	// the slot can be reused while the result is published.
+	holding  bool
+	settling bool
+	// admitted means Execute has been entered. Drain releases every
+	// job that has not been admitted yet.
+	admitted bool
 }
 
 type fetchResult struct {
@@ -163,8 +174,18 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 	if err := s.validate(cfg.Agent.ID); err != nil {
 		return nil, err
 	}
-	s.jobDone = make(chan struct{}, s.maxActive)
+	lim, err := limits.New(cfg.Limits)
+	if err != nil {
+		return nil, err
+	}
+	s.limits = lim
+	buf := s.maxActive
+	if hq := cfg.Limits.HoldingQueue; hq > 0 && buf <= math.MaxInt-hq {
+		buf += hq
+	}
+	s.jobDone = make(chan struct{}, buf)
 	s.fetchCh = make(chan fetchResult, 1)
+	s.wake = make(chan struct{}, 1)
 	s.log = s.log.With("agent_id", s.agentID)
 	return s, nil
 }
@@ -316,6 +337,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 			fetching = false
 			s.handleFetch(ctx, res)
 		case <-s.jobDone:
+		case <-s.wake:
 		}
 
 		if s.settled(fetching) {
@@ -325,7 +347,20 @@ func (s *Supervisor) Run(ctx context.Context) error {
 }
 
 func (s *Supervisor) fetchN() int {
+	// A full holding queue is backpressure. Pull at most the vacant
+	// queue slots as well, so one batch cannot park jobs past the bound.
+	// Jobs already pulled for a link that still has room are admitted
+	// without a queue slot. One saturated link does not by itself stop
+	// the fetch; only a full queue does.
 	free := s.free()
+	if s.limits != nil {
+		if s.limits.Full() {
+			return 0
+		}
+		if v := s.limits.Vacant(); v < free {
+			free = v
+		}
+	}
 	if free < 1 {
 		return 0
 	}
@@ -377,6 +412,16 @@ func (s *Supervisor) handleFetch(ctx context.Context, res fetchResult) {
 
 func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 	transfer := d.Job()
+	if transfer == nil {
+		s.release(ctx, d)
+		return
+	}
+	target, err := limits.TargetFromJob(transfer)
+	if err != nil {
+		s.log.Error("limits", "transfer_id", transfer.TransferID, "err", err)
+		s.release(ctx, d)
+		return
+	}
 	jobCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	j := &job{
 		del:        d,
@@ -388,15 +433,113 @@ func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 	s.mu.Lock()
 	s.jobs[j] = struct{}{}
 	s.mu.Unlock()
-	s.log.Info("started", "transfer_id", transfer.TransferID, "delivery", j.n)
-	s.wg.Go(func() {
-		result, err := s.exec.Execute(jobCtx, Assignment{
-			Job:      transfer,
-			Delivery: j.n,
-			AgentID:  s.agentID,
-		})
-		s.finish(ctx, j, result, err)
+
+	// Begin on this goroutine, which is the fetch loop, so the queue
+	// length is visible before the next pull. The wait itself runs on
+	// the job goroutine and does not block the loop.
+	permit, waiter, err := s.limits.Begin(target, gateLease{s: s, j: j})
+	if err != nil {
+		s.wg.Go(func() { s.runWhenFull(ctx, jobCtx, j, target, err) })
+		return
+	}
+	if waiter != nil {
+		s.markHolding(j, target)
+		s.wg.Go(func() { s.runQueued(ctx, jobCtx, j, waiter) })
+		return
+	}
+	s.wg.Go(func() { s.runWithPermit(ctx, jobCtx, j, permit) })
+}
+
+// runWhenFull retries once the holding queue can take the job. The
+// job was already pulled, so it is not NAK'd for ErrFull. Any other
+// Begin error settles the delivery.
+func (s *Supervisor) runWhenFull(ctx, jobCtx context.Context, j *job, target limits.Target, err error) {
+	if !errors.Is(err, limits.ErrFull) {
+		s.finish(ctx, j, nil, err)
+		return
+	}
+	for {
+		if waitErr := s.limits.Room(jobCtx); waitErr != nil {
+			s.finish(ctx, j, nil, waitErr)
+			return
+		}
+		permit, waiter, beginErr := s.limits.Begin(target, gateLease{s: s, j: j})
+		if errors.Is(beginErr, limits.ErrFull) {
+			continue
+		}
+		if beginErr != nil {
+			s.finish(ctx, j, nil, beginErr)
+			return
+		}
+		if waiter != nil {
+			s.markHolding(j, target)
+			s.runQueued(ctx, jobCtx, j, waiter)
+			return
+		}
+		s.runWithPermit(ctx, jobCtx, j, permit)
+		return
+	}
+}
+
+func (s *Supervisor) runQueued(ctx, jobCtx context.Context, j *job, waiter *limits.Waiter) {
+	permit, err := s.limits.Wait(jobCtx, waiter)
+	if err != nil {
+		s.finish(ctx, j, nil, err)
+		return
+	}
+	s.runWithPermit(ctx, jobCtx, j, permit)
+}
+
+func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *limits.Permit) {
+	s.mu.Lock()
+	if s.draining || j.fenced || j.aborted {
+		s.mu.Unlock()
+		permit.Release()
+		s.finish(ctx, j, nil, context.Canceled)
+		return
+	}
+	j.admitted = true
+	j.holding = false
+	s.mu.Unlock()
+
+	s.log.Info("started", "transfer_id", j.transfer.TransferID, "delivery", j.n)
+	result, err := s.exec.Execute(jobCtx, Assignment{
+		Job:      j.transfer,
+		Delivery: j.n,
+		AgentID:  s.agentID,
 	})
+	// Drop the max_active count before the link slot is returned, so a
+	// promoted waiter can run without stacking on this job's publish.
+	s.markSettling(j)
+	permit.Release()
+	s.finish(ctx, j, result, err)
+}
+
+func (s *Supervisor) markHolding(j *job, target limits.Target) {
+	s.mu.Lock()
+	hold := !j.retired && !j.fenced && !j.aborted && !s.draining
+	if hold {
+		j.holding = true
+	}
+	s.mu.Unlock()
+	if !hold {
+		return
+	}
+	s.log.Info("holding", "transfer_id", j.transfer.TransferID, "link", target.Link)
+	s.nudge()
+}
+
+func (s *Supervisor) markSettling(j *job) {
+	s.mu.Lock()
+	j.settling = true
+	s.mu.Unlock()
+}
+
+func (s *Supervisor) nudge() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
 }
 
 func (s *Supervisor) finish(ctx context.Context, j *job, result *msg.TransferResult, execErr error) {
@@ -487,7 +630,17 @@ func (s *Supervisor) release(ctx context.Context, d queue.Delivery) {
 
 func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 	limit := s.ackWait - config.LeaseAbortMargin
+	// Queued jobs are heartbeated by the gate, from this same tick.
+	// Running jobs are walked below. A lost lease fences that job.
+	if s.limits != nil {
+		if err := s.limits.Beat(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("holding heartbeat", "err", err)
+		}
+	}
 	for _, j := range s.snapshot() {
+		if s.isHolding(j) {
+			continue
+		}
 		s.beatOne(ctx, j, now, limit)
 	}
 }
@@ -572,7 +725,27 @@ func (s *Supervisor) enterDrain(now time.Time) bool {
 	s.mu.Unlock()
 	s.log.Info("draining", "timeout", s.drainFor.String())
 	s.note(s.drainNote)
+	s.releaseWaiting()
 	return true
+}
+
+// releaseWaiting cancels jobs that have not entered Execute. They are
+// NAK'd so another agent can take them. Transfers already running keep
+// going until the drain deadline.
+func (s *Supervisor) releaseWaiting() {
+	s.mu.Lock()
+	var cancel []context.CancelFunc
+	for j := range s.jobs {
+		if j.admitted || j.fenced || j.retired || j.aborted {
+			continue
+		}
+		j.aborted = true
+		cancel = append(cancel, j.cancel)
+	}
+	s.mu.Unlock()
+	for _, fn := range cancel {
+		fn()
+	}
 }
 
 func (s *Supervisor) pastDrain(now time.Time) bool {
@@ -602,7 +775,23 @@ func (s *Supervisor) settled(fetching bool) bool {
 func (s *Supervisor) free() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.maxActive - len(s.jobs)
+	n := 0
+	for j := range s.jobs {
+		if j.holding || j.settling {
+			continue
+		}
+		n++
+	}
+	if n >= s.maxActive {
+		return 0
+	}
+	return s.maxActive - n
+}
+
+func (s *Supervisor) isHolding(j *job) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return j.holding
 }
 
 func (s *Supervisor) backingOff() bool {
@@ -725,6 +914,18 @@ func writeAtomic(path string, body []byte) error {
 	}
 	ok = true
 	return nil
+}
+
+// gateLease is the holding-queue heartbeat. Beat calls it from the
+// supervisor's one ticker, and beatOne fences a lease it cannot extend.
+type gateLease struct {
+	s *Supervisor
+	j *job
+}
+
+func (l gateLease) Heartbeat(ctx context.Context) error {
+	l.s.beatOne(ctx, l.j, l.s.clk.Now(), l.s.ackWait-config.LeaseAbortMargin)
+	return ctx.Err()
 }
 
 func sourceURLs(job *msg.TransferJob) []string {
