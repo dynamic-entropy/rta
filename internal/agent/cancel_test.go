@@ -15,8 +15,11 @@
 package agent
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -186,6 +189,95 @@ func TestCancelAfterCopySuccessPublishesDone(t *testing.T) {
 	if deletes := countMethod(srv.Requests(), http.MethodDelete); deletes != 0 {
 		t.Fatalf("success deleted the destination: %s", methods(srv.Requests()))
 	}
+}
+
+func TestCancelAfterSuccessfulResponsePublishesDone(t *testing.T) {
+	body := []byte("0123456789")
+	tests := []struct {
+		name  string
+		steps []fakestorage.Step
+	}{
+		{name: "created", steps: []fakestorage.Step{fakestorage.Store("/dst/f", body), fakestorage.Created()}},
+		{name: "marker success", steps: []fakestorage.Step{
+			fakestorage.Store("/dst/f", body),
+			fakestorage.Accepted(),
+			fakestorage.Markers(0, fakestorage.Marker{Bytes: int64(len(body)), Remote: "tcp:192.0.2.10:8443"}),
+			fakestorage.Success(),
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakestorage.New(t, fakestorage.TLS(),
+				fakestorage.WithDir("/dst"),
+				fakestorage.Copy("/dst/f", tt.steps...),
+			)
+			cfg := testConfig(t)
+			q := memq.New(memq.Options{AckWait: time.Duration(cfg.JetStream.Consumer.AckWait)})
+			job := cancelJob(t, "job-success-wins-"+strings.ReplaceAll(tt.name, " ", "-"), srv.URL+"/src/f", srv.URL+"/dst/f", body)
+			job.Options.CleanupOnFailure = true
+			doer := cancelOnCopySuccess{inner: srv.Client}
+
+			run := startAgent(t, cfg, newTPC(t, q, doer, cfg), q)
+			run.publish(t, job)
+			got := run.waitResults(t, 1)[0]
+			if got.State != msg.StatusDone || got.Error != nil || got.Delivery != 1 {
+				t.Fatalf("result %+v err %+v", got, got.Error)
+			}
+			if extra := run.waitQuiet(t); extra {
+				t.Fatalf("extra result %+v", run.q.Results())
+			}
+			if st := run.state(t, job.TransferID); st.State != stateDone {
+				t.Fatalf("state %+v", st)
+			}
+			if deletes := countMethod(srv.Requests(), http.MethodDelete); deletes != 0 {
+				t.Fatalf("completed destination was deleted: %s", methods(srv.Requests()))
+			}
+		})
+	}
+}
+
+// cancelOnCopySuccess fires the in-flight cancel once the COPY response
+// is already a success. That is the gap between the server finishing
+// and Copy returning: success has to win, including the destination.
+type cancelOnCopySuccess struct {
+	inner interface {
+		Do(*http.Request) (*http.Response, error)
+	}
+}
+
+func (c cancelOnCopySuccess) Do(req *http.Request) (*http.Response, error) {
+	resp, err := c.inner.Do(req)
+	if err != nil || resp == nil || !strings.EqualFold(req.Method, "COPY") {
+		return resp, err
+	}
+	h := cancelHandleFrom(req.Context())
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
+		if h != nil {
+			h.requestExternalCancel()
+		}
+	case http.StatusAccepted:
+		resp.Body = &cancelOnSuccessLine{ReadCloser: resp.Body, h: h}
+	}
+	return resp, nil
+}
+
+type cancelOnSuccessLine struct {
+	io.ReadCloser
+	h    *cancelHandle
+	once sync.Once
+	buf  []byte
+}
+
+func (b *cancelOnSuccessLine) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if n > 0 && b.h != nil {
+		b.buf = append(b.buf, p[:n]...)
+		if bytes.Contains(bytes.ToLower(b.buf), []byte("success:")) {
+			b.once.Do(func() { b.h.requestExternalCancel() })
+		}
+	}
+	return n, err
 }
 
 func TestCancelAfterCompletionIsIgnored(t *testing.T) {

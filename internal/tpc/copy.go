@@ -150,9 +150,11 @@ type observation struct {
 // SecPerMiB for every complete mebibyte of Size. Cancelling ctx closes
 // the COPY connection: the request is pinned to HTTP/1.1, so the
 // transport tears down TCP instead of resetting an HTTP/2 stream.
-// A caller cancel returns ctx.Err() and no outcome. A deadline, a
-// stall, an HTTP error, a transport error, or a marker failure returns
-// an outcome whose Error is classified.
+// A caller cancel before the server reports success returns ctx.Err()
+// and no outcome. A cancel that lands after a successful 200, 201,
+// 204, or a terminal success line keeps that success: the copy is
+// already done. A deadline, a stall, an HTTP error, a transport error,
+// or a marker failure returns an outcome whose Error is classified.
 func (e *Engine) Copy(ctx context.Context, req Request) (out *Outcome, err error) {
 	if e == nil || e.web == nil {
 		return nil, errors.New("nil copy engine")
@@ -194,8 +196,14 @@ func (e *Engine) Copy(ctx context.Context, req Request) (out *Outcome, err error
 			return
 		}
 		if errors.Is(ctx.Err(), context.Canceled) {
+			// Close without draining so the connection is not reused.
+			// A result that is already success stays success. Replacing
+			// it would drop a finished COPY and delete the file.
 			_ = resp.Body.Close()
-			if err == nil && (out == nil || out.Error == nil) {
+			if err == nil && out != nil && out.Error == nil {
+				return
+			}
+			if err == nil && out == nil {
 				out, err = nil, ctx.Err()
 			}
 			return
