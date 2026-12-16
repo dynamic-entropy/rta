@@ -12,6 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package token builds Authorization headers, checks unverified JWT
-// expiry, redacts secrets, and refreshes tokens through Rucio.
+// Package token builds COPY bearer headers, reads an unverified JWT exp,
+// and redacts tokens in logs.
+//
+// Refresh is not implemented here. When a token runs short, a later
+// change asks Rucio for a new one. This package only decides which
+// credential goes on which header, how much life an unverified exp
+// still has, and how to keep a token out of a slog record.
 package token

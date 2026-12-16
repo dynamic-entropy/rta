@@ -12,7 +12,28 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package webdav speaks the HTTP and WebDAV verbs a third-party copy
-// needs: HEAD, PROPFIND, MKCOL, and DELETE, including Want-Digest and
-// redirects that keep request headers.
+// Package webdav is the metadata client for a WLCG HTTPS third-party copy.
+//
+// The pre- and post-transfer steps need HEAD, PROPFIND, MKCOL, and DELETE.
+// [Client] sends those through a [Doer]. The production Doer is
+// *httpclient.Client, so each host keeps the per-endpoint pool, the IGTF
+// trust anchors, the TLS session cache, and the dial preference.
+// httpclient.Client does not follow redirects. [Client.Do] follows them
+// itself: the same method and the same headers, including Authorization,
+// are sent to Location. net/http would drop Authorization when a 307
+// crosses hosts. Location must be https (davs is rewritten to https
+// first). A loop, more than [MaxRedirects] hops, or an http target is
+// refused and not requested.
+//
+// HEAD sends Want-Digest when the caller names an algorithm. [ParseDigest]
+// reads the RFC 3230 Digest header. adler32 is hex, padded to 8 digits.
+// md5 is base64, returned as 32 hex digits.
+//
+// [Client.MkcolParents] creates only parent collections that are missing.
+// [Client.Stat] uses HEAD, and PROPFIND Depth:0 when HEAD is not allowed.
+// Statuses are mapped to errno-style codes: 401 and 403 to EACCES, 404
+// and 409 to ENOENT, 412 to EEXIST, 507 to ENOSPC. 5xx, timeouts, and
+// connection resets are recoverable. A 404 from HEAD or PROPFIND means
+// the resource is absent. DELETE and MKCOL return that as ENOENT; the
+// cleanup step decides whether a missing delete is success.
 package webdav

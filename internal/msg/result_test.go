@@ -131,6 +131,8 @@ func TestTransferResultRejectsInvalid(t *testing.T) {
 		field  string
 	}{
 		{name: "missing transfer id", base: ok, mutate: func(obj map[string]any) { delete(obj, "transfer_id") }, field: "transfer_id"},
+		{name: "agent id leading dot", base: ok, mutate: func(obj map[string]any) { obj["agent_id"] = ".rta" }, field: "agent_id"},
+		{name: "agent id space", base: ok, mutate: func(obj map[string]any) { obj["agent_id"] = "rta 1" }, field: "agent_id"},
 		{name: "bad state", base: ok, mutate: func(obj map[string]any) { obj["state"] = "DONE " }, field: "state"},
 		{name: "british spelling", base: ok, mutate: func(obj map[string]any) { obj["state"] = "CANCELLED" }, field: "state"},
 		{name: "lower state", base: ok, mutate: func(obj map[string]any) { obj["state"] = "done" }, field: "state"},
@@ -178,6 +180,27 @@ func TestTransferResultRejectsInvalid(t *testing.T) {
 			}
 			requireValidation(t, err, tc.field)
 		})
+	}
+}
+
+func TestTransferResultAcceptsFQDNAgentID(t *testing.T) {
+	t.Parallel()
+	data := mutate(t, example(t, "transfer_result.json"), func(obj map[string]any) {
+		obj["agent_id"] = "rta-01.cern.ch"
+	})
+	result, err := ParseTransferResult(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.AgentID != "rta-01.cern.ch" {
+		t.Fatalf("agent id %q", result.AgentID)
+	}
+	again, err := NewTransferResult(result, []string{result.SourceURLUsed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.AgentID != "rta-01.cern.ch" {
+		t.Fatalf("copied agent id %q", again.AgentID)
 	}
 }
 

@@ -20,6 +20,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/nats-io/nats-server/v2/server"
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 )
 
 func TestVersionFlag(t *testing.T) {
@@ -51,6 +56,9 @@ func TestUsageWithoutArgs(t *testing.T) {
 		t.Fatalf("stderr %q", stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "rta config check") {
+		t.Fatalf("stderr %q", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "rta admin init") {
 		t.Fatalf("stderr %q", stderr.String())
 	}
 }
@@ -145,6 +153,137 @@ func TestConfigCheck(t *testing.T) {
 	}
 	if code := runWith([]string{"config", "check", "--config"}, &stdout, &stderr, nil); code != 2 {
 		t.Fatalf("missing flag value: exit %d", code)
+	}
+}
+
+func TestAdminUsage(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := runWith([]string{"admin"}, &stdout, &stderr, nil); code != 2 || !strings.Contains(stderr.String(), adminUsage) {
+		t.Fatalf("bare admin: exit %d stderr %q", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := runWith([]string{"admin", "--help"}, &stdout, &stderr, nil); code != 0 || !strings.Contains(stderr.String(), adminUsage) {
+		t.Fatalf("admin help: exit %d stderr %q", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := runWith([]string{"admin", "nope"}, &stdout, &stderr, nil); code != 2 || !strings.Contains(stderr.String(), "unknown command") {
+		t.Fatalf("unknown admin: exit %d stderr %q", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := runWith([]string{"admin", "init", "--help"}, &stdout, &stderr, nil); code != 0 {
+		t.Fatalf("init help: exit %d stderr %q", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := runWith([]string{"admin", "init", "extra"}, &stdout, &stderr, nil); code != 2 {
+		t.Fatalf("extra arg: exit %d stderr %q", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := runWith([]string{"admin", "init", "--vo", ""}, &stdout, &stderr, nil); code != 2 {
+		t.Fatalf("empty vo: exit %d stderr %q", code, stderr.String())
+	}
+}
+
+func TestAdminInit(t *testing.T) {
+	if server.VERSION != "2.15.3" {
+		t.Fatalf("nats-server %s, want 2.15.3", server.VERSION)
+	}
+	// Dev fixture password, the same published login as deploy/dev/nats.conf.
+	opts := &server.Options{ //nolint:gosec // G101: dev password is not a secret
+		ServerName:         "rta-cli",
+		Host:               "127.0.0.1",
+		Port:               -1,
+		NoLog:              true,
+		NoSigs:             true,
+		JetStream:          true,
+		JetStreamMaxMemory: 32 * 1024 * 1024,
+		JetStreamMaxStore:  64 * 1024 * 1024,
+		StoreDir:           t.TempDir(),
+		Username:           "rta",
+		Password:           "dev-rta-pass",
+	}
+	ns, err := server.NewServer(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ns.Start()
+	t.Cleanup(func() {
+		ns.Shutdown()
+		ns.WaitForShutdown()
+	})
+	if !ns.ReadyForConnections(10 * time.Second) {
+		t.Fatal("nats-server not ready")
+	}
+	body := "nats:\n  servers: [" + ns.ClientURL() + "]\n  user: rta\n  password: dev-rta-pass\njetstream:\n  replicas: 1\n"
+	path := writeConfig(t, body)
+
+	var stdout, stderr bytes.Buffer
+	code := runWith([]string{"admin", "init", "--config", path, "--vo", "atlas"}, &stdout, &stderr, nil)
+	if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), "created stream RTA_JOBS\n") || !strings.Contains(stdout.String(), "created consumer rucio-atlas\n") {
+		t.Fatalf("create: exit %d stdout %q stderr %q", code, stdout.String(), stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = runWith([]string{"admin", "init", "--vo", "atlas"}, &stdout, &stderr, []string{"RTA_CONFIG=" + path})
+	if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), "unchanged stream RTA_JOBS\n") || strings.Contains(stdout.String(), "created") {
+		t.Fatalf("second: exit %d stdout %q stderr %q", code, stdout.String(), stderr.String())
+	}
+
+	nc, err := nats.Connect(ns.ClientURL(), nats.UserInfo("rta", "dev-rta-pass"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { nc.Close() })
+	js, err := jetstream.New(nc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	st, err := js.Stream(ctx, "RTA_JOBS")
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := st.Info(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := info.Config
+	changed.MaxAge = 48 * time.Hour
+	if _, err := js.UpdateStream(ctx, changed); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = runWith([]string{"admin", "init", "--config", path, "--vo", "atlas"}, &stdout, &stderr, nil)
+	if code != 1 || !strings.Contains(stdout.String(), "differs stream RTA_JOBS\n") || !strings.Contains(stdout.String(), "max_age: 48h -> 24h\n") || !strings.Contains(stdout.String(), "pass --apply to update\n") {
+		t.Fatalf("diff: exit %d stdout %q stderr %q", code, stdout.String(), stderr.String())
+	}
+	info, err = st.Info(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Config.MaxAge != 48*time.Hour {
+		t.Fatalf("diff wrote the stream: %s", info.Config.MaxAge)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = runWith([]string{"admin", "init", "--config", path, "--apply", "--vo", "atlas"}, &stdout, &stderr, nil)
+	if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), "updated stream RTA_JOBS\n") {
+		t.Fatalf("apply: exit %d stdout %q stderr %q", code, stdout.String(), stderr.String())
+	}
+	info, err = st.Info(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Config.MaxAge != 24*time.Hour {
+		t.Fatalf("apply left max age %s", info.Config.MaxAge)
 	}
 }
 

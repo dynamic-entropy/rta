@@ -33,6 +33,28 @@ func validateID(field, v string) error {
 	return nil
 }
 
+// validateAgentID matches the config rule for agent.id. The value is stored
+// on a result, not copied into a NATS subject, so a dot is allowed and a
+// hostname such as rta-01.cern.ch is valid. The first character is a letter
+// or digit. The rest may also be '.', '_', or '-'. The limit is 128 bytes.
+func validateAgentID(field, v string) error {
+	if v == "" {
+		return fieldErr(field, "required")
+	}
+	if len(v) > 128 {
+		return fieldErr(field, "must be at most 128 bytes")
+	}
+	for i, r := range v {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case i > 0 && (r == '.' || r == '_' || r == '-'):
+		default:
+			return fieldErr(field, "must start with a letter or digit and contain only letters, digits, '.', '_', and '-'")
+		}
+	}
+	return nil
+}
+
 // validateNATSToken is for values copied into a NATS subject token or used
 // beside one: vo, RSE names, and transfer_id. Dots, stars, and greater-than
 // signs are subject separators or wildcards, so they are rejected.
