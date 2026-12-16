@@ -38,4 +38,14 @@
 // MKCOL, the size check, the destination checksum, and cleanup.
 // A checksum the server does not support is skipped. strict_copy
 // runs only the COPY.
+//
+// A job may list several sources. They are tried in order. The next
+// source is used only after a recoverable source failure, or after
+// the source reported ENOENT. Destination failures and cancellation
+// stop the loop. Destination preparation is not repeated once it has
+// succeeded, and a partial file is removed before the next attempt
+// when cleanup is enabled. fallback_push, off unless the job sets it,
+// retries a failed pull as push except for EACCES, EPERM, ENOENT, and
+// ECANCELED. The report names the source URL and the copy mode that
+// were actually used. Every attempt uses the engine's HTTP client.
 package tpc
