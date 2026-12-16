@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "transfer_id": "8c1e4f2a-6b7c-4d8e-9f01-23456789abcd",
+  "request_id": "b4d2e8f0a1c2436590ab12cd34ef5678",
+  "rse_id": "22222222-2222-4222-8222-222222222222",
+  "role": "destination",
+  "min_valid_s": 3900
+}

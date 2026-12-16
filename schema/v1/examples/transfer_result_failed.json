@@ -1,0 +1,31 @@
+{
+  "v": 1,
+  "transfer_id": "8c1e4f2a-6b7c-4d8e-9f01-23456789abcd",
+  "request_id": "b4d2e8f0a1c2436590ab12cd34ef5678",
+  "attempt": 2,
+  "agent_id": "rta-7f9c-2",
+  "delivery": 1,
+  "state": "FAILED",
+  "source_url_used": "davs://se1.example:443/atlas/mc23/EVNT.123._000001.pool.root.1",
+  "copy_mode_used": "pull",
+  "submitted_at": "2026-11-27T09:00:00Z",
+  "started_at": "2026-11-27T09:00:01Z",
+  "finished_at": "2026-11-27T09:00:02Z",
+  "bytes": 0,
+  "avg_throughput_bps": 0,
+  "checksum": null,
+  "error": {
+    "scope": "DESTINATION",
+    "phase": "PREPARATION",
+    "code": "EEXIST",
+    "http_status": 412,
+    "recoverable": false,
+    "message": "DESTINATION [17] Destination file exists and overwrite is not enabled"
+  },
+  "dst_file": {
+    "size": 1234567890,
+    "checksum_type": "adler32",
+    "checksum_value": "0a1b2c3d"
+  },
+  "metadata": {}
+}
