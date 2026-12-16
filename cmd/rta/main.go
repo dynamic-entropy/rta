@@ -14,8 +14,8 @@
 
 // Command rta is the Rucio transfer agent.
 //
-// This process reports its version and checks configuration. The run
-// loop lands with the supervisor.
+// rta run fetches jobs and drives third-party copies. rta config check
+// loads configuration. rta admin init provisions JetStream.
 package main
 
 import (
@@ -33,7 +33,8 @@ import (
 var version = "dev"
 
 const (
-	rootUsage  = "usage: rta --version\n       rta config check [--config path]\n       rta admin init [--config path] [--apply] [--vo name]\n"
+	rootUsage  = "usage: rta --version\n       rta run [--config path]\n       rta config check [--config path]\n       rta admin init [--config path] [--apply] [--vo name]\n"
+	runUsage   = "usage: rta run [--config path]\n"
 	checkUsage = "usage: rta config check [--config path]\n"
 	adminUsage = "usage: rta admin init [--config path] [--apply] [--vo name]\n"
 )
@@ -47,6 +48,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func runWith(args []string, stdout, stderr io.Writer, environ []string) int {
+	if len(args) > 0 && args[0] == "run" {
+		return runRun(args[1:], stdout, stderr, environ)
+	}
 	if len(args) > 0 && args[0] == "config" {
 		return runConfig(args[1:], stdout, stderr, environ)
 	}

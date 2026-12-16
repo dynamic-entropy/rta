@@ -55,11 +55,34 @@ func TestUsageWithoutArgs(t *testing.T) {
 	if !strings.Contains(stderr.String(), "usage: rta --version") {
 		t.Fatalf("stderr %q", stderr.String())
 	}
+	if !strings.Contains(stderr.String(), "rta run") {
+		t.Fatalf("stderr %q", stderr.String())
+	}
 	if !strings.Contains(stderr.String(), "rta config check") {
 		t.Fatalf("stderr %q", stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "rta admin init") {
 		t.Fatalf("stderr %q", stderr.String())
+	}
+}
+
+func TestRunUsage(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"run", "--help"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "usage: rta run") {
+		t.Fatalf("stderr %q", stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"run", "--config", filepath.Join(t.TempDir(), "missing.yaml")}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "no such file") {
+		t.Fatalf("missing config: exit %d stderr %q", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"run", "extra"}, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "unexpected argument") {
+		t.Fatalf("extra: exit %d stderr %q", code, stderr.String())
 	}
 }
 

@@ -1,0 +1,125 @@
+// Copyright 2026 The rta Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"io"
+	"log/slog"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/dynamic-entropy/rta/internal/agent"
+	"github.com/dynamic-entropy/rta/internal/config"
+	"github.com/dynamic-entropy/rta/internal/httpclient"
+	"github.com/dynamic-entropy/rta/internal/queue/jetstream"
+	"github.com/dynamic-entropy/rta/internal/token"
+	"github.com/dynamic-entropy/rta/internal/tpc"
+)
+
+func runRun(args []string, stdout, stderr io.Writer, environ []string) int {
+	fs := flag.NewFlagSet("rta run", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		if err := fprintf(stderr, "%s", runUsage); err != nil {
+			return
+		}
+	}
+	path := fs.String("config", "", "YAML configuration file")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() > 0 {
+		if err := fprintf(stderr, "unexpected argument %q\n%s", fs.Arg(0), runUsage); err != nil {
+			return 1
+		}
+		return 2
+	}
+	file := strings.TrimSpace(*path)
+	if file == "" {
+		file = strings.TrimSpace(environValue(environ, "RTA_CONFIG"))
+	}
+	cfg, err := config.LoadFile(file, environ)
+	if err != nil {
+		if ferr := fprintf(stderr, "%s\n", err); ferr != nil {
+			return 1
+		}
+		return 1
+	}
+	log := slog.New(slog.NewTextHandler(stderr, nil))
+	slog.SetDefault(log)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	if err := serve(ctx, cfg, log); err != nil && !errors.Is(err, context.Canceled) {
+		if ferr := fprintf(stderr, "%s\n", err); ferr != nil {
+			return 1
+		}
+		return 1
+	}
+	if err := fprintf(stdout, "stopped\n"); err != nil {
+		return 1
+	}
+	return 0
+}
+
+// serve wires one shared HTTP pool, copy engine, and token client into
+// the supervisor and runs until ctx is cancelled. Connections close
+// after the drain, so an in-flight COPY can still abort cleanly.
+func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
+	if cfg == nil {
+		return errors.New("config is nil")
+	}
+	broker, err := jetstream.Open(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = broker.Close() }()
+
+	httpc, err := httpclient.New(*cfg)
+	if err != nil {
+		return err
+	}
+	defer httpc.Close()
+
+	eng, err := tpc.New(httpc, cfg.Timeouts)
+	if err != nil {
+		return err
+	}
+	tokens, err := token.New(broker, token.Settings{
+		Margin:  time.Duration(cfg.Token.Margin),
+		Timeout: time.Duration(cfg.Token.RequestTimeout),
+		Retries: cfg.Token.RequestRetries,
+		Log:     log,
+	})
+	if err != nil {
+		return err
+	}
+	exec, err := agent.NewTPC(eng, tokens, *cfg, log)
+	if err != nil {
+		return err
+	}
+	sup, err := agent.New(*cfg, broker, exec, agent.WithLogger(log))
+	if err != nil {
+		return err
+	}
+	return sup.Run(ctx)
+}

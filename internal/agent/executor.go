@@ -42,7 +42,8 @@ type Assignment struct {
 // job was fenced or the drain deadline passed; Execute must return
 // promptly. A result with a nil error is published unless the job was
 // fenced, in which case it is discarded and the delivery is left for the
-// broker to redeliver. Sleep is the stand-in until the copy engine is wired in.
+// broker to redeliver. TPC is the production executor. Sleep is the
+// no-op stand-in tests use when no storage is involved.
 type Executor interface {
 	Execute(ctx context.Context, a Assignment) (*msg.TransferResult, error)
 }
