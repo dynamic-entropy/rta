@@ -54,6 +54,15 @@ type Job struct {
 	// or a failed finalization check. EEXIST does not delete. A 404
 	// from that DELETE is success.
 	CleanupOnFailure bool
+	// Sources, when non-empty, are tried in order. Each endpoint
+	// contributes its URL and bearer. An empty Sources uses Copy.Source
+	// and Copy.SourceToken as the only source. RSE and RSEID are not
+	// sent on the wire; source_url_used is the endpoint URL unchanged.
+	Sources []msg.Endpoint
+	// FallbackPush retries a failed pull as push. It stays off unless
+	// set. EACCES, EPERM, ENOENT, and ECANCELED do not retry, and
+	// streaming is not a fallback. Push is tried before the next source.
+	FallbackPush bool
 	// Tokens, when set, refreshes the destination bearer before the
 	// final size and checksum read and again before cleanup.
 	Tokens *token.Client
@@ -80,6 +89,13 @@ type Report struct {
 	Error    *msg.TransferError
 	DstFile  *msg.DstFile
 	Checksum *msg.Checksum
+	// SourceURLUsed is the source URL of the attempt that succeeded,
+	// or of the last attempt on failure. It is copied from the job
+	// and is not rewritten when davs or dav is sent as https or http.
+	SourceURLUsed string
+	// CopyModeUsed is pull or push: the mode that succeeded, or the
+	// last mode tried when the transfer failed.
+	CopyModeUsed msg.CopyMode
 }
 
 // Transfer runs the pre- and post-transfer steps around Copy.
@@ -89,6 +105,8 @@ type Report struct {
 // warning. The destination bearer is refreshed before finalization when
 // Tokens is set. Cleanup runs after a failed Copy or a failed size or
 // checksum check, except for EEXIST and except when cleanup is disabled.
+// Several sources are tried in order. fallback_push retries a failed
+// pull as push. Both stay on this engine's HTTP client.
 func (e *Engine) Transfer(ctx context.Context, job Job) (*Report, error) {
 	if e == nil || e.web == nil {
 		return nil, errors.New("nil copy engine")
@@ -102,10 +120,21 @@ func (e *Engine) Transfer(ctx context.Context, job Job) (*Report, error) {
 	if err := validateTransfer(job); err != nil {
 		return nil, err
 	}
-	if job.StrictCopy {
-		return e.strictCopy(ctx, job)
+	// One source and no push fallback keeps the straight path. The
+	// shared client is the only HTTP stack either path uses.
+	if useFast(job) {
+		job = applyOnlySource(job)
+		var rep *Report
+		var err error
+		if job.StrictCopy {
+			rep, err = e.strictCopy(ctx, job)
+		} else {
+			rep, err = e.checkedCopy(ctx, job)
+		}
+		stampReport(rep, job.Copy.Source, job.Copy.Mode)
+		return rep, err
 	}
-	return e.checkedCopy(ctx, job)
+	return e.transferSources(ctx, job, sourceList(job))
 }
 
 func (e *Engine) strictCopy(ctx context.Context, job Job) (*Report, error) {
