@@ -86,7 +86,9 @@ func (s *Supervisor) activityLocked() (active, holding [3]float64, links []metri
 		}
 		active[idx]++
 		src := ""
-		if len(j.transfer.Sources) > 0 {
+		if j.srcKnown {
+			src = j.srcRSE
+		} else if len(j.transfer.Sources) > 0 {
 			src = j.transfer.Sources[0].RSE
 		}
 		dst := j.transfer.Destination.RSE
@@ -100,6 +102,34 @@ func (s *Supervisor) activityLocked() (active, holding [3]float64, links []metri
 		links = append(links, metrics.LinkN{Src: k[0], Dst: k[1], N: n})
 	}
 	return active, holding, links
+}
+
+// noteSource records the source TPC is attempting so
+// rta_link_transfers_active follows a multi-source fallback.
+func (s *Supervisor) noteSource(j *job, rse string) {
+	if s == nil || j == nil {
+		return
+	}
+	s.mu.Lock()
+	if j.retired || j.settling {
+		s.mu.Unlock()
+		return
+	}
+	prev := ""
+	if j.transfer != nil && len(j.transfer.Sources) > 0 {
+		prev = j.transfer.Sources[0].RSE
+	}
+	if j.srcKnown {
+		prev = j.srcRSE
+	}
+	j.srcKnown = true
+	j.srcRSE = rse
+	if prev == rse {
+		s.mu.Unlock()
+		return
+	}
+	s.mu.Unlock()
+	s.syncActivity()
 }
 
 func (s *Supervisor) pollQueues(ctx context.Context) {

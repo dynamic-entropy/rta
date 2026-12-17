@@ -81,6 +81,56 @@ func TestAggregateLinksBlanksSource(t *testing.T) {
 	}
 }
 
+func TestEndMarkerStartsTheNextAttemptClean(t *testing.T) {
+	set := New(Options{})
+	base := time.Unix(1_700_000_000, 0)
+	first := set.Marker("t-attempt", "SRC1", "DST", "normal")
+	first(1_000_000, base)
+	first(4_000_000, base.Add(time.Second))
+	set.EndMarker("t-attempt")
+	if liveCursors(set) != 0 || linkRefs(set) != 0 {
+		t.Fatalf("after source 1: cursors %d refs %d", liveCursors(set), linkRefs(set))
+	}
+
+	second := set.Marker("t-attempt", "SRC2", "DST", "normal")
+	second(4_000_000, base.Add(2*time.Second))
+	second(9_000_000, base.Add(3*time.Second))
+	if got := counterAt(t, set, "SRC1", "DST", "normal"); got != 4_000_000 {
+		t.Fatalf("SRC1 bytes %v", got)
+	}
+	if got := counterAt(t, set, "SRC2", "DST", "normal"); got != 9_000_000 {
+		t.Fatalf("SRC2 bytes %v", got)
+	}
+	set.EndMarker("t-attempt")
+	set.EndMarker("t-attempt")
+	if liveCursors(set) != 0 || linkRefs(set) != 0 {
+		t.Fatalf("after source 2: cursors %d refs %d", liveCursors(set), linkRefs(set))
+	}
+}
+
+func TestEndMarkerResetsWatermarkOnTheSameLink(t *testing.T) {
+	set := New(Options{AggregateLinks: true})
+	base := time.Unix(1_700_000_000, 0)
+	pull := set.Marker("t-push", "SRC", "DST", "normal")
+	pull(1_000_000, base)
+	pull(4_000_000, base.Add(time.Second))
+	set.EndMarker("t-push")
+	push := set.Marker("t-push", "SRC", "DST", "normal")
+	push(4_000_000, base.Add(2*time.Second))
+	push(9_000_000, base.Add(3*time.Second))
+	if got := counterAt(t, set, "", "DST", "normal"); got != 13_000_000 {
+		t.Fatalf("aggregate bytes %v", got)
+	}
+	fam := family(t, set, "rta_bytes_transferred_total")
+	if len(fam.GetMetric()) != 1 || labelMap(fam.GetMetric()[0])["src_rse"] != "" {
+		t.Fatalf("labels %v", labelMap(fam.GetMetric()[0]))
+	}
+	set.EndMarker("t-push")
+	if liveCursors(set) != 0 || linkRefs(set) != 0 {
+		t.Fatalf("cursors %d refs %d", liveCursors(set), linkRefs(set))
+	}
+}
+
 func TestThroughputTracksMarkerRate(t *testing.T) {
 	set := New(Options{})
 	const (
@@ -263,6 +313,39 @@ func BenchmarkMarkerSampleParallel(b *testing.B) {
 			sample(n, base.Add(time.Duration(i)*time.Millisecond))
 		}
 	})
+}
+
+func counterAt(t *testing.T, set *Set, src, dst, lane string) float64 {
+	t.Helper()
+	fam := family(t, set, "rta_bytes_transferred_total")
+	for _, m := range fam.GetMetric() {
+		if labelsMatch(m, map[string]string{"src_rse": src, "dst_rse": dst, "lane": lane}) {
+			return m.GetCounter().GetValue()
+		}
+	}
+	t.Fatalf("bytes src=%q dst=%q lane=%q missing", src, dst, lane)
+	return 0
+}
+
+func liveCursors(s *Set) int {
+	n := 0
+	for i := range s.shards {
+		sh := &s.shards[i]
+		sh.mu.Lock()
+		n += len(sh.m)
+		sh.mu.Unlock()
+	}
+	return n
+}
+
+func linkRefs(s *Set) int32 {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	var n int32
+	for _, st := range s.links {
+		n += st.refs.Load()
+	}
+	return n
 }
 
 func counterValue(t *testing.T, set *Set, name string) float64 {

@@ -27,11 +27,14 @@ import (
 // Assignment is one leased job handed to an Executor.
 //
 // Job must not be modified. Delivery is the broker attempt, starting at 1.
-// AgentID is the name the supervisor records on the result.
+// AgentID is the name the supervisor records on the result. OnSource, when
+// set, is called with the RSE of the source attempt that is about to run.
+// Nil skips the call. TPC uses it so link gauges follow a fallback.
 type Assignment struct {
 	Job      *msg.TransferJob
 	Delivery uint64
 	AgentID  string
+	OnSource func(rse string)
 }
 
 // Executor runs one transfer.
