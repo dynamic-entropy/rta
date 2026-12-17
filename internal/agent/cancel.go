@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/dynamic-entropy/rta/internal/limits"
+	"github.com/dynamic-entropy/rta/internal/metrics"
 	"github.com/dynamic-entropy/rta/internal/msg"
 	"github.com/dynamic-entropy/rta/internal/queue"
 )
@@ -59,12 +60,24 @@ type cancelHandle struct {
 
 	mu        sync.Mutex
 	copying   bool
+	executing bool
 	committed bool
 	external  bool
 }
 
 func newCancelHandle(cancel context.CancelFunc) *cancelHandle {
 	return &cancelHandle{cancel: cancel}
+}
+
+// setExecuting records that Execute has started and COPY has not.
+// A cancel in this window is precheck rather than pickup.
+func (h *cancelHandle) setExecuting() {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	h.executing = true
+	h.mu.Unlock()
 }
 
 // markCopying records that the COPY request is about to be sent.
@@ -94,14 +107,21 @@ func (h *cancelHandle) commitSuccess() bool {
 // requestExternalCancel aborts the transfer unless COPY has succeeded.
 // The context cancel runs after the lock is released so a woken
 // goroutine can take the same lock. A second call does nothing.
-func (h *cancelHandle) requestExternalCancel() bool {
+func (h *cancelHandle) requestExternalCancel() (bool, string) {
 	if h == nil {
-		return false
+		return false, ""
 	}
 	h.mu.Lock()
 	if h.committed || h.external {
 		h.mu.Unlock()
-		return false
+		return false, ""
+	}
+	phase := metrics.PhasePickup
+	switch {
+	case h.copying:
+		phase = metrics.PhaseCopy
+	case h.executing:
+		phase = metrics.PhasePrecheck
 	}
 	h.external = true
 	cancel := h.cancel
@@ -109,18 +129,20 @@ func (h *cancelHandle) requestExternalCancel() bool {
 	if cancel != nil {
 		cancel()
 	}
-	return true
+	return true, phase
 }
 
-func (h *cancelHandle) markExternal() {
+func (h *cancelHandle) markExternal() bool {
 	if h == nil {
-		return
+		return false
 	}
 	h.mu.Lock()
-	if !h.committed {
-		h.external = true
+	defer h.mu.Unlock()
+	if h.committed || h.external {
+		return false
 	}
-	h.mu.Unlock()
+	h.external = true
+	return true
 }
 
 // canceledForPublish reports an external cancel that still owns the
@@ -241,7 +263,7 @@ func (s *Supervisor) consumeCancels(ctx context.Context, ch <-chan queue.CancelE
 			}
 			switch ev.Op {
 			case queue.CancelPut:
-				s.cancelOne(ev.Key)
+				s.cancelOne(ev.Key, "")
 			case queue.CancelResync:
 				s.sweepCancels(ctx)
 			}
@@ -249,10 +271,15 @@ func (s *Supervisor) consumeCancels(ctx context.Context, ch <-chan queue.CancelE
 	}
 }
 
-func (s *Supervisor) cancelOne(id string) {
-	if !s.live.get(id).requestExternalCancel() {
+func (s *Supervisor) cancelOne(id, phase string) {
+	ok, got := s.live.get(id).requestExternalCancel()
+	if !ok {
 		return
 	}
+	if phase == "" {
+		phase = got
+	}
+	s.countCancel(phase)
 	s.log.Info("cancel", "transfer_id", id)
 }
 
@@ -271,7 +298,7 @@ func (s *Supervisor) sweepCancels(ctx context.Context) {
 			continue
 		}
 		if cancelled {
-			s.cancelOne(id)
+			s.cancelOne(id, metrics.PhaseReconnect)
 		}
 	}
 }
@@ -333,7 +360,9 @@ func (s *Supervisor) notePickupCancel(ctx context.Context, j *job) bool {
 	if !cancelled {
 		return false
 	}
-	j.handle.markExternal()
+	if j.handle.markExternal() {
+		s.countCancel(metrics.PhasePickup)
+	}
 	return true
 }
 

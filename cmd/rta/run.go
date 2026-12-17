@@ -28,6 +28,7 @@ import (
 	"github.com/dynamic-entropy/rta/internal/agent"
 	"github.com/dynamic-entropy/rta/internal/config"
 	"github.com/dynamic-entropy/rta/internal/httpclient"
+	"github.com/dynamic-entropy/rta/internal/metrics"
 	"github.com/dynamic-entropy/rta/internal/queue/jetstream"
 	"github.com/dynamic-entropy/rta/internal/token"
 	"github.com/dynamic-entropy/rta/internal/tpc"
@@ -94,13 +95,32 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	}
 	defer func() { _ = broker.Close() }()
 
-	httpc, err := httpclient.New(*cfg)
+	var set *metrics.Set
+	if cfg.Metrics.Enabled {
+		set = metrics.New(metrics.Options{AggregateLinks: bool(cfg.Metrics.AggregateLinks)})
+		srv, err := metrics.Listen(ctx, cfg.Metrics.Listen, set)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = srv.Close(ctx) }()
+		log.Info("metrics", "listen", srv.Addr())
+	}
+
+	var httpOpts []httpclient.Option
+	if set != nil {
+		httpOpts = append(httpOpts, httpclient.WithObserver(set))
+	}
+	httpc, err := httpclient.New(*cfg, httpOpts...)
 	if err != nil {
 		return err
 	}
 	defer httpc.Close()
 
-	eng, err := tpc.New(httpc, cfg.Timeouts)
+	var engOpts []tpc.Option
+	if set != nil {
+		engOpts = append(engOpts, tpc.WithStall(set.Stall))
+	}
+	eng, err := tpc.New(httpc, cfg.Timeouts, engOpts...)
 	if err != nil {
 		return err
 	}
@@ -109,17 +129,25 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Timeout: time.Duration(cfg.Token.RequestTimeout),
 		Retries: cfg.Token.RequestRetries,
 		Log:     log,
+		Observe: observeToken(set),
 	})
 	if err != nil {
 		return err
 	}
-	exec, err := agent.NewTPC(eng, tokens, *cfg, log)
+	exec, err := agent.NewTPC(eng, tokens, *cfg, log, agent.WithTPCMetrics(set))
 	if err != nil {
 		return err
 	}
-	sup, err := agent.New(*cfg, broker, exec, agent.WithLogger(log))
+	sup, err := agent.New(*cfg, broker, exec, agent.WithLogger(log), agent.WithMetrics(set))
 	if err != nil {
 		return err
 	}
 	return sup.Run(ctx)
+}
+
+func observeToken(set *metrics.Set) func(string, time.Duration) {
+	if set == nil {
+		return nil
+	}
+	return set.TokenRefresh
 }

@@ -265,30 +265,43 @@ func (b *Broker) Fetch(ctx context.Context, lane msg.Lane, limit int) ([]queue.D
 // is NumPending on that durable consumer. The agent caches the result;
 // this method itself does not.
 func (b *Broker) Pending(ctx context.Context) (queue.LanePending, error) {
-	if err := ctxOK(ctx); err != nil {
+	st, err := b.Stats(ctx)
+	if err != nil {
 		return queue.LanePending{}, err
 	}
-	if b.isClosed() {
-		return queue.LanePending{}, queue.ErrClosed
+	return st.Pending, nil
+}
+
+// Stats reads NumPending and NumAckPending for each lane consumer.
+func (b *Broker) Stats(ctx context.Context) (queue.LaneStats, error) {
+	if err := ctxOK(ctx); err != nil {
+		return queue.LaneStats{}, err
 	}
-	var out queue.LanePending
+	if b.isClosed() {
+		return queue.LaneStats{}, queue.ErrClosed
+	}
+	var out queue.LaneStats
 	for _, lane := range []msg.Lane{msg.LaneHigh, msg.LaneNormal, msg.LaneLow} {
 		ln := b.lanes[lane]
 		if ln == nil || ln.consumer == nil {
-			return queue.LanePending{}, fmt.Errorf("queue: pending %s: %w", lane, queue.ErrBadLane)
+			return queue.LaneStats{}, fmt.Errorf("queue: pending %s: %w", lane, queue.ErrBadLane)
 		}
 		info, err := ln.consumer.Info(ctx)
 		if err != nil {
-			return queue.LanePending{}, fmt.Errorf("queue: pending %s: %w", lane, err)
+			return queue.LaneStats{}, fmt.Errorf("queue: pending %s: %w", lane, err)
 		}
-		n := min(info.NumPending, uint64(math.MaxInt))
+		pending := int(min(info.NumPending, uint64(math.MaxInt)))
+		ack := max(info.NumAckPending, 0)
 		switch lane {
 		case msg.LaneHigh:
-			out.High = int(n)
+			out.Pending.High = pending
+			out.AckPending.High = ack
 		case msg.LaneNormal:
-			out.Normal = int(n)
+			out.Pending.Normal = pending
+			out.AckPending.Normal = ack
 		default:
-			out.Low = int(n)
+			out.Pending.Low = pending
+			out.AckPending.Low = ack
 		}
 	}
 	return out, nil

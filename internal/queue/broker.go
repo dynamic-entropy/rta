@@ -64,6 +64,17 @@ func (p LanePending) Counts() [3]int {
 	return [3]int{p.High, p.Normal, p.Low}
 }
 
+// LaneStats is one consumer-info sample.
+//
+// Pending is jobs waiting to be fetched. AckPending is deliveries a
+// consumer already holds. Both are per lane. The metrics poll reads
+// this every queue_poll_interval. The scheduler keeps using Pending,
+// which does not include AckPending.
+type LaneStats struct {
+	Pending    LanePending
+	AckPending LanePending
+}
+
 // CancelOp is one step in a cancel watch.
 type CancelOp int
 

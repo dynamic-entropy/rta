@@ -107,6 +107,20 @@ type Engine struct {
 	markerIdle time.Duration
 	noProgress time.Duration
 	now        func() time.Time
+	onStall    func(kind string)
+}
+
+// Option configures an Engine.
+type Option func(*Engine)
+
+// WithStall reports each stall detection. kind is marker_idle or
+// no_progress. Nil skips the report. The callback must not block.
+func WithStall(fn func(kind string)) Option {
+	return func(e *Engine) {
+		if fn != nil {
+			e.onStall = fn
+		}
+	}
 }
 
 // New returns an engine that sends COPY through doer.
@@ -115,7 +129,7 @@ type Engine struct {
 // webdav follows them itself. timeouts supplies the deadline formula
 // and the two stall windows. MarkerIdle and NoProgress must be
 // positive. Base and SecPerMiB must not be negative.
-func New(doer webdav.Doer, timeouts config.Timeouts) (*Engine, error) {
+func New(doer webdav.Doer, timeouts config.Timeouts, opts ...Option) (*Engine, error) {
 	client, err := webdav.New(doer)
 	if err != nil {
 		return nil, err
@@ -128,14 +142,20 @@ func New(doer webdav.Doer, timeouts config.Timeouts) (*Engine, error) {
 	if timeouts.Base < 0 || timeouts.SecPerMiB < 0 {
 		return nil, errors.New("transfer timeout must not be negative")
 	}
-	return &Engine{
+	e := &Engine{
 		web:        client,
 		base:       time.Duration(timeouts.Base),
 		secPerMiB:  timeouts.SecPerMiB,
 		markerIdle: idle,
 		noProgress: progress,
 		now:        time.Now,
-	}, nil
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(e)
+		}
+	}
+	return e, nil
 }
 
 type observation struct {
@@ -386,6 +406,9 @@ func (e *Engine) timeoutOutcome(obs observation) (*Outcome, error) {
 }
 
 func (e *Engine) stallOutcome(kind string, obs observation) (*Outcome, error) {
+	if e.onStall != nil {
+		e.onStall(kind)
+	}
 	c, err := classify.Stalled(msg.PhaseTransfer, kind)
 	if err != nil {
 		return nil, err

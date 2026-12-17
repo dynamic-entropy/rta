@@ -366,7 +366,7 @@ func (c *Client) transport(req *http.Request) (*http.Transport, string, error) {
 	if tr := c.transports[key]; tr != nil {
 		return tr, endpoint, nil
 	}
-	tr := c.newTransport(network, key.http1)
+	tr := c.newTransport(network, key.http1, endpoint)
 	c.transports[key] = tr
 	return tr, endpoint, nil
 }
@@ -424,17 +424,22 @@ func lowerHostKeys(in map[string]string) map[string]string {
 	return out
 }
 
-func (c *Client) newTransport(network string, http1 bool) *http.Transport {
+func (c *Client) newTransport(network string, http1 bool, endpoint string) *http.Transport {
 	dialer := &net.Dialer{
 		Timeout:   c.connectTimeout,
 		KeepAlive: c.keepalive,
 	}
+	wrap := c.wrapConn(endpoint)
 	tr := &http.Transport{
 		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
-			return dialer.DialContext(ctx, network, addr)
+			raw, err := dialer.DialContext(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			return wrap(raw), nil
 		},
 		DialTLSContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
-			return c.dialTLS(ctx, dialer, network, addr, http1)
+			return c.dialTLS(ctx, dialer, network, addr, http1, wrap)
 		},
 		MaxConnsPerHost:       c.maxConns,
 		MaxIdleConnsPerHost:   c.maxIdle,
@@ -453,10 +458,26 @@ func (c *Client) newTransport(network string, http1 bool) *http.Transport {
 	return tr
 }
 
-func (c *Client) dialTLS(ctx context.Context, dialer *net.Dialer, network, addr string, http1 bool) (net.Conn, error) {
+func (c *Client) wrapConn(endpoint string) func(net.Conn) net.Conn {
+	tracker, ok := c.obs.(connTracker)
+	if !ok {
+		return func(raw net.Conn) net.Conn { return raw }
+	}
+	return func(raw net.Conn) net.Conn {
+		if raw == nil {
+			return nil
+		}
+		return tracker.Track(endpoint, raw)
+	}
+}
+
+func (c *Client) dialTLS(ctx context.Context, dialer *net.Dialer, network, addr string, http1 bool, wrap func(net.Conn) net.Conn) (net.Conn, error) {
 	raw, err := dialer.DialContext(ctx, network, addr)
 	if err != nil {
 		return nil, err
+	}
+	if wrap != nil {
+		raw = wrap(raw)
 	}
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -516,17 +537,33 @@ func endpointOf(u *url.URL) (endpoint, hostport string, err error) {
 	return scheme + "://" + hostport, hostport, nil
 }
 
+// connTracker is the optional half of an Observer that counts sockets.
+// Track wraps a connection the dialer just opened. NoteIdle marks the
+// connection the transport is about to return to the idle pool.
+// host is the same scheme://host:port string passed to Observer.
+type connTracker interface {
+	Track(host string, c net.Conn) net.Conn
+	NoteIdle(c net.Conn)
+}
+
 // traceFor reports connection events to obs.
 // httptrace.WithClientTrace runs these hooks and any already on the context.
 func traceFor(host string, obs Observer) *httptrace.ClientTrace {
+	var conn net.Conn
 	return &httptrace.ClientTrace{
 		GotConn: func(info httptrace.GotConnInfo) {
+			conn = info.Conn
 			obs.GotConn(host, info)
 		},
 		TLSHandshakeDone: func(state tls.ConnectionState, err error) {
 			obs.TLSHandshakeDone(host, state, err)
 		},
 		PutIdleConn: func(err error) {
+			if err == nil {
+				if n, ok := obs.(connTracker); ok {
+					n.NoteIdle(conn)
+				}
+			}
 			obs.PutIdleConn(host, err)
 		},
 	}

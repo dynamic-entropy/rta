@@ -23,9 +23,11 @@ import (
 	"time"
 
 	"github.com/dynamic-entropy/rta/internal/config"
+	"github.com/dynamic-entropy/rta/internal/metrics"
 	"github.com/dynamic-entropy/rta/internal/msg"
 	"github.com/dynamic-entropy/rta/internal/token"
 	"github.com/dynamic-entropy/rta/internal/tpc"
+	"github.com/dynamic-entropy/rta/internal/tpc/perfmarker"
 )
 
 const mebibyte = 1024 * 1024
@@ -45,11 +47,25 @@ type TPC struct {
 	clock     func() time.Time
 	base      time.Duration
 	secPerMiB int
+	met       *metrics.Set
+}
+
+// TPCOption configures a TPC executor.
+type TPCOption func(*TPC)
+
+// WithTPCMetrics feeds performance-marker deltas into set.
+// Nil leaves the byte and throughput series unchanged.
+func WithTPCMetrics(m *metrics.Set) TPCOption {
+	return func(t *TPC) {
+		if m != nil {
+			t.met = m
+		}
+	}
 }
 
 // NewTPC builds the executor the supervisor runs. engine and tokens are
 // shared for the process lifetime. A nil logger discards logs.
-func NewTPC(engine *tpc.Engine, tokens *token.Client, cfg config.Config, log *slog.Logger) (*TPC, error) {
+func NewTPC(engine *tpc.Engine, tokens *token.Client, cfg config.Config, log *slog.Logger, opts ...TPCOption) (*TPC, error) {
 	if engine == nil {
 		return nil, errors.New("agent: copy engine is nil")
 	}
@@ -59,14 +75,20 @@ func NewTPC(engine *tpc.Engine, tokens *token.Client, cfg config.Config, log *sl
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &TPC{
+	out := &TPC{
 		engine:    engine,
 		tokens:    tokens,
 		log:       slog.New(token.Redact(log.Handler())),
 		clock:     time.Now,
 		base:      time.Duration(cfg.Timeouts.Base),
 		secPerMiB: cfg.Timeouts.SecPerMiB,
-	}, nil
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(out)
+		}
+	}
+	return out, nil
 }
 
 // Execute runs job and returns the terminal result.
@@ -83,6 +105,9 @@ func (t *TPC) Execute(ctx context.Context, a Assignment) (*msg.TransferResult, e
 	started := t.now().UTC()
 	if started.Before(a.Job.CreatedAt) {
 		started = a.Job.CreatedAt
+	}
+	if t.met != nil {
+		defer t.met.EndMarker(a.Job.TransferID)
 	}
 	need := t.estimate(a.Job)
 	destTok, err := t.ensure(ctx, a.Job, a.Job.Destination, msg.RoleDestination, a.Job.Destination.Token, need)
@@ -202,6 +227,7 @@ func (t *TPC) transferJob(job *msg.TransferJob, src msg.Endpoint, srcTok, destTo
 			Size:             job.File.Size,
 			Timeout:          timeout,
 			IPPreference:     job.Options.IPPreference,
+			OnProgress:       t.progress(job, src.RSE),
 		},
 		ChecksumAlgo:     job.Options.ChecksumAlgo,
 		ExpectedChecksum: job.File.Checksums[job.Options.ChecksumAlgo],
@@ -217,6 +243,20 @@ func (t *TPC) transferJob(job *msg.TransferJob, src msg.Endpoint, srcTok, destTo
 			Role:       msg.RoleDestination,
 		},
 		Log: t.log,
+	}
+}
+
+func (t *TPC) progress(job *msg.TransferJob, src string) func(perfmarker.Progress) {
+	if t == nil || t.met == nil || job == nil {
+		return nil
+	}
+	sample := t.met.Marker(job.TransferID, src, job.Destination.RSE, string(job.Lane))
+	return func(p perfmarker.Progress) {
+		at := p.Time
+		if at.IsZero() {
+			at = t.now()
+		}
+		sample(p.Bytes, at)
 	}
 }
 
