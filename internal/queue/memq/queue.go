@@ -277,20 +277,46 @@ func (q *Queue) Fetch(ctx context.Context, lane msg.Lane, limit int) ([]queue.De
 // Pending implements queue.Broker. A message still inside its nak delay
 // is not counted: Fetch would not hand it out yet.
 func (q *Queue) Pending(ctx context.Context) (queue.LanePending, error) {
-	if err := ctxOK(ctx); err != nil {
+	st, err := q.Stats(ctx)
+	if err != nil {
 		return queue.LanePending{}, err
+	}
+	return st.Pending, nil
+}
+
+// Stats implements the consumer-info sample. AckPending is the number
+// of deliveries currently held in each lane.
+func (q *Queue) Stats(ctx context.Context) (queue.LaneStats, error) {
+	if err := ctxOK(ctx); err != nil {
+		return queue.LaneStats{}, err
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.closed {
-		return queue.LanePending{}, queue.ErrClosed
+		return queue.LaneStats{}, queue.ErrClosed
 	}
 	now := q.now()
-	return queue.LanePending{
-		High:   readyCount(q.fresh[msg.LaneHigh], now) + readyCount(q.retries[msg.LaneHigh], now) + readyCount(q.waiting[msg.LaneHigh], now),
-		Normal: readyCount(q.fresh[msg.LaneNormal], now) + readyCount(q.retries[msg.LaneNormal], now) + readyCount(q.waiting[msg.LaneNormal], now),
-		Low:    readyCount(q.fresh[msg.LaneLow], now) + readyCount(q.retries[msg.LaneLow], now) + readyCount(q.waiting[msg.LaneLow], now),
-	}, nil
+	st := queue.LaneStats{
+		Pending: queue.LanePending{
+			High:   readyCount(q.fresh[msg.LaneHigh], now) + readyCount(q.retries[msg.LaneHigh], now) + readyCount(q.waiting[msg.LaneHigh], now),
+			Normal: readyCount(q.fresh[msg.LaneNormal], now) + readyCount(q.retries[msg.LaneNormal], now) + readyCount(q.waiting[msg.LaneNormal], now),
+			Low:    readyCount(q.fresh[msg.LaneLow], now) + readyCount(q.retries[msg.LaneLow], now) + readyCount(q.waiting[msg.LaneLow], now),
+		},
+	}
+	for _, d := range q.inflight {
+		if d == nil || d.msg == nil || d.msg.job == nil || d.msg.acked || d.msg.terminated {
+			continue
+		}
+		switch d.msg.job.Lane {
+		case msg.LaneHigh:
+			st.AckPending.High++
+		case msg.LaneLow:
+			st.AckPending.Low++
+		default:
+			st.AckPending.Normal++
+		}
+	}
+	return st, nil
 }
 
 func readyCount(msgs []*message, now time.Time) int {

@@ -63,6 +63,10 @@ type Settings struct {
 	// Log receives refresh events. The token is not written.
 	// Nil discards the events. The handler is wrapped with Redact.
 	Log *slog.Logger
+	// Observe records one refresh attempt. result is ok, error,
+	// timeout, or still_short. Nil skips the record. The token is
+	// not passed.
+	Observe func(result string, elapsed time.Duration)
 }
 
 // ExpiredError is the fail-fast result when a token cannot be made to
@@ -101,6 +105,7 @@ type Client struct {
 	retries int
 	now     func() time.Time
 	log     *slog.Logger
+	observe func(result string, elapsed time.Duration)
 
 	mu    sync.Mutex
 	cache map[cacheKey]msg.Secret
@@ -142,6 +147,7 @@ func New(broker Requester, cfg Settings) (*Client, error) {
 		retries: cfg.Retries,
 		now:     cfg.Now,
 		log:     slog.New(Redact(log.Handler())),
+		observe: cfg.Observe,
 		cache:   make(map[cacheKey]msg.Secret),
 	}, nil
 }
@@ -218,19 +224,28 @@ func (c *Client) refresh(ctx context.Context, sub Subject, phase msg.Phase, need
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
+		started := time.Now()
 		reply, err := c.request(ctx, req)
+		elapsed := time.Since(started)
 		if err != nil {
 			if ctx.Err() != nil {
 				return "", ctx.Err()
+			}
+			if errors.Is(err, context.DeadlineExceeded) {
+				c.noteRefresh("timeout", elapsed)
+			} else {
+				c.noteRefresh("error", elapsed)
 			}
 			c.logAttempt(sub, attempt)
 			continue
 		}
 		if reply == nil || reply.Error != nil {
+			c.noteRefresh("error", elapsed)
 			c.logRejected(sub, reply)
 			return "", c.expired(phase)
 		}
 		if !c.enough(reply.Token, need) {
+			c.noteRefresh("still_short", elapsed)
 			c.log.Warn("token refresh still too short",
 				"vo", sub.VO,
 				"rse_id", sub.RSEID,
@@ -240,6 +255,7 @@ func (c *Client) refresh(ctx context.Context, sub Subject, phase msg.Phase, need
 			return "", c.expired(phase)
 		}
 		c.store(sub.key(), reply.Token)
+		c.noteRefresh("ok", elapsed)
 		c.log.Info("token refreshed",
 			"vo", sub.VO,
 			"rse_id", sub.RSEID,
@@ -250,6 +266,13 @@ func (c *Client) refresh(ctx context.Context, sub Subject, phase msg.Phase, need
 		return reply.Token, nil
 	}
 	return "", c.expired(phase)
+}
+
+func (c *Client) noteRefresh(result string, elapsed time.Duration) {
+	if c.observe == nil {
+		return
+	}
+	c.observe(result, elapsed)
 }
 
 func (c *Client) request(ctx context.Context, req *msg.TokenRequest) (*msg.TokenReply, error) {

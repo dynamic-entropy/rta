@@ -12,6 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package metrics registers the Prometheus collectors and, when
-// configured, serves them on a local /metrics listener.
+// Package metrics is the Prometheus registry for one agent process.
+//
+// Each Set owns a private registry, so tests and a second agent in the
+// same process do not share series with the global default registry.
+// The listener is not started here. The process starts it only when
+// metrics.enabled is set, and it serves nothing but /metrics.
+//
+// Link series use src_rse and dst_rse. AggregateLinks blanks src_rse
+// so a large source fan-in keeps one series per destination. Labels
+// are RSE names, lanes, hosts, and short result classes. A bearer
+// token, a transfer id, or a full object URL is never a label.
 package metrics

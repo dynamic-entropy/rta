@@ -45,4 +45,8 @@
 // instead of copying. The same heartbeat that extends the JetStream
 // lease refreshes that record. DONE or FAILED is written after the
 // result publish. TPC is the executor that runs the copy.
+//
+// WithMetrics records the §7.5 series on a private registry. Queue
+// depth comes from consumer info on metrics.queue_poll_interval, not
+// from the fetch loop's cached backlog.
 package agent

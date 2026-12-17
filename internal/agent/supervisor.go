@@ -31,6 +31,7 @@ import (
 	"github.com/dynamic-entropy/rta/internal/config"
 	"github.com/dynamic-entropy/rta/internal/lanes"
 	"github.com/dynamic-entropy/rta/internal/limits"
+	"github.com/dynamic-entropy/rta/internal/metrics"
 	"github.com/dynamic-entropy/rta/internal/msg"
 	"github.com/dynamic-entropy/rta/internal/queue"
 )
@@ -62,8 +63,11 @@ type Supervisor struct {
 	pendingEvery time.Duration
 	backlog      laneBacklog
 	live         inflight
+	met          *metrics.Set
+	queueEvery   time.Duration
 
 	mu            sync.Mutex
+	actGen        uint64
 	jobs          map[*job]struct{}
 	draining      bool
 	drainDeadline time.Time
@@ -110,6 +114,8 @@ type job struct {
 	owned    bool
 	stateRev uint64
 	stateMu  sync.Mutex
+	// metered means the terminal result was already counted.
+	metered bool
 }
 
 type fetchResult struct {
@@ -171,6 +177,24 @@ func withPendingEvery(d time.Duration) Option {
 	}
 }
 
+// WithMetrics records the §7.5 series. Nil leaves them unset.
+// The queue gauges are sampled on metrics.queue_poll_interval.
+func WithMetrics(m *metrics.Set) Option {
+	return func(s *Supervisor) {
+		if m != nil {
+			s.met = m
+		}
+	}
+}
+
+func withQueuePoll(d time.Duration) Option {
+	return func(s *Supervisor) {
+		if d > 0 {
+			s.queueEvery = d
+		}
+	}
+}
+
 // New builds a supervisor. cfg supplies the agent id, slot cap, fetch
 // batch, heartbeat, drain timeout, liveness path, and AckWait. New checks
 // those fields. It does not re-run config.Validate; the process does that
@@ -195,6 +219,7 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 		log:          slog.Default(),
 		clk:          wallClock{},
 		pendingEvery: pendingRefresh,
+		queueEvery:   time.Duration(cfg.Metrics.QueuePollInterval),
 		jobs:         make(map[*job]struct{}),
 		stopping:     make(chan struct{}),
 		live:         inflight{m: make(map[string]*cancelHandle)},
@@ -209,6 +234,9 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 	}
 	if s.pendingEvery <= 0 {
 		s.pendingEvery = pendingRefresh
+	}
+	if s.queueEvery <= 0 {
+		s.queueEvery = 15 * time.Second
 	}
 	s.backlog.ttl = s.pendingEvery
 	alloc, err := lanes.New(s.maxActive, lanes.Weights{
@@ -315,6 +343,9 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	}
 	watchCtx, watchCancel := context.WithCancel(ctx)
 	s.wg.Go(func() { s.watchCancels(watchCtx) })
+	if s.met != nil {
+		s.wg.Go(func() { s.pollQueues(watchCtx) })
+	}
 	ticker := s.clk.NewTicker(s.heartbeat)
 	defer ticker.Stop()
 	var drainTimer timer
@@ -613,6 +644,8 @@ func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 	// between is visible to the watch, which now has an id to abort,
 	// and to the check that runs before any storage call.
 	s.live.add(transfer.TransferID, h)
+	s.noteQueueWait(transfer)
+	s.syncActivity()
 
 	// Begin on this goroutine, which is the fetch loop, so the queue
 	// length is visible before the next pull. The wait itself runs on
@@ -691,6 +724,7 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 	j.admitted = true
 	j.holding = false
 	s.mu.Unlock()
+	s.syncActivity()
 
 	decision, claimErr := s.claim(jobCtx, j)
 	if claimErr != nil || decision != claimRun {
@@ -708,6 +742,7 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 	}
 
 	s.log.Info("started", "transfer_id", j.transfer.TransferID, "delivery", j.n)
+	j.handle.setExecuting()
 	result, err := s.exec.Execute(jobCtx, Assignment{
 		Job:      j.transfer,
 		Delivery: j.n,
@@ -731,6 +766,7 @@ func (s *Supervisor) markHolding(j *job, target limits.Target) {
 		return
 	}
 	s.log.Info("holding", "transfer_id", j.transfer.TransferID, "link", target.Link)
+	s.syncActivity()
 	s.nudge()
 }
 
@@ -738,6 +774,7 @@ func (s *Supervisor) markSettling(j *job) {
 	s.mu.Lock()
 	j.settling = true
 	s.mu.Unlock()
+	s.syncActivity()
 }
 
 func (s *Supervisor) nudge() {
@@ -807,6 +844,7 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 		}
 		return
 	}
+	s.recordFinished(j, out)
 	if err := s.writeTerminal(settle, j, out.State); err != nil {
 		s.log.Error("state", "transfer_id", id, "err", err)
 	}
@@ -901,6 +939,9 @@ func (s *Supervisor) beatOne(ctx context.Context, j *job, now time.Time, limit t
 	err := j.del.InProgress(settle)
 	if err == nil {
 		s.markExtended(j, now)
+		if s.met != nil {
+			s.met.LeaseExtended()
+		}
 		s.refreshState(settle, j, now)
 		return
 	}
@@ -923,6 +964,9 @@ func (s *Supervisor) fence(j *job, cause error) {
 	id := j.transfer.TransferID
 	s.mu.Unlock()
 	s.log.Warn("lease lost", "transfer_id", id, "err", cause)
+	if s.met != nil {
+		s.met.LeaseLost()
+	}
 	cancel()
 }
 
@@ -951,6 +995,7 @@ func (s *Supervisor) retire(j *job) {
 	j.retired = true
 	delete(s.jobs, j)
 	s.mu.Unlock()
+	s.syncActivity()
 	select {
 	case s.jobDone <- struct{}{}:
 	case <-s.stopping:
