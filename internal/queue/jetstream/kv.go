@@ -103,6 +103,12 @@ func (b *Broker) pumpWatch(ctx context.Context, w natsjs.KeyWatcher, out chan<- 
 		if !b.readWatch(ctx, w, out, kick, &snapshot) {
 			return
 		}
+		// The replacement watch is UpdatesOnly once the snapshot has
+		// finished, so a tombstone written during the gap is not
+		// delivered. CancelResync tells the agent to read the bucket.
+		if !b.sendEvent(ctx, out, queue.CancelEvent{Op: queue.CancelResync}) {
+			return
+		}
 		var err error
 		if snapshot {
 			w, err = b.cancelKV.Watch(ctx, ">")

@@ -61,6 +61,7 @@ type Supervisor struct {
 	alloc        *lanes.Allocator
 	pendingEvery time.Duration
 	backlog      laneBacklog
+	live         inflight
 
 	mu            sync.Mutex
 	jobs          map[*job]struct{}
@@ -100,6 +101,9 @@ type job struct {
 	// admitted means Execute has been entered. Drain releases every
 	// job that has not been admitted yet.
 	admitted bool
+	// handle is the in-flight cancel registration. It is nil only when
+	// the job was rejected before registration.
+	handle *cancelHandle
 	// owned is set after this agent CAS-claims rta_state. stateRev is
 	// that revision. stateMu keeps the claim, the heartbeat refresh,
 	// and the terminal write from interleaving.
@@ -193,6 +197,7 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 		pendingEvery: pendingRefresh,
 		jobs:         make(map[*job]struct{}),
 		stopping:     make(chan struct{}),
+		live:         inflight{m: make(map[string]*cancelHandle)},
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -308,6 +313,8 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	if s.agentID == "" {
 		return errors.New("agent: supervisor was not constructed with New")
 	}
+	watchCtx, watchCancel := context.WithCancel(ctx)
+	s.wg.Go(func() { s.watchCancels(watchCtx) })
 	ticker := s.clk.NewTicker(s.heartbeat)
 	defer ticker.Stop()
 	var drainTimer timer
@@ -318,6 +325,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	}()
 	defer func() {
 		s.cancelFetch()
+		watchCancel()
 		close(s.stopping)
 		s.wg.Wait()
 	}()
@@ -588,31 +596,48 @@ func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 		return
 	}
 	jobCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	h := newCancelHandle(cancel)
+	jobCtx = withCancelHandle(jobCtx, h)
 	j := &job{
 		del:        d,
 		transfer:   transfer,
 		n:          d.NumDelivered(),
 		cancel:     cancel,
 		lastExtend: s.clk.Now(),
+		handle:     h,
 	}
 	s.mu.Lock()
 	s.jobs[j] = struct{}{}
 	s.mu.Unlock()
+	// Register before the pickup IsCancelled. A tombstone written in
+	// between is visible to the watch, which now has an id to abort,
+	// and to the check that runs before any storage call.
+	s.live.add(transfer.TransferID, h)
 
 	// Begin on this goroutine, which is the fetch loop, so the queue
 	// length is visible before the next pull. The wait itself runs on
 	// the job goroutine and does not block the loop.
 	permit, waiter, err := s.limits.Begin(target, gateLease{s: s, j: j})
+	launch := func(permit *limits.Permit, waiter *limits.Waiter, fn func()) {
+		s.wg.Go(func() {
+			defer cancel()
+			defer s.live.remove(transfer.TransferID, h)
+			if s.stopIfCanceled(ctx, jobCtx, j, permit, waiter) {
+				return
+			}
+			fn()
+		})
+	}
 	if err != nil {
-		s.wg.Go(func() { s.runWhenFull(ctx, jobCtx, j, target, err) })
+		launch(nil, nil, func() { s.runWhenFull(ctx, jobCtx, j, target, err) })
 		return
 	}
 	if waiter != nil {
 		s.markHolding(j, target)
-		s.wg.Go(func() { s.runQueued(ctx, jobCtx, j, waiter) })
+		launch(nil, waiter, func() { s.runQueued(ctx, jobCtx, j, waiter) })
 		return
 	}
-	s.wg.Go(func() { s.runWithPermit(ctx, jobCtx, j, permit) })
+	launch(permit, nil, func() { s.runWithPermit(ctx, jobCtx, j, permit) })
 }
 
 // runWhenFull retries once the holding queue can take the job. The
@@ -724,7 +749,7 @@ func (s *Supervisor) nudge() {
 
 func (s *Supervisor) finish(ctx context.Context, j *job, result *msg.TransferResult, execErr error) {
 	defer s.retire(j)
-	if execErr != nil && !errors.Is(execErr, context.Canceled) && !errors.Is(execErr, errNotOwner) {
+	if execErr != nil && !errors.Is(execErr, context.Canceled) && !errors.Is(execErr, errNotOwner) && !errors.Is(execErr, errExternalCancel) {
 		s.log.Error("executor", "transfer_id", j.transfer.TransferID, "err", execErr)
 	}
 	if s.isFenced(j) {
@@ -733,6 +758,13 @@ func (s *Supervisor) finish(ctx context.Context, j *job, result *msg.TransferRes
 	}
 	if result != nil && execErr == nil {
 		s.publishAndAck(ctx, j, result)
+		return
+	}
+	// Shutdown and a lost lease release the job. An rta_cancel
+	// tombstone acks CANCELED instead, and a copy that already
+	// succeeded does not take this branch: its result is DONE.
+	if j.handle != nil && j.handle.canceledForPublish() {
+		s.publishCanceled(ctx, j)
 		return
 	}
 	s.abandon(ctx, j)
@@ -777,6 +809,11 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 	}
 	if err := s.writeTerminal(settle, j, out.State); err != nil {
 		s.log.Error("state", "transfer_id", id, "err", err)
+	}
+	if out.State == msg.StatusCanceled {
+		if err := s.ensureCanceled(settle, j); err != nil {
+			s.log.Error("state", "transfer_id", id, "err", err)
+		}
 	}
 	if s.isFenced(j) {
 		s.log.Warn("fenced after publish", "transfer_id", id)

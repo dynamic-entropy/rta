@@ -123,7 +123,29 @@ func (q *Queue) PutCancel(ctx context.Context, cancel *msg.Cancel) error {
 	return nil
 }
 
+// PauseCancels drops live cancel events until ResumeCancels.
+// A put made while paused still stores the tombstone, so IsCancelled
+// reports it, but a running watch does not observe that put. This is
+// the gap a disconnected NATS watch has with UpdatesOnly.
+func (q *Queue) PauseCancels() {
+	q.mu.Lock()
+	q.cancelMuted = true
+	q.mu.Unlock()
+}
+
+// ResumeCancels delivers watch events again and sends CancelResync.
+// Puts that arrived during the pause are not replayed.
+func (q *Queue) ResumeCancels() {
+	q.mu.Lock()
+	q.cancelMuted = false
+	q.notifyLocked(queue.CancelEvent{Op: queue.CancelResync})
+	q.mu.Unlock()
+}
+
 func (q *Queue) notifyLocked(ev queue.CancelEvent) {
+	if q.cancelMuted && ev.Op != queue.CancelResync {
+		return
+	}
 	for _, w := range q.watchers {
 		if w.dead || !w.ready {
 			continue

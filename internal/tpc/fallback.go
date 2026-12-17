@@ -270,9 +270,12 @@ func (e *Engine) oneSource(ctx context.Context, job Job, src replica, prepared b
 }
 
 func (e *Engine) copyWithFallback(ctx context.Context, job Job, algo string, sumMode msg.ChecksumMode, sourceSum string, sourceSize int64, log *slog.Logger) (*Report, error) {
-	out, err := e.Copy(ctx, job.Copy)
+	out, won, err := e.copyNoted(ctx, job)
 	if err != nil {
 		return nil, err
+	}
+	if won {
+		return attemptReport(job.Copy.Source, job.Copy.Mode, out, nil), nil
 	}
 	if out.Error == nil {
 		return e.finishAttempt(ctx, job, algo, sumMode, sourceSum, sourceSize, out, log)
@@ -292,9 +295,12 @@ func (e *Engine) copyWithFallback(ctx context.Context, job Job, algo string, sum
 	}
 	pushed := job
 	pushed.Copy.Mode = msg.CopyPush
-	out, err = e.Copy(ctx, pushed.Copy)
+	out, won, err = e.copyNoted(ctx, pushed)
 	if err != nil {
 		return nil, err
+	}
+	if won {
+		return attemptReport(pushed.Copy.Source, pushed.Copy.Mode, out, nil), nil
 	}
 	if out.Error == nil {
 		return e.finishAttempt(ctx, pushed, algo, sumMode, sourceSum, sourceSize, out, log)
