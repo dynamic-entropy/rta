@@ -116,6 +116,10 @@ type job struct {
 	stateMu  sync.Mutex
 	// metered means the terminal result was already counted.
 	metered bool
+	// srcKnown means the executor named the source it is attempting.
+	// srcRSE is that RSE. Until then link gauges use Sources[0].
+	srcKnown bool
+	srcRSE   string
 }
 
 type fetchResult struct {
@@ -743,11 +747,15 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 
 	s.log.Info("started", "transfer_id", j.transfer.TransferID, "delivery", j.n)
 	j.handle.setExecuting()
-	result, err := s.exec.Execute(jobCtx, Assignment{
+	assign := Assignment{
 		Job:      j.transfer,
 		Delivery: j.n,
 		AgentID:  s.agentID,
-	})
+	}
+	if s.met != nil {
+		assign.OnSource = func(rse string) { s.noteSource(j, rse) }
+	}
+	result, err := s.exec.Execute(jobCtx, assign)
 	// Drop the max_active count before the link slot is returned, so a
 	// promoted waiter can run without stacking on this job's publish.
 	s.markSettling(j)

@@ -358,6 +358,11 @@ func (s *Set) Marker(id, src, dst, lane string) func(int64, time.Time) {
 }
 
 // EndMarker drops the byte cursor for id. The byte counter series stays.
+//
+// A later Marker for the same id starts at a zero watermark and binds
+// the labels it is given. Callers that retry a transfer, on the next
+// source or as push, end the cursor first so the new COPY is not
+// charged to the previous attempt.
 func (s *Set) EndMarker(id string) {
 	if s == nil || id == "" {
 		return

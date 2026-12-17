@@ -41,13 +41,19 @@ const mebibyte = 1024 * 1024
 // ENOENT, or ECANCELED. A cancelled context returns ctx.Err and no
 // result, so the supervisor publishes nothing.
 type TPC struct {
-	engine    *tpc.Engine
+	engine    copyEngine
 	tokens    *token.Client
 	log       *slog.Logger
 	clock     func() time.Time
 	base      time.Duration
 	secPerMiB int
 	met       *metrics.Set
+}
+
+// copyEngine is the copy path one TPC shares. *tpc.Engine implements it.
+type copyEngine interface {
+	Transfer(context.Context, tpc.Job) (*tpc.Report, error)
+	DeleteDestination(context.Context, tpc.Job)
 }
 
 // TPCOption configures a TPC executor.
@@ -66,6 +72,13 @@ func WithTPCMetrics(m *metrics.Set) TPCOption {
 // NewTPC builds the executor the supervisor runs. engine and tokens are
 // shared for the process lifetime. A nil logger discards logs.
 func NewTPC(engine *tpc.Engine, tokens *token.Client, cfg config.Config, log *slog.Logger, opts ...TPCOption) (*TPC, error) {
+	if engine == nil {
+		return nil, errors.New("agent: copy engine is nil")
+	}
+	return openTPC(engine, tokens, cfg, log, opts...)
+}
+
+func openTPC(engine copyEngine, tokens *token.Client, cfg config.Config, log *slog.Logger, opts ...TPCOption) (*TPC, error) {
 	if engine == nil {
 		return nil, errors.New("agent: copy engine is nil")
 	}
@@ -120,6 +133,13 @@ func (t *TPC) Execute(ctx context.Context, a Assignment) (*msg.TransferResult, e
 	h := cancelHandleFrom(ctx)
 	for i := range a.Job.Sources {
 		src := a.Job.Sources[i]
+		if i > 0 {
+			// The cursor is keyed only by transfer id. Drop it before
+			// the next source so the new COPY starts at a zero
+			// watermark and binds that source's RSE.
+			t.endMarker(a.Job.TransferID)
+		}
+		t.noteSource(a, src.RSE)
 		srcTok, err := t.ensure(ctx, a.Job, src, msg.RoleSource, src.Token, need)
 		if err != nil {
 			res, rerr := t.tokenResult(a, started, src.URL, modes[0], err)
@@ -133,6 +153,9 @@ func (t *TPC) Execute(ctx context.Context, a Assignment) (*msg.TransferResult, e
 			mode := modes[m]
 			if m > 0 {
 				t.log.Info("push fallback", "transfer_id", a.Job.TransferID, "source", src.URL)
+				// Push retries the same RSE on a new COPY. The pull
+				// watermark would swallow the push's leading bytes.
+				t.endMarker(a.Job.TransferID)
 			}
 			active := t.transferJob(a.Job, src, srcTok, destTok, mode)
 			if h != nil {
@@ -243,6 +266,18 @@ func (t *TPC) transferJob(job *msg.TransferJob, src msg.Endpoint, srcTok, destTo
 			Role:       msg.RoleDestination,
 		},
 		Log: t.log,
+	}
+}
+
+func (t *TPC) noteSource(a Assignment, rse string) {
+	if a.OnSource != nil {
+		a.OnSource(rse)
+	}
+}
+
+func (t *TPC) endMarker(id string) {
+	if t.met != nil {
+		t.met.EndMarker(id)
 	}
 }
 
