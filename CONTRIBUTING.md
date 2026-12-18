@@ -44,6 +44,18 @@ log in as `rta` / `dev-rta-pass`. The system login is `sys` /
 with no credentials is rejected. Production terminates TLS and encrypts
 JetStream at rest.
 
+## Integration tests
+
+```bash
+make integration
+make integration-down
+```
+
+`make integration` builds the local agent image and runs the Docker
+stack under `test/integration/`. The tests use `-tags integration` and
+are not part of `make test`. The image workflow runs the same target
+on pull requests and on pushes to `master`.
+
 ## Pull requests
 
 Open pull requests against `master`. CI checks formatting, runs

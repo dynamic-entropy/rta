@@ -1,0 +1,22 @@
+# rta agent for the integration compose network.
+# JetStream replicas, lane weights, and timeouts stay at the built-in
+# defaults. Tokens minted by the issuer last six hours, which covers
+# the default transfer estimate plus token.margin.
+
+nats:
+  servers:
+    - nats://nats-1:4222
+    - nats://nats-2:4222
+    - nats://nats-3:4222
+  user: rta
+  password: dev-rta-pass
+
+agent:
+  id: rta-it
+
+http:
+  ca_path: /etc/grid-security/certificates
+
+metrics:
+  enabled: true
+  listen: 127.0.0.1:9464

@@ -1,0 +1,251 @@
+# Integration stack: 3-node JetStream, two XRootD 5.9.9 data servers,
+# an XRootD manager that redirects to xrd-b, a SciTokens issuer, and
+# the locally built rta image. Nothing is pulled from a registry for
+# the agent (pull_policy: never).
+
+name: rta-it
+
+services:
+  nats-1:
+    image: nats:2.15.3-alpine
+    hostname: nats-1
+    command: ["-c", "/etc/nats/nats.conf", "-n", "nats-1"]
+    volumes:
+      - ../../deploy/dev/nats.conf:/etc/nats/nats.conf:ro
+      - nats-1:/data
+    ports:
+      - "127.0.0.1:14222:4222"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/jsz | grep -Eq '\"cluster_size\": *3' && wget -qO- http://127.0.0.1:8222/jsz | grep -Eq '\"leader\": *\"nats-'"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    networks: [rta]
+
+  nats-2:
+    image: nats:2.15.3-alpine
+    hostname: nats-2
+    command: ["-c", "/etc/nats/nats.conf", "-n", "nats-2"]
+    volumes:
+      - ../../deploy/dev/nats.conf:/etc/nats/nats.conf:ro
+      - nats-2:/data
+    ports:
+      - "127.0.0.1:14223:4222"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/jsz | grep -Eq '\"cluster_size\": *3' && wget -qO- http://127.0.0.1:8222/jsz | grep -Eq '\"leader\": *\"nats-'"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    networks: [rta]
+
+  nats-3:
+    image: nats:2.15.3-alpine
+    hostname: nats-3
+    command: ["-c", "/etc/nats/nats.conf", "-n", "nats-3"]
+    volumes:
+      - ../../deploy/dev/nats.conf:/etc/nats/nats.conf:ro
+      - nats-3:/data
+    ports:
+      - "127.0.0.1:14224:4222"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/jsz | grep -Eq '\"cluster_size\": *3' && wget -qO- http://127.0.0.1:8222/jsz | grep -Eq '\"leader\": *\"nats-'"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    networks: [rta]
+
+  issuer:
+    build:
+      context: ../..
+      dockerfile: test/integration/issuer/Dockerfile
+    image: rta-it-issuer:dev
+    hostname: issuer
+    command:
+      - -cert
+      - /certs/issuer.pem
+      - -key
+      - /certs/issuer.key
+      - -listen
+      - :8443
+      - -issuer
+      - https://issuer:8443
+      - -aud
+      - rta-it
+    volumes:
+      - ./pki/issuer.pem:/certs/issuer.pem:ro
+      - ./pki/issuer.key:/certs/issuer.key:ro
+      - ./pki/ca.pem:/certs/ca.pem:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/certs/ca.pem", "https://issuer:8443/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+    networks: [rta]
+
+  slow:
+    image: rta-it-issuer:dev
+    hostname: slow
+    entrypoint: ["/usr/local/bin/slowsrc"]
+    command:
+      - -cert
+      - /certs/slow.pem
+      - -key
+      - /certs/slow.key
+      - -ca
+      - /certs/ca.pem
+      - -upstream
+      - https://xrd-a:8443
+      - -rate
+      - "65536"
+    volumes:
+      - ./pki/slow.pem:/certs/slow.pem:ro
+      - ./pki/slow.key:/certs/slow.key:ro
+      - ./pki/ca.pem:/certs/ca.pem:ro
+    depends_on:
+      xrd-a:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/certs/ca.pem", "https://slow:8443/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+    networks: [rta]
+
+  xrd-a:
+    image: rta-it-xrootd:5.9.9
+    build: ./xrootd
+    hostname: xrd-a
+    environment:
+      XRD_ROLE: standalone
+      XRD_NAME: xrd-a
+    volumes:
+      - ./pki:/certs:ro
+      - ./logs/xrd-a:/var/log/xrootd
+      - xrd-a-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 openssl s_client -connect 127.0.0.1:8443 -servername \"$$XRD_NAME\" -CAfile /certs/ca.pem </dev/null 2>&1 | grep -q 'Verify return code: 0'"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    networks: [rta]
+
+  xrd-b:
+    image: rta-it-xrootd:5.9.9
+    hostname: xrd-b
+    environment:
+      XRD_ROLE: server
+      XRD_NAME: xrd-b
+    volumes:
+      - ./pki:/certs:ro
+      - ./logs/xrd-b:/var/log/xrootd
+      - xrd-b-data:/data
+    depends_on:
+      xrd-redir:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 openssl s_client -connect 127.0.0.1:8443 -servername \"$$XRD_NAME\" -CAfile /certs/ca.pem </dev/null 2>&1 | grep -q 'Verify return code: 0'"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    networks: [rta]
+
+  xrd-redir:
+    image: rta-it-xrootd:5.9.9
+    hostname: xrd-redir
+    environment:
+      XRD_ROLE: manager
+      XRD_NAME: xrd-redir
+    volumes:
+      - ./pki:/certs:ro
+      - ./logs/xrd-redir:/var/log/xrootd
+      - xrd-redir-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 openssl s_client -connect 127.0.0.1:8443 -servername \"$$XRD_NAME\" -CAfile /certs/ca.pem </dev/null 2>&1 | grep -q 'Verify return code: 0'"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    networks: [rta]
+
+  rta:
+    image: ${RTA_IMAGE:-rta:dev}
+    pull_policy: never
+    # The image entrypoint is the rta binary. Run init in the same
+    # container so the one-shot is not a second service compose --wait
+    # has to treat as still running.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        rta admin init --config /etc/rta/rta.yaml --vo atlas
+        exec rta run --config /etc/rta/rta.yaml
+    volumes:
+      - ./rta.yaml:/etc/rta/rta.yaml:ro
+      - ./pki/hashed:/etc/grid-security/certificates:ro
+    depends_on:
+      nats-1:
+        condition: service_healthy
+      nats-2:
+        condition: service_healthy
+      nats-3:
+        condition: service_healthy
+      issuer:
+        condition: service_healthy
+      xrd-a:
+        condition: service_healthy
+      xrd-b:
+        condition: service_healthy
+      xrd-redir:
+        condition: service_healthy
+      slow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9464/metrics"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    networks: [rta]
+
+  tester:
+    image: alpine:3.22
+    profiles: ["test"]
+    working_dir: /src
+    entrypoint: ["/src/bin/integration.test"]
+    environment:
+      RTA_IT_NATS: nats://rta:dev-rta-pass@nats-1:4222
+      RTA_IT_ISSUER: https://issuer:8443
+      RTA_IT_CA: /src/test/integration/pki/ca.pem
+      RTA_IT_XRD_A: https://xrd-a:8443
+      RTA_IT_XRD_B: https://xrd-b:8443
+      RTA_IT_REDIR: https://xrd-redir:8443
+      RTA_IT_SLOW: https://slow:8443
+      RTA_IT_LOG_DIR: /logs
+      RTA_IT_DATA_A: /xrd-a-data
+      RTA_IT_DATA_B: /xrd-b-data
+      RTA_IT_DATA_REDIR: /xrd-redir-data
+    volumes:
+      - ../..:/src:ro
+      - ./logs:/logs:ro
+      - xrd-a-data:/xrd-a-data:ro
+      - xrd-b-data:/xrd-b-data:ro
+      - xrd-redir-data:/xrd-redir-data:ro
+    networks: [rta]
+
+volumes:
+  nats-1:
+  nats-2:
+  nats-3:
+  xrd-a-data:
+  xrd-b-data:
+  xrd-redir-data:
+
+networks:
+  rta:
