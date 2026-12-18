@@ -19,3 +19,6 @@ go.work.sum
 *.dylib
 __debug_bin*
 *.prof
+
+test/integration/pki/
+test/integration/logs/

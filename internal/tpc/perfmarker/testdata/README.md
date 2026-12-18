@@ -31,6 +31,19 @@ classifiable address was seen; the COPY engine reports that as
 The bracketed form `tcp:[addr]:port` is the RemoteConnections grammar,
 not the version token.
 
+### xrootd-5.9.9-pull.stream, xrootd-5.9.9-push.stream
+
+Captured from XRootD 5.9.9 (`xrootd-5.9.9-1.el9` on the stable
+EL9 repo) during `make integration`. Pull is a COPY sent to the
+destination while the source was a rate-limited HTTPS proxy in front
+of the other server. Push is a COPY sent to the source. Both bodies
+are the 202 stream the server wrote, including a marker whose
+`Stripe Bytes Transferred` is 0 and then `success: Created` with no
+trailing newline. The pull stream's `RemoteConnections` value is the
+`tcp:<addr>:<port>` form `GetConnectionDescription` writes; the
+address is the integration bridge address from that capture. Push
+omitted `RemoteConnections`.
+
 ### xrootd.stream
 
 Single-stream marker from `TPCHandler::SendPerfMarker` (`\n`, no

@@ -76,6 +76,18 @@ in `deploy/dev/nats.conf` are bcrypt hashes, and the system user can
 only request JetStream server info. Production terminates TLS and
 encrypts JetStream at rest.
 
+## Integration tests
+
+`make integration` builds the local `rta:dev` image, generates a test
+CA, and starts `test/integration/docker-compose.yml`: a 3-node
+JetStream cluster, two XRootD 5.9.9 data servers (HTTPS, XrdHttpTPC,
+SciTokens, adler32), an XRootD manager in front of the second server,
+and a small token issuer. The agent container is that locally built
+image. Compose is set to never pull it.
+
+The Go tests are tagged `integration`, so `go test ./...` does not
+start Docker. `make integration-down` removes the stack.
+
 ## Configuration
 
 `rta config check` loads a YAML file, applies environment overrides, and

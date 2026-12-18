@@ -21,7 +21,9 @@ SOURCE_DATE_EPOCH := $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
 
 .PHONY: build test vet lint fmt fuzz dev-up dev-down dev-smoke compose-up compose-down \
 	version image image-verify image-cross image-cross-check image-index image-publish \
-	image-tags-test clean
+	image-tags-test integration integration-down clean
+
+COMPOSE_IT := docker compose -f test/integration/docker-compose.yml
 
 build:
 	mkdir -p bin
@@ -143,6 +145,24 @@ image-publish:
 image-tags-test:
 	bash scripts/image-tags_test.sh
 	python3 scripts/image-auth-check.py
+
+# integration builds the local image, boots NATS, XRootD 5.9.9, and the
+# token issuer, and runs the go tests tagged integration. go test ./...
+# does not run them. RTA_IMAGE is the tag compose refuses to pull.
+integration: image
+	bash test/integration/scripts/gen-certs.sh
+	mkdir -p test/integration/logs/xrd-a test/integration/logs/xrd-b test/integration/logs/xrd-redir
+	CGO_ENABLED=0 go test -tags integration -c -o bin/integration.test ./test/integration/
+	$(COMPOSE_IT) build
+	$(COMPOSE_IT) up -d --wait --remove-orphans
+	status=0; \
+	$(COMPOSE_IT) --profile test run --rm --no-deps tester -test.v -test.count=1 -test.timeout 20m || status=$$?; \
+	if [ $$status -ne 0 ]; then $(COMPOSE_IT) logs --no-color --tail 160; fi; \
+	$(COMPOSE_IT) down --remove-orphans -v; \
+	exit $$status
+
+integration-down:
+	$(COMPOSE_IT) --profile test down --remove-orphans -v
 
 clean:
 	rm -rf bin $(TOOLS)
