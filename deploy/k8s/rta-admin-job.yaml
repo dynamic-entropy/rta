@@ -1,0 +1,82 @@
+# One-shot rta admin init. Not part of the kustomize base, so a later
+# apply does not rerun it. Edit --vo for each Rucio VO (repeat the flag).
+# The first run creates missing objects. A later run prints diffs and
+# exits non-zero until --apply is added.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rta-admin-init
+  namespace: rta
+  labels:
+    app.kubernetes.io/name: rta
+    app.kubernetes.io/component: admin
+    app.kubernetes.io/part-of: rta
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rta
+        app.kubernetes.io/component: admin
+    spec:
+      restartPolicy: Never
+      serviceAccountName: rta
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rta-admin-init
+          image: ghcr.io/dynamic-entropy/rta:v0.0.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - admin
+            - init
+            - --config
+            - /etc/rta/rta.yaml
+            - --vo
+            - atlas
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: RTA_NATS_USER
+              value: admin
+            - name: RTA_NATS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rta-nats-admin
+                  key: password
+          volumeMounts:
+            - name: config
+              mountPath: /etc/rta
+              readOnly: true
+            - name: nats-tls
+              mountPath: /etc/rta/nats-tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: rta
+            items:
+              - key: rta.yaml
+                path: rta.yaml
+        - name: nats-tls
+          secret:
+            secretName: nats-ca
+            items:
+              - key: ca.crt
+                path: ca.crt

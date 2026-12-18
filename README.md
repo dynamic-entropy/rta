@@ -187,6 +187,8 @@ internal/metrics/     Prometheus registry and /metrics
 test/fakestorage/     scriptable third-party-copy server
 test/integration/     multi-container end-to-end environment
 deploy/dev/           3-node NATS JetStream cluster for local development
+deploy/k8s/           example NATS Helm values and agent manifests
+docs/runbook.md       init, purge, drain, and credential rotation
 ```
 
 `internal/config` loads and validates the agent configuration.
@@ -253,6 +255,18 @@ produces the same platform manifests.
 The binary is cross-compiled: BuildKit's `TARGETOS` and `TARGETARCH` are
 passed to Go, and the runtime stage does not execute a target-architecture
 binary.
+
+## Kubernetes
+
+`deploy/k8s/` is an example 3-node JetStream cluster (official NATS Helm
+chart) and an agent Deployment. The image is pinned to a semver tag,
+`ghcr.io/dynamic-entropy/rta:v0.0.0`, which you replace with a published
+tag or digest. `latest` and `edge` are not used. Install steps are in
+[deploy/k8s/README.md](deploy/k8s/README.md). Init, purge, drain, and
+credential rotation are in [docs/runbook.md](docs/runbook.md).
+
+`make manifests` renders the chart, checks both kustomize trees, and
+runs `rta config check` on `deploy/k8s/rta.yaml`.
 
 ## License
 

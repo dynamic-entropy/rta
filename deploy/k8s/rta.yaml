@@ -1,0 +1,60 @@
+# In-cluster rta configuration. Omitted fields use the built-in defaults
+# documented in deploy/rta.example.yaml.
+#
+#   rta config check --config deploy/k8s/rta.yaml
+#
+# The NATS password is not in this file. The Deployment sets
+# RTA_NATS_PASSWORD from the rta-nats secret. rta admin init overrides
+# the user with RTA_NATS_USER=admin and the rta-nats-admin secret.
+# The pod name is RTA_AGENT_ID, so rta_state records which pod owns a
+# transfer.
+
+nats:
+  # The chart Service in this namespace. noAdvertise is set, so clients
+  # stay on the Service instead of learning pod DNS names.
+  # RTA_NATS_SERVERS=tls://nats:4222
+  servers:
+    - tls://nats:4222
+  # RTA_NATS_USER=rta
+  user: rta
+  tls:
+    # RTA_NATS_TLS_ENABLED=true
+    enabled: true
+    # CA bundle from the nats-ca secret. Not the IGTF directory below.
+    # RTA_NATS_TLS_CA_FILE=/etc/rta/nats-tls/ca.crt
+    ca_file: /etc/rta/nats-tls/ca.crt
+    insecure_skip_verify: false
+
+agent:
+  # Two of these must fit in jetstream.consumer.ack_wait (default 120s)
+  # minus 30s. The exec probe allows three intervals of silence.
+  # RTA_AGENT_HEARTBEAT_INTERVAL=30s
+  heartbeat_interval: 30s
+  # terminationGracePeriodSeconds on the Deployment is 660, sixty seconds
+  # past this deadline, so abort and Release finish before SIGKILL.
+  # Raise both together.
+  # RTA_AGENT_DRAIN_TIMEOUT=10m
+  drain_timeout: 10m
+  # RTA_AGENT_LIVENESS_FILE=/var/run/rta/live
+  liveness_file: /var/run/rta/live
+
+http:
+  # IGTF hashed directory (c_rehash names), mounted from rta-grid-ca.
+  # A flat PEM bundle does not satisfy the loader. SIGHUP reloads this
+  # directory only. It does not reload the NATS CA above.
+  # RTA_HTTP_CA_PATH=/etc/grid-security/certificates
+  ca_path: /etc/grid-security/certificates
+
+metrics:
+  # Off until deploy/overlays/metrics is applied. That overlay sets
+  # RTA_METRICS_ENABLED=true and RTA_METRICS_LISTEN=0.0.0.0:9464.
+  # Loopback is unreachable from a Prometheus scrape.
+  # RTA_METRICS_ENABLED=false
+  enabled: false
+  # RTA_METRICS_LISTEN=127.0.0.1:9464
+  listen: 127.0.0.1:9464
+
+jetstream:
+  # The NATS chart values run three replicas. Keep these equal.
+  # RTA_JETSTREAM_REPLICAS=3
+  replicas: 3

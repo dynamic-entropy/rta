@@ -1,0 +1,289 @@
+# Runbook
+
+Procedures for the NATS cluster and the rta agents installed from
+[deploy/k8s](../deploy/k8s/README.md). Commands assume namespace `rta`,
+Helm release `nats`, and the nats-box contexts `admin` and `sys`.
+
+Logs are slog text on stderr, one event per line, with `agent_id` and
+usually `transfer_id`. Example:
+
+```
+level=INFO msg=draining timeout=10m0s agent_id=rta-7f9c8b6d4-abcde
+level=INFO msg=finished transfer_id=8c1e agent_id=rta-7f9c8b6d4-abcde state=DONE delivery=1
+```
+
+`rta_state` records the same `agent_id`. The Deployment sets it to the
+pod name.
+
+## Accounts
+
+`rucio`, `rta`, and `admin` are users of the JetStream account `RTA`.
+`sys` is the system account and cannot read or write streams. The
+lists are in `deploy/k8s/nats-values.yaml`.
+
+| User | Use |
+| --- | --- |
+| `rucio` | Rucio publishes jobs, puts cancel tombstones, pulls results, and answers `rta.v1.token.<vo>` on the requester's inbox |
+| `rta` | Agents pull the three lane consumers, publish results, request tokens, update `rta_state`, and watch `rta_cancel` |
+| `admin` | `rta admin init`, stream and KV inspection, purge of one subject |
+| `sys` | `nats server report jetstream` |
+
+Job payloads contain bearer tokens. `admin` can fetch a message with
+the JetStream API. Prefer `stream info` and `stream subjects` over
+`stream get`.
+
+## Provision JetStream
+
+The chart creates the servers, the volumes, and the accounts. It does
+not create streams. `rta admin init` does, from the config in the
+`rta` ConfigMap. Defaults that the file does not set are in
+`deploy/rta.example.yaml`: `RTA_JOBS` max age 1 day, duplicates 15
+minutes, work-queue retention; lane consumers `rta-high`, `rta-normal`,
+`rta-low` with ack wait 120s, max deliver 5, backoff 2m, 5m, 10m;
+`RTA_RESULTS` max age 7 days; KV `rta_cancel` and `rta_state`.
+
+Edit `--vo` in `deploy/k8s/rta-admin-job.yaml` first. Repeat the flag
+for every VO. The Job connects as `admin`.
+
+```bash
+kubectl apply -f deploy/k8s/rta-admin-job.yaml
+kubectl -n rta logs job/rta-admin-init
+```
+
+The first run creates what is missing. A second run with the same
+config prints nothing and exits 0. A difference is printed and left in
+place; the Job then fails. Re-apply with `--apply` only after reading
+the diff. Adding `--apply` to a healthy cluster rewrites objects that
+do not match the file.
+
+From a workstation, port-forward and override the in-cluster URL:
+
+```bash
+kubectl -n rta port-forward svc/nats 4222:4222
+RTA_NATS_SERVERS=tls://127.0.0.1:4222 \
+RTA_NATS_USER=admin \
+RTA_NATS_PASSWORD='<admin plaintext>' \
+RTA_NATS_TLS_CA_FILE=./ca.crt \
+  rta admin init --config deploy/k8s/rta.yaml --vo atlas
+```
+
+Without `--vo` the results stream exists and `rucio-<vo>` does not.
+The `rucio` user is allowed to create that consumer later. The agent
+user is not.
+
+## Check the cluster
+
+Three peers and one meta leader:
+
+```bash
+kubectl -n rta exec deploy/nats-box -- \
+  nats --context sys server report jetstream
+```
+
+Streams, consumers, and buckets. Each stream and bucket should report
+replicas 3 and file storage.
+
+```bash
+kubectl -n rta exec deploy/nats-box -- nats stream info RTA_JOBS
+kubectl -n rta exec deploy/nats-box -- nats stream info RTA_RESULTS
+kubectl -n rta exec deploy/nats-box -- nats consumer info RTA_JOBS rta-high
+kubectl -n rta exec deploy/nats-box -- nats consumer info RTA_JOBS rta-normal
+kubectl -n rta exec deploy/nats-box -- nats consumer info RTA_JOBS rta-low
+kubectl -n rta exec deploy/nats-box -- nats kv info rta_cancel
+kubectl -n rta exec deploy/nats-box -- nats kv info rta_state
+```
+
+`nats stream subjects RTA_JOBS` lists the queued subjects. A subject is
+`rta.v1.jobs.<lane>.<vo>.<dst_rse>`. Who holds a transfer:
+
+```bash
+kubectl -n rta exec deploy/nats-box -- nats kv get rta_state <transfer_id>
+```
+
+Do not delete the StatefulSet PVCs to "fix" a report. The encryption
+key and the quorum live there. A missing meta leader with all three
+pods running is a route TLS problem more often than a disk problem:
+the cluster certificate must verify as a client and as a server, and
+its SAN must cover `*.nats-headless.rta.svc.cluster.local`.
+
+## Purge one broken RSE
+
+Purging a subject drops queued jobs for that destination. It does not
+delete `RTA_RESULTS`, `rta_cancel`, or `rta_state`, and it does not
+cancel a copy that is already running. Rucio treats a job that ages
+out of the queue with no result as lost and retries it. That is the
+recovery. Do not purge a healthy RSE to make the queue shorter, and
+never run `nats stream purge RTA_JOBS` without `--subject`. That form
+empties the whole work queue. `admin` is allowed to do it.
+
+1. Stop the submitter from publishing that destination, or the subject
+   is refilled as fast as it is purged.
+2. See what is queued:
+
+```bash
+kubectl -n rta exec deploy/nats-box -- nats stream subjects RTA_JOBS
+```
+
+3. Purge one destination across lanes and VOs. Leave off `--force` so
+   the CLI asks. `SITE_X` is the destination RSE name, the last token
+   of the subject.
+
+```bash
+kubectl -n rta exec -it deploy/nats-box -- \
+  nats stream purge RTA_JOBS --subject 'rta.v1.jobs.*.*.SITE_X'
+```
+
+An exact subject is safer when only one lane is wrong:
+
+```bash
+kubectl -n rta exec -it deploy/nats-box -- \
+  nats stream purge RTA_JOBS \
+  --subject 'rta.v1.jobs.normal.atlas.SITE_X'
+```
+
+In-flight copies keep running. Their result is published before the
+ack. If the purged message was already delivered, the ack fails and
+the agent logs `msg=ack` with the transfer id. The result is already
+in `RTA_RESULTS`, and `rta_state` is the terminal record, so a later
+redelivery logs `msg="already finished"` and does not copy again.
+Copies that are still on the wire finish, stall
+(`marker_idle` 300s, `no_progress` 600s), or get a cancel tombstone
+from Rucio. Purge is the wrong tool for those. Cancel writes
+`rta_cancel`; the agent aborts the copy.
+
+After the purge, `nats stream subjects RTA_JOBS` should not list the
+broken subject. Turn the submitter back on only when the RSE accepts
+transfers again.
+
+## Drain and roll
+
+SIGTERM is the drain. The process stops fetching, heartbeats work that
+is still running, and waits up to `agent.drain_timeout` (10 minutes).
+Jobs not yet in `Execute` are released immediately. When the deadline
+passes it logs `msg="drain deadline"`, aborts what remains, and
+releases each delivery with no delay so another agent takes it. The
+liveness file is still touched during the drain. A failing liveness
+probe in that window means the loop is stuck, not that the pod is
+shutting down.
+
+`terminationGracePeriodSeconds` is 660. The kubelet sends SIGKILL at
+that point. SIGKILL skips Release. The lease then expires at the
+consumer ack wait (120s) and another agent receives the job. A
+terminal `rta_state` makes that delivery ack without a second copy.
+Lowering the grace period below the drain timeout is what drops
+transfers onto that slower path.
+
+Roll, and wait until the new pods are ready before expecting the old
+ones to finish. `maxUnavailable: 0` already orders it that way.
+
+```bash
+kubectl -n rta rollout restart deploy/rta
+kubectl -n rta rollout status deploy/rta
+kubectl -n rta logs deploy/rta --tail=50
+```
+
+Look for `msg=draining`, then `msg=finished`, `msg=released`, or
+`msg="drain deadline"`. A pod that reaches SIGKILL logs nothing
+further; describe the pod and check
+`terminationGracePeriodSeconds`.
+
+Scale-down is the same signal:
+
+```bash
+kubectl -n rta scale deploy/rta --replicas=1
+```
+
+Do not add a `preStop` sleep. It burns the grace period before the
+process starts draining.
+
+## Rotate credentials
+
+Server passwords are bcrypt hashes in `nats-auth`. Client passwords
+are the plaintext in `rta-nats`, `rta-nats-admin`, and the nats-box
+values. Rotate one user at a time.
+
+1. `nats server passwd` for a new hash. Keep the old hash until the
+   new one is loaded.
+2. NATS has one password per user. Overlap by adding a temporary user
+   (`rta-next`) with the same permissions, point a canary agent at it
+   with `RTA_NATS_USER` and `RTA_NATS_PASSWORD`, then on success
+   replace the original hash and roll the rest. Removing the temporary
+   user is the last edit.
+3. Apply the server secret, then reload. The chart runs a config
+   reloader; a Secret change is picked up when the mounted env and
+   config change. If the pods do not reload, restart the StatefulSet
+   with `kubectl -n rta rollout restart statefulset/nats`.
+   Restarting one NATS pod is a quorum event. Wait until
+   `server report jetstream` shows 3 peers and a leader before
+   restarting the next.
+4. Roll the agents after their secret is updated. An open connection
+   keeps the old login until it reconnects. A rejected reconnect
+   crashes the process, which is noisy but does not purge the queue.
+
+Route password: change `config.cluster.routeURLs.password` in the
+untracked values file and `helm upgrade`. Routes reconnect. Same
+rule: one pod at a time if the upgrade rolls the StatefulSet, and
+confirm the meta leader between pods.
+
+### TLS certificates
+
+Client and cluster certificates are the `nats-client-tls` and
+`nats-cluster-tls` secrets. The CA is `nats-ca`.
+
+Server certificate, same CA: replace the secret and let the reloader
+send SIGHUP to `nats-server`. Clients that already trust the CA
+reconnect. Then roll the agents only if you also changed the CA file
+they mount.
+
+CA bundle: install the new CA next to the old one in `nats-ca` (a
+bundle file, both certificates), reload NATS, then roll the agents so
+they read the new file at connect. Remove the old CA only after every
+client and both server certificates chain to the new one. The agent
+reads `nats.tls.ca_file` at dial time. SIGHUP does not reload it.
+
+Grid CAs are the other directory, `http.ca_path`. Update the
+`rta-grid-ca` volume, wait until the mount has the new hashed names,
+then signal each pod. PID 1 is `rta`.
+
+```bash
+kubectl -n rta exec deploy/rta -- kill -HUP 1
+```
+
+A bad directory logs `msg="grid CA reload failed"` and the previous
+pool stays in use. Silence after the signal means the swap worked.
+Idle storage connections are closed. A copy that is already on the
+wire keeps its connection. New handshakes use the new pool. The
+directory must contain hashed names (`HHHHHHHH.N`). A reload that
+finds none fails and keeps the old pool.
+
+The agent config file is not reread on SIGHUP. A change to the
+ConfigMap needs a rollout.
+
+## Failure modes
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| Pod `CrashLoopBackOff`, log `http.ca_path` | Grid directory missing or not hashed | Fix `rta-grid-ca`, then the next start loads it. SIGHUP cannot fix a process that already exited |
+| `liveness file missing` or `liveness age` | Supervisor loop has not rewritten the file. During startup, NATS is down or the consumers do not exist. After start, the loop is stuck | `kubectl logs`. `msg=fetch` is a NATS or permission error. Create the layout with `admin init` if the consumers are missing |
+| `Permissions Violation` | The user is outside its subject list | Agents must be `rta`. Init must be `admin`. A purge needs `admin` |
+| `server report` has no leader, or fewer than 3 peers | Quorum lost, or route TLS is rejected | Do not delete PVCs. Check route certificate SANs and key usage. Restore the downed pod |
+| `msg="lease lost"` and `rta_lease_lost_total` climbing | Heartbeats are not sticking. Ack wait is 120s; the agent fences 30s before that | Look for a stuck process, a clock jump, or NATS refusing the ack. Another agent will receive the job |
+| `rta_queue_pending` high, `rta_transfers_active` low | Agents are not pulling, or every slot is busy | `consumer info` `num_pending` versus `num_ack_pending`. Pending with idle agents is a connect or permission failure. Ack pending with a dead pod clears after 120s |
+| `rta_queue_ack_pending` stuck and logs show `msg=ack` | A purge or a stream edit removed the delivery | The result may already be published. Check `RTA_RESULTS` and `rta_state` before submitting the file again |
+| `rta_token_refresh_total` `result` not `ok` | The token request found no responder, or the reply was late | `rucio` must be subscribed to `rta.v1.token.<vo>` in queue group `rucio-token`. The agent publishes; it does not subscribe |
+| `rta_stalls_total` `kind` `marker_idle` or `no_progress` | The storage endpoint went quiet | One RSE: follow the purge section after the copies fail or you cancel them. The defaults are 300s with no marker and 600s with no byte progress |
+| `rta_holding_queue_jobs` high | The per-link cap is full. Leases are still extended | This is backpressure, not a stuck lease. Raising replicas does not raise a per-agent cap |
+| Rollout killed the pod in about a minute | Grace period shorter than the drain, or a `preStop` hook consumed it | Put `terminationGracePeriodSeconds` back to 660 while drain is 10m |
+| Scrape connection refused | Metrics are off, or still bound to 127.0.0.1 | Apply `deploy/overlays/metrics`. The listener is `GET /metrics` only |
+| `msg=fetch` after a NATS upgrade | Subject permission or API name drift | Compare the server log with the allow list before widening it. Do not grant `$JS.API.>` to `rta` or `rucio` |
+
+Useful series once the metrics overlay is on:
+
+- `rta_transfers_active`, `rta_queue_pending`, `rta_queue_ack_pending`
+- `rate(rta_bytes_transferred_total[1m])` and `rta_throughput_bytes_per_second`
+- `rta_transfers_finished_total`, `rta_lease_lost_total`, `rta_lease_extensions_total`
+- `rta_token_refresh_total`, `rta_stalls_total`, `rta_holding_queue_jobs`
+
+`rta_queue_pending` is sampled from consumer info every 15s. It is the
+same depth KEDA would read from `num_pending` on `rta-high`,
+`rta-normal`, and `rta-low`.

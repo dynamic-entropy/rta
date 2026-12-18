@@ -1,0 +1,22 @@
+# Turns on the only HTTP listener. 0.0.0.0 is required so a scrape of
+# the pod IP succeeds. 127.0.0.1 stays in the ConfigMap and is overridden
+# by these variables.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rta
+  namespace: rta
+spec:
+  template:
+    spec:
+      containers:
+        - name: rta
+          ports:
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+          env:
+            - name: RTA_METRICS_ENABLED
+              value: "true"
+            - name: RTA_METRICS_LISTEN
+              value: "0.0.0.0:9464"

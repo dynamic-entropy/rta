@@ -48,7 +48,9 @@ JetStream at rest.
 
 Open pull requests against `master`. CI checks formatting, runs
 golangci-lint, `go vet`, `go test -race ./...`, a short fuzz of the
-performance-marker parser, and builds `rta`.
+performance-marker parser, and builds `rta`. A separate workflow runs
+`make manifests`, which renders the NATS Helm values and validates
+`deploy/k8s/`.
 The image workflow builds the container on every pull request and does
 not push it. Pushes to `master`, and semver tags `vX.Y.Z`, publish the
 multi-arch image described in the README.
