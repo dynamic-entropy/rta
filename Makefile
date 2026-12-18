@@ -9,8 +9,23 @@ INDEX_OUT ?= bin/image-index.tar
 COMPOSE := docker compose -f deploy/dev/docker-compose.yml
 
 GOLANGCI_LINT_VERSION := 2.15.0
+HELM_VERSION := 3.17.4
+KUBECONFORM_VERSION := 0.6.7
+KUBECTL_VERSION := 1.33.5
+NATS_SERVER_VERSION := 2.15.3
 TOOLS := $(CURDIR)/.tools
 GOLANGCI_LINT := $(TOOLS)/golangci-lint-v$(GOLANGCI_LINT_VERSION)
+HELM := $(TOOLS)/helm-v$(HELM_VERSION)
+KUBECONFORM := $(TOOLS)/kubeconform-v$(KUBECONFORM_VERSION)
+KUBECTL := $(TOOLS)/kubectl-v$(KUBECTL_VERSION)
+NATS_SERVER := $(TOOLS)/nats-server-v$(NATS_SERVER_VERSION)
+
+UNAME_M := $(shell uname -m)
+ifeq ($(UNAME_M),aarch64)
+TOOL_ARCH := arm64
+else
+TOOL_ARCH := amd64
+endif
 
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -19,7 +34,7 @@ SOURCE_DATE_EPOCH := $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
 
 .DEFAULT_GOAL := build
 
-.PHONY: build test vet lint fmt fuzz dev-up dev-down dev-smoke compose-up compose-down \
+.PHONY: build test vet lint fmt fuzz manifests dev-up dev-down dev-smoke compose-up compose-down \
 	version image image-verify image-cross image-cross-check image-index image-publish \
 	image-tags-test integration integration-down clean
 
@@ -52,10 +67,42 @@ lint: $(GOLANGCI_LINT)
 	$(GOLANGCI_LINT) run ./...
 	$(GOLANGCI_LINT) fmt --diff
 
+# manifests renders the NATS chart and the kustomize trees, rejects a
+# floating image tag, and runs kubeconform plus nats-server -t.
+manifests: build $(HELM) $(KUBECONFORM) $(KUBECTL) $(NATS_SERVER)
+	HELM='$(HELM)' KUBECONFORM='$(KUBECONFORM)' KUBECTL='$(KUBECTL)' NATS_SERVER='$(NATS_SERVER)' \
+		bash scripts/manifests.sh
+
 $(GOLANGCI_LINT):
 	mkdir -p $(TOOLS)
 	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/v$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b $(TOOLS) v$(GOLANGCI_LINT_VERSION)
 	mv $(TOOLS)/golangci-lint $(GOLANGCI_LINT)
+
+$(HELM):
+	mkdir -p $(TOOLS)
+	curl -fsSL -o $(TOOLS)/helm.tgz https://get.helm.sh/helm-v$(HELM_VERSION)-linux-$(TOOL_ARCH).tar.gz
+	tar -C $(TOOLS) -xzf $(TOOLS)/helm.tgz --strip-components=1 linux-$(TOOL_ARCH)/helm
+	mv $(TOOLS)/helm $(HELM)
+	rm -f $(TOOLS)/helm.tgz $(TOOLS)/LICENSE $(TOOLS)/README.md
+
+$(KUBECONFORM):
+	mkdir -p $(TOOLS)
+	curl -fsSL -o $(TOOLS)/kubeconform.tgz https://github.com/yannh/kubeconform/releases/download/v$(KUBECONFORM_VERSION)/kubeconform-linux-$(TOOL_ARCH).tar.gz
+	tar -C $(TOOLS) -xzf $(TOOLS)/kubeconform.tgz kubeconform
+	mv $(TOOLS)/kubeconform $(KUBECONFORM)
+	rm -f $(TOOLS)/kubeconform.tgz
+
+$(KUBECTL):
+	mkdir -p $(TOOLS)
+	curl -fsSL -o $(KUBECTL) https://dl.k8s.io/release/v$(KUBECTL_VERSION)/bin/linux/$(TOOL_ARCH)/kubectl
+	chmod +x $(KUBECTL)
+
+$(NATS_SERVER):
+	mkdir -p $(TOOLS)
+	curl -fsSL -o $(TOOLS)/nats-server.tgz https://github.com/nats-io/nats-server/releases/download/v$(NATS_SERVER_VERSION)/nats-server-v$(NATS_SERVER_VERSION)-linux-$(TOOL_ARCH).tar.gz
+	tar -C $(TOOLS) -xzf $(TOOLS)/nats-server.tgz --strip-components=1 nats-server-v$(NATS_SERVER_VERSION)-linux-$(TOOL_ARCH)/nats-server
+	mv $(TOOLS)/nats-server $(NATS_SERVER)
+	rm -f $(TOOLS)/nats-server.tgz $(TOOLS)/LICENSE $(TOOLS)/README.md
 
 # dev-up starts the 3-node JetStream cluster and waits until each node
 # reports a meta group of size 3. dev-smoke checks the same fact with

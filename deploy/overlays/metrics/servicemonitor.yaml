@@ -1,0 +1,22 @@
+# Requires the Prometheus Operator CRD. Prometheus selects this object
+# with its serviceMonitorSelector; add a label there if the operator
+# does not select every ServiceMonitor in the namespace.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rta
+  namespace: rta
+  labels:
+    app.kubernetes.io/name: rta
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/part-of: rta
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rta
+      app.kubernetes.io/component: agent
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scheme: http

@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: rta
+
+resources:
+  - namespace.yaml
+  - rta-serviceaccount.yaml
+  - rta-deployment.yaml
+  - rta-pdb.yaml
+
+configMapGenerator:
+  - name: rta
+    files:
+      - rta.yaml=rta.yaml
+      - liveness.sh=liveness.sh
+    options:
+      disableNameSuffixHash: true
+      labels:
+        app.kubernetes.io/name: rta
+        app.kubernetes.io/component: agent
+        app.kubernetes.io/part-of: rta
+
+# Replace the tag, or set digest, before installing. The Deployment
+# already names ghcr.io/dynamic-entropy/rta:v0.0.0 so a plain kubectl
+# apply of that file stays pinned. latest and edge are not valid pins.
+images:
+  - name: ghcr.io/dynamic-entropy/rta
+    newTag: v0.0.0

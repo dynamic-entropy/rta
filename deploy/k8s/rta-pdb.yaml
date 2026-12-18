@@ -1,0 +1,18 @@
+# One voluntary disruption at a time. maxUnavailable stays valid when a
+# scaler changes the replica count; minAvailable: 1 would block eviction
+# of the last pod.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rta
+  namespace: rta
+  labels:
+    app.kubernetes.io/name: rta
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/part-of: rta
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rta
+      app.kubernetes.io/component: agent

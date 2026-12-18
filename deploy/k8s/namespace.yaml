@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rta
+  labels:
+    app.kubernetes.io/name: rta
+    app.kubernetes.io/part-of: rta

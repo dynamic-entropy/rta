@@ -1,0 +1,292 @@
+# Official NATS Helm chart values for the rta JetStream cluster.
+# Chart 2.15.3 (nats-server 2.15.3, the same server the agent is built
+# against). Render with:
+#
+#   helm template nats nats/nats --version 2.15.3 -n rta -f deploy/k8s/nats-values.yaml
+#
+# Install only after replacing every replace-before-install password
+# and after creating the secrets named below. Those placeholders are
+# public. They are not a production credential.
+#
+# Streams are account-scoped, so rucio, rta, and admin are users of one
+# JetStream account, RTA, each with its own password and subject list.
+# SYS is a separate account with no JetStream, used for server reports.
+# Exporting the JetStream API across accounts would be wider than these
+# lists.
+
+fullnameOverride: nats
+
+tlsCA:
+  enabled: true
+  secretName: nats-ca
+  key: ca.crt
+
+config:
+  cluster:
+    enabled: true
+    replicas: 3
+    routeURLs:
+      # Override from an untracked values file. The route password is
+      # plaintext on the cluster port, which is not published on the
+      # Service. TLS still covers the route.
+      user: rta-route
+      password: replace-before-install
+      useFQDN: true
+      k8sClusterDomain: cluster.local
+    tls:
+      enabled: true
+      secretName: nats-cluster-tls
+      merge:
+        handshake_first: true
+        # Each route presents this certificate. It needs serverAuth and
+        # clientAuth, and a SAN for *.nats-headless.rta.svc.cluster.local.
+        verify: true
+        timeout: 2
+  jetstream:
+    enabled: true
+    fileStore:
+      pvc:
+        enabled: true
+        size: 10Gi
+    memoryStore:
+      enabled: true
+      maxSize: 1Gi
+    merge:
+      # nats-server 2.15 reads these on the jetstream block. $NATS_JS_KEY
+      # is the nats-auth secret key js-key. Any length is hashed into the
+      # chacha key. Losing the key makes the PVCs unreadable.
+      cipher: chacha
+      key: "<< $NATS_JS_KEY >>"
+  nats:
+    tls:
+      enabled: true
+      secretName: nats-client-tls
+      merge:
+        handshake_first: true
+        timeout: 2
+  monitor:
+    enabled: true
+  merge:
+    system_account: SYS
+    accounts:
+      SYS:
+        users:
+          - user: sys
+            # Bcrypt hash from `nats server passwd`, not the plaintext.
+            password: "<< $NATS_AUTH_SYS >>"
+            permissions:
+              publish:
+                allow:
+                  - "$SYS.REQ.SERVER.PING.JSZ"
+                  - "$SYS.REQ.SERVER.*.JSZ"
+                deny:
+                  - "$JS.API.META.LEADER.STEPDOWN"
+                  - "$JS.API.SERVER.REMOVE"
+              subscribe:
+                allow:
+                  - "_INBOX.>"
+      RTA:
+        jetstream: enabled
+        users:
+          # Rucio submitter and receiver. Publish jobs, put cancels,
+          # pull rucio-<vo> on RTA_RESULTS, subscribe to token requests
+          # and answer on the requester inbox.
+          - user: rucio
+            password: "<< $NATS_AUTH_RUCIO >>"
+            permissions:
+              publish:
+                allow:
+                  - "rta.v1.jobs.>"
+                  - "$KV.rta_cancel.>"
+                  - "$JS.API.INFO"
+                  - "$JS.API.STREAM.INFO.RTA_JOBS"
+                  - "$JS.API.STREAM.INFO.RTA_RESULTS"
+                  - "$JS.API.STREAM.INFO.KV_rta_cancel"
+                  - "$JS.API.DIRECT.GET.KV_rta_cancel"
+                  - "$JS.API.DIRECT.GET.KV_rta_cancel.>"
+                  - "$JS.API.STREAM.MSG.GET.KV_rta_cancel"
+                  - "$JS.API.CONSUMER.INFO.RTA_RESULTS.>"
+                  - "$JS.API.CONSUMER.NAMES.RTA_RESULTS"
+                  - "$JS.API.CONSUMER.LIST.RTA_RESULTS"
+                  - "$JS.API.CONSUMER.CREATE.RTA_RESULTS"
+                  - "$JS.API.CONSUMER.CREATE.RTA_RESULTS.>"
+                  - "$JS.API.CONSUMER.MSG.NEXT.RTA_RESULTS.>"
+                  - "$JS.ACK.RTA_RESULTS.>"
+                deny:
+                  - "rta.v1.results.>"
+                  - "rta.v1.token.>"
+                  - "$KV.rta_state.>"
+                  - "$JS.ACK.RTA_JOBS.>"
+                  - "$JS.ACK.KV_>"
+                  - "$JS.API.STREAM.CREATE.>"
+                  - "$JS.API.STREAM.UPDATE.>"
+                  - "$JS.API.STREAM.DELETE.>"
+                  - "$JS.API.STREAM.PURGE.>"
+                  - "$JS.API.STREAM.MSG.DELETE.>"
+                  - "$JS.API.CONSUMER.CREATE.RTA_JOBS.>"
+                  - "$JS.API.CONSUMER.CREATE.KV_>"
+                  - "$JS.API.CONSUMER.DELETE.>"
+                  - "$JS.API.CONSUMER.PAUSE.>"
+                  - "$JS.API.META.LEADER.STEPDOWN"
+                  - "$JS.API.SERVER.REMOVE"
+              subscribe:
+                allow:
+                  - "_INBOX.>"
+                  - "rta.v1.token.>"
+              # Sibling of publish and subscribe. One reply per request,
+              # only to the inbox the request set, within 10s. This user
+              # has no publish allow for rta.v1.token.
+              allow_responses:
+                max: 1
+                expires: 10s
+          # The agent. Consume the three lane consumers, publish
+          # results, read and write rta_state, read and watch
+          # rta_cancel, request tokens.
+          - user: rta
+            password: "<< $NATS_AUTH_RTA >>"
+            permissions:
+              publish:
+                allow:
+                  - "rta.v1.results.>"
+                  - "rta.v1.token.>"
+                  - "$KV.rta_state.>"
+                  - "$JS.API.INFO"
+                  - "$JS.API.STREAM.INFO.RTA_JOBS"
+                  - "$JS.API.STREAM.INFO.RTA_RESULTS"
+                  - "$JS.API.STREAM.INFO.KV_rta_state"
+                  - "$JS.API.STREAM.INFO.KV_rta_cancel"
+                  - "$JS.API.DIRECT.GET.KV_rta_state"
+                  - "$JS.API.DIRECT.GET.KV_rta_state.>"
+                  - "$JS.API.DIRECT.GET.KV_rta_cancel"
+                  - "$JS.API.DIRECT.GET.KV_rta_cancel.>"
+                  - "$JS.API.STREAM.MSG.GET.KV_rta_state"
+                  - "$JS.API.STREAM.MSG.GET.KV_rta_cancel"
+                  - "$JS.API.CONSUMER.INFO.RTA_JOBS.rta-high"
+                  - "$JS.API.CONSUMER.INFO.RTA_JOBS.rta-normal"
+                  - "$JS.API.CONSUMER.INFO.RTA_JOBS.rta-low"
+                  - "$JS.API.CONSUMER.MSG.NEXT.RTA_JOBS.rta-high"
+                  - "$JS.API.CONSUMER.MSG.NEXT.RTA_JOBS.rta-normal"
+                  - "$JS.API.CONSUMER.MSG.NEXT.RTA_JOBS.rta-low"
+                  - "$JS.ACK.RTA_JOBS.rta-high.>"
+                  - "$JS.ACK.RTA_JOBS.rta-normal.>"
+                  - "$JS.ACK.RTA_JOBS.rta-low.>"
+                  - "$JS.API.CONSUMER.CREATE.KV_rta_cancel"
+                  - "$JS.API.CONSUMER.CREATE.KV_rta_cancel.>"
+                  - "$JS.API.CONSUMER.INFO.KV_rta_cancel.>"
+                  - "$JS.API.CONSUMER.MSG.NEXT.KV_rta_cancel.>"
+                  - "$JS.API.CONSUMER.DELETE.KV_rta_cancel.>"
+                  - "$JS.ACK.KV_rta_cancel.>"
+                deny:
+                  - "rta.v1.jobs.>"
+                  - "$KV.rta_cancel.>"
+                  - "$JS.ACK.RTA_RESULTS.>"
+                  - "$JS.API.STREAM.CREATE.>"
+                  - "$JS.API.STREAM.UPDATE.>"
+                  - "$JS.API.STREAM.DELETE.>"
+                  - "$JS.API.STREAM.PURGE.>"
+                  - "$JS.API.STREAM.MSG.DELETE.>"
+                  - "$JS.API.CONSUMER.CREATE.RTA_JOBS.>"
+                  - "$JS.API.CONSUMER.CREATE.RTA_RESULTS.>"
+                  - "$JS.API.CONSUMER.DELETE.RTA_JOBS.>"
+                  - "$JS.API.CONSUMER.DELETE.RTA_RESULTS.>"
+                  - "$JS.API.CONSUMER.MSG.NEXT.RTA_RESULTS.>"
+                  - "$JS.API.META.LEADER.STEPDOWN"
+                  - "$JS.API.SERVER.REMOVE"
+              subscribe:
+                allow:
+                  - "_INBOX.>"
+          # Operator. Creates and updates the layout, purges one subject,
+          # and reads stream and KV info. Cannot publish jobs, results,
+          # tokens, or KV values, and cannot step a meta leader down.
+          - user: admin
+            password: "<< $NATS_AUTH_ADMIN >>"
+            permissions:
+              publish:
+                allow:
+                  - "$JS.API.>"
+                deny:
+                  - "$JS.API.META.LEADER.STEPDOWN"
+                  - "$JS.API.SERVER.REMOVE"
+              subscribe:
+                allow:
+                  - "_INBOX.>"
+
+container:
+  env:
+    NATS_AUTH_RUCIO:
+      valueFrom:
+        secretKeyRef:
+          name: nats-auth
+          key: rucio-hash
+    NATS_AUTH_RTA:
+      valueFrom:
+        secretKeyRef:
+          name: nats-auth
+          key: rta-hash
+    NATS_AUTH_ADMIN:
+      valueFrom:
+        secretKeyRef:
+          name: nats-auth
+          key: admin-hash
+    NATS_AUTH_SYS:
+      valueFrom:
+        secretKeyRef:
+          name: nats-auth
+          key: sys-hash
+    NATS_JS_KEY:
+      valueFrom:
+        secretKeyRef:
+          name: nats-auth
+          key: js-key
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+
+podTemplate:
+  topologySpreadConstraints:
+    kubernetes.io/hostname:
+      maxSkew: 1
+      whenUnsatisfiable: DoNotSchedule
+
+service:
+  ports:
+    monitor:
+      enabled: false
+    cluster:
+      enabled: false
+
+# Off by default. Set enabled: true and podMonitor.enabled: true to
+# scrape nats-server. That PodMonitor is a Prometheus Operator CRD and
+# is independent of the rta /metrics overlay.
+promExporter:
+  enabled: false
+
+natsBox:
+  enabled: true
+  defaultContextName: admin
+  contexts:
+    # The chart always emits a context named default. Point it at TLS
+    # so the secret has no cleartext URL. The selected context is admin.
+    default:
+      merge:
+        url: tls://nats:4222
+    admin:
+      merge:
+        user: admin
+        password: replace-before-install
+        url: tls://nats:4222
+    sys:
+      merge:
+        user: sys
+        password: replace-before-install
+        url: tls://nats:4222
+  container:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
