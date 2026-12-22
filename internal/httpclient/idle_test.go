@@ -19,6 +19,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ func TestIdleConnectionsCloseAfterTimeout(t *testing.T) {
 	writeHash(t, dir, "abc12345.0", ca.pem)
 	leaf := makeLeaf(t, ca, []net.IP{net.ParseIP("127.0.0.1")})
 
+	release := make(chan struct{})
 	srv := startTLS(t, nil, leaf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "COPY" {
 			w.WriteHeader(http.StatusOK)
@@ -44,7 +46,14 @@ func TestIdleConnectionsCloseAfterTimeout(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "text/plain")
 		w.WriteHeader(http.StatusAccepted)
-		_, _ = io.WriteString(w, "Perf Marker\nEnd\nsuccess: Created\n")
+		_, _ = io.WriteString(w, "Perf Marker\nEnd\n")
+		flusher.Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
+		_, _ = io.WriteString(w, "success: Created\n")
 		flusher.Flush()
 	}), true)
 
@@ -61,6 +70,14 @@ func TestIdleConnectionsCloseAfterTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	host := "https://" + srv.Listener.Addr().String()
+	if got := gaugeOrZero(t, set, "rta_http_conns_idle", host); got != 0 {
+		t.Fatalf("idle gauge while COPY is held = %v, want 0", got)
+	}
+	if got := gaugeOrZero(t, set, "rta_http_conns_open", host); got != 1 {
+		t.Fatalf("open gauge while COPY is held = %v, want 1", got)
+	}
+	close(release)
 	br := bufio.NewReader(resp.Body)
 	for {
 		line, err := br.ReadString('\n')
@@ -75,7 +92,6 @@ func TestIdleConnectionsCloseAfterTimeout(t *testing.T) {
 	if err := resp.Body.Close(); err != nil {
 		t.Fatal(err)
 	}
-	host := "https://" + srv.Listener.Addr().String()
 	if got := gaugeOrZero(t, set, "rta_http_conns_idle", host); got != 1 {
 		t.Fatalf("idle gauge after COPY = %v, want 1", got)
 	}
@@ -92,6 +108,70 @@ func TestIdleConnectionsCloseAfterTimeout(t *testing.T) {
 	}
 	if got := gaugeOrZero(t, set, "rta_http_conns_idle", host); got != 0 {
 		t.Fatalf("idle gauge %v after idle timeout", got)
+	}
+}
+
+func TestIdleGaugeStaysZeroWhileCopiesAreHeld(t *testing.T) {
+	ca := makeCA(t, "idle-many-ca")
+	dir := t.TempDir()
+	writeHash(t, dir, "abc12345.0", ca.pem)
+	leaf := makeLeaf(t, ca, []net.IP{net.ParseIP("127.0.0.1")})
+	release := make(chan struct{})
+	srv := startTLS(t, nil, leaf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		flusher := w.(http.Flusher)
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, "Perf Marker\nEnd\n")
+		flusher.Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
+		_, _ = io.WriteString(w, "success: Created\n")
+		flusher.Flush()
+	}), true)
+	set := metrics.New(metrics.Options{})
+	c := newClient(t, dir, nil, WithObserver(set))
+	const n = 40
+	var wg sync.WaitGroup
+	errc := make(chan error, n)
+	for range n {
+		wg.Go(func() {
+			req, err := http.NewRequestWithContext(WithForceHTTP1(t.Context()), "COPY", srv.URL+"/file", nil)
+			if err != nil {
+				errc <- err
+				return
+			}
+			resp, err := c.Do(req)
+			if err != nil {
+				errc <- err
+				return
+			}
+			_, _ = io.Copy(io.Discard, resp.Body)
+			errc <- resp.Body.Close()
+		})
+	}
+	host := "https://" + srv.Listener.Addr().String()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if gaugeOrZero(t, set, "rta_http_conns_open", host) == n {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := gaugeOrZero(t, set, "rta_http_conns_open", host); got != n {
+		t.Fatalf("open %v, want %d", got, n)
+	}
+	if got := gaugeOrZero(t, set, "rta_http_conns_idle", host); got != 0 {
+		t.Fatalf("idle while %d COPYs are held = %v, want 0", n, got)
+	}
+	close(release)
+	wg.Wait()
+	close(errc)
+	for err := range errc {
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
