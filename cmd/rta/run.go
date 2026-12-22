@@ -70,6 +70,12 @@ func runRun(args []string, stdout, stderr io.Writer, environ []string) int {
 	slog.SetDefault(log)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	if _, err := startPprof(ctx, log); err != nil {
+		if ferr := fprintf(stderr, "%s\n", err); ferr != nil {
+			return 1
+		}
+		return 1
+	}
 	if err := serve(ctx, cfg, log); err != nil && !errors.Is(err, context.Canceled) {
 		if ferr := fprintf(stderr, "%s\n", err); ferr != nil {
 			return 1
