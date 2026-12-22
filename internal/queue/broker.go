@@ -155,6 +155,20 @@ type Delivery interface {
 	Term(ctx context.Context) error
 }
 
+// BatchHeartbeater sends a heartbeat without waiting for the server.
+// Confirm extends the local lease only after Flush has succeeded.
+// A delivery that does not implement this is heartbeated with InProgress.
+type BatchHeartbeater interface {
+	Progress(ctx context.Context) error
+	Confirm() error
+}
+
+// Flusher waits until writes already sent on the broker connection have
+// reached the server. The supervisor flushes once per heartbeat tick.
+type Flusher interface {
+	Flush(ctx context.Context) error
+}
+
 // Broker is how an agent talks to the durable queue.
 //
 // Fetch is lane-aware: the caller chooses the priority lane, and the

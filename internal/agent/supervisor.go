@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -81,6 +82,10 @@ type Supervisor struct {
 	wake     chan struct{}
 	stopping chan struct{}
 	wg       sync.WaitGroup
+
+	beatMu    sync.Mutex
+	beating   bool
+	beatAgain bool
 
 	// Test hooks. Nil in production.
 	started   chan struct{}
@@ -420,11 +425,13 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		case now := <-ticker.C():
 			s.touch(now)
 			s.clearBackoff()
-			s.beat(ctx, now)
+			// Heartbeats run off this loop. A tick that arrives while a
+			// beat is in flight schedules one follow-up and does not
+			// overlap the flush.
+			s.startBeat(ctx, now)
 			if s.pastDrain(now) {
 				s.abortAll()
 			}
-			s.note(s.beatNote)
 		case now := <-drainC:
 			if s.pastDrain(now) || s.isDraining() {
 				s.abortAll()
@@ -831,10 +838,13 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 		}
 		return
 	}
-	settle, cancel := s.settleContext(ctx)
-	defer cancel()
-	if err := j.del.InProgress(settle); err != nil {
-		if errors.Is(err, queue.ErrLeaseLost) || errors.Is(err, queue.ErrSettled) {
+	// A heartbeat inside the last interval already refreshed the lease.
+	// Repeating InProgress here adds a flush to every completion.
+	if s.leaseNeedsRefresh(j) {
+		settle, cancel := s.settleContext(ctx)
+		err := j.del.InProgress(settle)
+		cancel()
+		if err != nil && (errors.Is(err, queue.ErrLeaseLost) || errors.Is(err, queue.ErrSettled)) {
 			s.fence(j, err)
 			s.abandon(ctx, j)
 			return
@@ -844,7 +854,7 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 		s.abandon(ctx, j)
 		return
 	}
-	if err := s.broker.PublishResult(settle, out); err != nil {
+	if err := s.publishResult(ctx, j, out); err != nil {
 		s.log.Error("publish result", "transfer_id", id, "err", err)
 		s.abandon(ctx, j)
 		if !s.isFenced(j) && !errors.Is(err, queue.ErrLeaseLost) {
@@ -852,6 +862,8 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 		}
 		return
 	}
+	settle, cancel := s.settleContext(ctx)
+	defer cancel()
 	s.recordFinished(j, out)
 	if err := s.writeTerminal(settle, j, out.State); err != nil {
 		s.log.Error("state", "transfer_id", id, "err", err)
@@ -870,6 +882,69 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 		return
 	}
 	s.log.Info("finished", "transfer_id", id, "state", string(out.State), "delivery", j.n)
+}
+
+// publishResult retries a transient result publish. Nats-Msg-Id is
+// transfer_id:state, so a retry inside the duplicates window does not
+// store a second result. ErrLeaseLost, ErrClosed, and a cancelled
+// caller stop the retries. Each attempt has its own settle timeout.
+func (s *Supervisor) publishResult(ctx context.Context, j *job, out *msg.TransferResult) error {
+	var err error
+	backoff := 50 * time.Millisecond
+	for attempt := range 5 {
+		if s.isFenced(j) {
+			return queue.ErrLeaseLost
+		}
+		pubCtx, cancel := s.settleContext(ctx)
+		err = s.broker.PublishResult(pubCtx, out)
+		cancel()
+		if err == nil {
+			return nil
+		}
+		if errors.Is(err, queue.ErrClosed) || errors.Is(err, queue.ErrLeaseLost) {
+			return err
+		}
+		if attempt == 4 || !retryablePublish(err) {
+			return err
+		}
+		timer := time.NewTimer(backoff)
+		select {
+		case <-timer.C:
+		case <-s.stopping:
+			timer.Stop()
+			return err
+		}
+		if backoff < 400*time.Millisecond {
+			backoff *= 2
+		}
+	}
+	return err
+}
+
+func retryablePublish(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return true
+	}
+	// nats.go returns this when PublishAsyncMaxPending stays full for
+	// the stall wait. The text is stable across the jetstream wrapper.
+	text := err.Error()
+	return strings.Contains(text, "stalled with too many outstanding async published messages") ||
+		strings.Contains(text, "timeout") ||
+		strings.Contains(text, "connection") ||
+		strings.Contains(text, "no response")
+}
+
+func (s *Supervisor) leaseNeedsRefresh(j *job) bool {
+	s.mu.Lock()
+	last := j.lastExtend
+	s.mu.Unlock()
+	if last.IsZero() {
+		return true
+	}
+	return s.clk.Now().Sub(last) >= s.heartbeat
 }
 
 // ackQuiet settles a delivery whose terminal rta_state was already
@@ -916,6 +991,35 @@ func (s *Supervisor) release(ctx context.Context, d queue.Delivery) {
 	s.log.Info("released", "transfer_id", id)
 }
 
+// startBeat runs one heartbeat pass without blocking fetch or drain.
+// A tick that arrives during a pass requests one follow-up. Passes do
+// not overlap, so two flushes cannot confirm the same heartbeat twice.
+func (s *Supervisor) startBeat(ctx context.Context, now time.Time) {
+	s.beatMu.Lock()
+	if s.beating {
+		s.beatAgain = true
+		s.beatMu.Unlock()
+		return
+	}
+	s.beating = true
+	s.beatMu.Unlock()
+	s.wg.Go(func() {
+		for {
+			s.beat(ctx, now)
+			s.note(s.beatNote)
+			s.beatMu.Lock()
+			if !s.beatAgain {
+				s.beating = false
+				s.beatMu.Unlock()
+				return
+			}
+			s.beatAgain = false
+			s.beatMu.Unlock()
+			now = s.clk.Now()
+		}
+	})
+}
+
 func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 	limit := s.ackWait - config.LeaseAbortMargin
 	// Queued jobs are heartbeated by the gate, from this same tick.
@@ -925,25 +1029,54 @@ func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 			s.log.Warn("holding heartbeat", "err", err)
 		}
 	}
-	for _, j := range s.snapshot() {
+	jobs := s.snapshot()
+	pending := make([]*job, 0, len(jobs))
+	for _, j := range jobs {
 		if s.isHolding(j) {
 			continue
 		}
-		s.beatOne(ctx, j, now, limit)
+		if s.beatSend(ctx, j, now, limit) {
+			pending = append(pending, j)
+		}
+	}
+	if flusher, ok := s.broker.(queue.Flusher); ok && len(pending) > 0 {
+		settle, cancel := s.settleContext(ctx)
+		err := flusher.Flush(settle)
+		cancel()
+		if err != nil {
+			// The server may not have stored these heartbeats. Leave
+			// every local deadline where it was.
+			return
+		}
+	}
+	for _, j := range pending {
+		s.beatConfirm(ctx, j, now, limit)
 	}
 }
 
-func (s *Supervisor) beatOne(ctx context.Context, j *job, now time.Time, limit time.Duration) {
+// beatSend writes one heartbeat. It reports whether Confirm still has
+// to run. Deliveries that flush inside InProgress are confirmed here.
+func (s *Supervisor) beatSend(ctx context.Context, j *job, now time.Time, limit time.Duration) bool {
 	s.mu.Lock()
 	if j.fenced || j.retired {
 		s.mu.Unlock()
-		return
+		return false
 	}
 	last := j.lastExtend
 	s.mu.Unlock()
 
 	settle, cancel := s.settleContext(ctx)
 	defer cancel()
+	if batch, ok := j.del.(queue.BatchHeartbeater); ok {
+		if _, flushes := s.broker.(queue.Flusher); flushes {
+			err := batch.Progress(settle)
+			if err == nil {
+				return true
+			}
+			s.beatFailed(j, err, now, last, limit)
+			return false
+		}
+	}
 	err := j.del.InProgress(settle)
 	if err == nil {
 		s.markExtended(j, now)
@@ -951,8 +1084,38 @@ func (s *Supervisor) beatOne(ctx context.Context, j *job, now time.Time, limit t
 			s.met.LeaseExtended()
 		}
 		s.refreshState(settle, j, now)
+		return false
+	}
+	s.beatFailed(j, err, now, last, limit)
+	return false
+}
+
+func (s *Supervisor) beatConfirm(ctx context.Context, j *job, now time.Time, limit time.Duration) {
+	batch, ok := j.del.(queue.BatchHeartbeater)
+	if !ok {
 		return
 	}
+	s.mu.Lock()
+	last := j.lastExtend
+	fenced := j.fenced || j.retired
+	s.mu.Unlock()
+	if fenced {
+		return
+	}
+	if err := batch.Confirm(); err != nil {
+		s.beatFailed(j, err, now, last, limit)
+		return
+	}
+	s.markExtended(j, now)
+	if s.met != nil {
+		s.met.LeaseExtended()
+	}
+	settle, cancel := s.settleContext(ctx)
+	s.refreshState(settle, j, now)
+	cancel()
+}
+
+func (s *Supervisor) beatFailed(j *job, err error, now, last time.Time, limit time.Duration) {
 	if errors.Is(err, queue.ErrSettled) {
 		return
 	}
@@ -1162,6 +1325,11 @@ func (s *Supervisor) note(ch chan struct{}) {
 	}
 	select {
 	case ch <- struct{}{}:
+		return
+	default:
+	}
+	select {
+	case ch <- struct{}{}:
 	case <-s.stopping:
 	}
 }
@@ -1220,7 +1388,19 @@ type gateLease struct {
 }
 
 func (l gateLease) Heartbeat(ctx context.Context) error {
-	l.s.beatOne(ctx, l.j, l.s.clk.Now(), l.s.ackWait-config.LeaseAbortMargin)
+	now := l.s.clk.Now()
+	limit := l.s.ackWait - config.LeaseAbortMargin
+	if l.s.beatSend(ctx, l.j, now, limit) {
+		if flusher, ok := l.s.broker.(queue.Flusher); ok {
+			settle, cancel := l.s.settleContext(ctx)
+			err := flusher.Flush(settle)
+			cancel()
+			if err != nil {
+				return err
+			}
+		}
+		l.s.beatConfirm(ctx, l.j, now, limit)
+	}
 	return ctx.Err()
 }
 

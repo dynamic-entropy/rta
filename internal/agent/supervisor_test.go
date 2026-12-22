@@ -149,6 +149,27 @@ func TestResultIsPublishedBeforeAck(t *testing.T) {
 	h.fetchNone(t)
 }
 
+func TestPublishRetriesTransientStall(t *testing.T) {
+	h := newMem(t, nil, Sleep{})
+	h.trace.publishLeft.Store(1)
+	h.publish(t, testJob(t, "job-retry-pub", msg.LaneNormal))
+	h.waitResult(t, "job-retry-pub")
+	events := h.trace.events()
+	assertOrder(t, events, "publish:job-retry-pub", "ack:job-retry-pub")
+	n := 0
+	for _, ev := range events {
+		if ev == "publish:job-retry-pub" {
+			n++
+		}
+	}
+	if n < 2 {
+		t.Fatalf("publish attempts %d, events %v", n, events)
+	}
+	if err := h.stop(t); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPublishFailureDoesNotAck(t *testing.T) {
 	h := newMem(t, nil, Sleep{})
 	h.trace.failPublish.Store(true)
@@ -922,6 +943,7 @@ type traceBroker struct {
 	order       []string
 	failHB      atomic.Bool
 	failPublish atomic.Bool
+	publishLeft atomic.Int32
 	limited     atomic.Bool
 	left        atomic.Int32
 	pending     atomic.Int32
@@ -961,6 +983,10 @@ func (b *traceBroker) PublishResult(ctx context.Context, result *msg.TransferRes
 	b.record("publish:" + id)
 	if b.failPublish.Load() {
 		return errors.New("agent test: publish failed")
+	}
+	if b.publishLeft.Load() > 0 {
+		b.publishLeft.Add(-1)
+		return errors.New("nats: stalled with too many outstanding async published messages")
 	}
 	return b.Broker.PublishResult(ctx, result)
 }
