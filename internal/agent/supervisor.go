@@ -877,11 +877,44 @@ func (s *Supervisor) publishAndAck(ctx context.Context, j *job, result *msg.Tran
 		s.log.Warn("fenced after publish", "transfer_id", id)
 		return
 	}
-	if err := j.del.Ack(settle); err != nil {
+	if err := s.ack(ctx, j); err != nil {
 		s.log.Error("ack", "transfer_id", id, "err", err)
 		return
 	}
 	s.log.Info("finished", "transfer_id", id, "state", string(out.State), "delivery", j.n)
+}
+
+// ack retries a confirmed acknowledgement when the broker times out.
+// A burst of completions can miss the 15s settle window even after the
+// result is stored. ErrSettled means an earlier attempt already landed.
+func (s *Supervisor) ack(ctx context.Context, j *job) error {
+	var err error
+	backoff := 50 * time.Millisecond
+	for attempt := range 5 {
+		settle, cancel := s.settleContext(ctx)
+		err = j.del.Ack(settle)
+		cancel()
+		if err == nil || errors.Is(err, queue.ErrSettled) {
+			return nil
+		}
+		if errors.Is(err, queue.ErrLeaseLost) || errors.Is(err, queue.ErrClosed) {
+			return err
+		}
+		if attempt == 4 || !retryablePublish(err) {
+			return err
+		}
+		timer := time.NewTimer(backoff)
+		select {
+		case <-timer.C:
+		case <-s.stopping:
+			timer.Stop()
+			return err
+		}
+		if backoff < 400*time.Millisecond {
+			backoff *= 2
+		}
+	}
+	return err
 }
 
 // publishResult retries a transient result publish. Nats-Msg-Id is
@@ -955,9 +988,7 @@ func (s *Supervisor) ackQuiet(ctx context.Context, j *job) {
 	if j.transfer != nil {
 		id = j.transfer.TransferID
 	}
-	settle, cancel := s.settleContext(ctx)
-	defer cancel()
-	if err := j.del.Ack(settle); err != nil {
+	if err := s.ack(ctx, j); err != nil {
 		s.log.Error("ack", "transfer_id", id, "err", err)
 		return
 	}

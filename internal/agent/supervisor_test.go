@@ -149,6 +149,39 @@ func TestResultIsPublishedBeforeAck(t *testing.T) {
 	h.fetchNone(t)
 }
 
+func TestAckRetriesDeadline(t *testing.T) {
+	h := newMem(t, nil, Sleep{})
+	h.trace.ackLeft.Store(1)
+	h.publish(t, testJob(t, "job-retry-ack", msg.LaneNormal))
+	h.waitResult(t, "job-retry-ack")
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		n := 0
+		for _, ev := range h.trace.events() {
+			if ev == "ack:job-retry-ack" {
+				n++
+			}
+		}
+		if n >= 2 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	n := 0
+	for _, ev := range h.trace.events() {
+		if ev == "ack:job-retry-ack" {
+			n++
+		}
+	}
+	if n < 2 {
+		t.Fatalf("ack attempts %d, events %v", n, h.trace.events())
+	}
+	h.fetchNone(t)
+	if err := h.stop(t); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPublishRetriesTransientStall(t *testing.T) {
 	h := newMem(t, nil, Sleep{})
 	h.trace.publishLeft.Store(1)
@@ -944,6 +977,7 @@ type traceBroker struct {
 	failHB      atomic.Bool
 	failPublish atomic.Bool
 	publishLeft atomic.Int32
+	ackLeft     atomic.Int32
 	limited     atomic.Bool
 	left        atomic.Int32
 	pending     atomic.Int32
@@ -1034,6 +1068,10 @@ func (d *traceDel) InProgress(ctx context.Context) error {
 
 func (d *traceDel) Ack(ctx context.Context) error {
 	d.b.record("ack:" + d.Job().TransferID)
+	if d.b.ackLeft.Load() > 0 {
+		d.b.ackLeft.Add(-1)
+		return context.DeadlineExceeded
+	}
 	return d.Delivery.Ack(ctx)
 }
 
