@@ -60,6 +60,7 @@ type Supervisor struct {
 	log          *slog.Logger
 	clk          clock
 	limits       *limits.Keyed
+	fleet        limits.Fleet
 	alloc        *lanes.Allocator
 	pendingEvery time.Duration
 	backlog      laneBacklog
@@ -79,6 +80,7 @@ type Supervisor struct {
 	err           error
 	fetchCancel   context.CancelFunc
 	loops         uint64
+	idleProbe     int
 
 	jobDone  chan struct{}
 	fetchCh  chan fetchResult
@@ -200,6 +202,16 @@ func withPendingEvery(d time.Duration) Option {
 	}
 }
 
+// WithFleet installs the shared per-host and per-link limiter. Nil
+// leaves the in-process semaphore, which is what unit tests use.
+func WithFleet(f limits.Fleet) Option {
+	return func(s *Supervisor) {
+		if f != nil {
+			s.fleet = f
+		}
+	}
+}
+
 // WithMetrics records the §7.5 series. Nil leaves them unset.
 // The queue gauges are sampled on metrics.queue_poll_interval.
 func WithMetrics(m *metrics.Set) Option {
@@ -278,6 +290,9 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 		return nil, err
 	}
 	lim.SetScheduler(alloc)
+	if s.fleet != nil {
+		lim.SetFleet(s.fleet, s.agentID)
+	}
 	s.limits = lim
 	buf := s.maxActive
 	if hq := cfg.Limits.HoldingQueue; hq > 0 && buf <= math.MaxInt-hq {
@@ -367,6 +382,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	}
 	watchCtx, watchCancel := context.WithCancel(ctx)
 	s.wg.Go(func() { s.watchCancels(watchCtx) })
+	s.wg.Go(func() { s.watchFleet(watchCtx) })
 	if s.met != nil {
 		s.wg.Go(func() { s.pollQueues(watchCtx) })
 	}
@@ -560,6 +576,21 @@ func (s *Supervisor) launchSchedule(ctx context.Context) {
 	})
 }
 
+func (s *Supervisor) nextIdleLane() msg.Lane {
+	s.mu.Lock()
+	i := s.idleProbe % 3
+	s.idleProbe++
+	s.mu.Unlock()
+	switch i {
+	case 0:
+		return msg.LaneHigh
+	case 1:
+		return msg.LaneNormal
+	default:
+		return msg.LaneLow
+	}
+}
+
 func (s *Supervisor) choose(ctx context.Context) choice {
 	if !s.weighted() {
 		n := s.fetchN()
@@ -588,7 +619,10 @@ func (s *Supervisor) choose(ctx context.Context) choice {
 		s.backlog.store(counts, time.Now())
 	}
 	if counts[0] == 0 && counts[1] == 0 && counts[2] == 0 {
-		return choice{}
+		// Consumer info can report NumPending 0 after a NAK while the
+		// redelivery is already fetchable. A one-message probe keeps
+		// that work from sitting until AckWait.
+		return choice{lane: s.nextIdleLane(), n: 1}
 	}
 	lane, n, ok := s.alloc.Grant(s.laneActive(), counts)
 	if !ok || n < 1 {
@@ -610,11 +644,21 @@ func (s *Supervisor) laneActive() (out [3]int) {
 	return s.activeByLane
 }
 
+func emptyFetch(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, queue.ErrBadLane) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	return strings.Contains(err.Error(), "fetch returned no messages")
+}
+
 func (s *Supervisor) handleFetch(ctx context.Context, res fetchResult) {
 	for _, d := range res.batch {
 		s.startJob(ctx, d)
 	}
-	if res.err == nil || errors.Is(res.err, context.Canceled) {
+	if res.err == nil || errors.Is(res.err, context.Canceled) || emptyFetch(res.err) {
 		return
 	}
 	lane := res.lane
@@ -668,10 +712,6 @@ func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 	s.noteQueueWait(transfer)
 	s.publishActivity(changed)
 
-	// Begin on this goroutine, which is the fetch loop, so the queue
-	// length is visible before the next pull. The wait itself runs on
-	// the job goroutine and does not block the loop.
-	permit, waiter, err := s.limits.Begin(target, gateLease{s: s, j: j})
 	launch := func(permit *limits.Permit, waiter *limits.Waiter, fn func()) {
 		s.wg.Go(func() {
 			defer cancel()
@@ -682,6 +722,31 @@ func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 			fn()
 		})
 	}
+	// Fleet acquire is a KV round trip. Do it on the job goroutine so
+	// the fetch loop is not serialised behind one CAS per job. The
+	// pending count keeps the holding-queue bound visible to fetchN.
+	if s.limits.FleetMode() {
+		s.limits.NoteAdmit()
+		launch(nil, nil, func() {
+			defer s.limits.DoneAdmit()
+			permit, waiter, err := s.limits.BeginID(jobCtx, transfer.TransferID, target, gateLease{s: s, j: j})
+			if err != nil {
+				s.runWhenFull(ctx, jobCtx, j, target, err)
+				return
+			}
+			if waiter != nil {
+				s.markHolding(j, target)
+				s.runQueued(ctx, jobCtx, j, waiter)
+				return
+			}
+			s.runWithPermit(ctx, jobCtx, j, permit)
+		})
+		return
+	}
+	// Begin on this goroutine, which is the fetch loop, so the queue
+	// length is visible before the next pull. The wait itself runs on
+	// the job goroutine and does not block the loop.
+	permit, waiter, err := s.limits.BeginID(ctx, transfer.TransferID, target, gateLease{s: s, j: j})
 	if err != nil {
 		launch(nil, nil, func() { s.runWhenFull(ctx, jobCtx, j, target, err) })
 		return
@@ -707,7 +772,7 @@ func (s *Supervisor) runWhenFull(ctx, jobCtx context.Context, j *job, target lim
 			s.finish(ctx, j, nil, waitErr)
 			return
 		}
-		permit, waiter, beginErr := s.limits.Begin(target, gateLease{s: s, j: j})
+		permit, waiter, beginErr := s.limits.BeginID(jobCtx, j.transfer.TransferID, target, gateLease{s: s, j: j})
 		if errors.Is(beginErr, limits.ErrFull) {
 			continue
 		}
@@ -738,7 +803,7 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 	s.mu.Lock()
 	if s.draining || j.fenced || j.aborted {
 		s.mu.Unlock()
-		permit.Release()
+		permit.Release(ctx)
 		s.finish(ctx, j, nil, context.Canceled)
 		return
 	}
@@ -750,7 +815,7 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 
 	decision, claimErr := s.claim(jobCtx, j)
 	if claimErr != nil || decision != claimRun {
-		permit.Release()
+		permit.Release(ctx)
 		s.markSettling(j)
 		if decision == claimAck && claimErr == nil {
 			s.ackQuiet(ctx, j)
@@ -777,7 +842,7 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 	// Drop the max_active count before the link slot is returned, so a
 	// promoted waiter can run without stacking on this job's publish.
 	s.markSettling(j)
-	permit.Release()
+	permit.Release(ctx)
 	s.finish(ctx, j, result, err)
 }
 
@@ -1077,7 +1142,7 @@ func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 	jobs := s.snapshot()
 	pending := make([]*job, 0, len(jobs))
 	for _, j := range jobs {
-		if s.isHolding(j) {
+		if s.isHolding(j) || s.isAborted(j) {
 			continue
 		}
 		if s.beatSend(ctx, j, now, limit) {
@@ -1097,13 +1162,18 @@ func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 	for _, j := range pending {
 		s.beatConfirm(ctx, j, now, limit)
 	}
+	refreshStart := time.Now()
+	refreshed := s.refreshFleet(ctx)
+	if refreshed > 0 {
+		s.log.Info("fleet refresh", "jobs", refreshed, "dur", time.Since(refreshStart))
+	}
 }
 
 // beatSend writes one heartbeat. It reports whether Confirm still has
 // to run. Deliveries that flush inside InProgress are confirmed here.
 func (s *Supervisor) beatSend(ctx context.Context, j *job, now time.Time, limit time.Duration) bool {
 	s.mu.Lock()
-	if j.fenced || j.retired {
+	if j.fenced || j.retired || j.aborted {
 		s.mu.Unlock()
 		return false
 	}
@@ -1158,6 +1228,71 @@ func (s *Supervisor) beatConfirm(ctx context.Context, j *job, now time.Time, lim
 	settle, cancel := s.settleContext(ctx)
 	s.refreshState(settle, j, now)
 	cancel()
+}
+
+func (s *Supervisor) watchFleet(ctx context.Context) {
+	if s.limits == nil {
+		return
+	}
+	ch, err := s.limits.Watch(ctx)
+	if err != nil || ch == nil {
+		return
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case _, ok := <-ch:
+			if !ok {
+				return
+			}
+			s.limits.Nudge()
+		}
+	}
+}
+
+func (s *Supervisor) refreshFleet(ctx context.Context) int {
+	if s.limits == nil || s.fleet == nil {
+		return 0
+	}
+	var holds []limits.Held
+	var owners []*job
+	for _, j := range s.snapshot() {
+		if s.isHolding(j) || s.isAborted(j) {
+			continue
+		}
+		s.mu.Lock()
+		admitted := j.admitted && !j.fenced && !j.retired && j.transfer != nil
+		id := ""
+		if j.transfer != nil {
+			id = j.transfer.TransferID
+		}
+		s.mu.Unlock()
+		if !admitted || id == "" {
+			continue
+		}
+		target, err := limits.TargetFromJob(j.transfer)
+		if err != nil {
+			continue
+		}
+		holds = append(holds, limits.Held{ID: id, Target: target})
+		owners = append(owners, j)
+	}
+	if len(holds) == 0 {
+		return 0
+	}
+	settle, cancel := s.settleContext(ctx)
+	err := s.limits.RefreshMany(settle, holds)
+	cancel()
+	if err != nil && ctx.Err() == nil {
+		s.log.Warn("fleet refresh", "jobs", len(holds), "err", err)
+		if errors.Is(err, limits.ErrNotHeld) {
+			for _, j := range owners {
+				s.fence(j, err)
+			}
+		}
+	}
+	return len(holds)
 }
 
 func (s *Supervisor) beatFailed(j *job, err error, now, last time.Time, limit time.Duration) {
@@ -1291,6 +1426,12 @@ func (s *Supervisor) isHolding(j *job) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return j.holding
+}
+
+func (s *Supervisor) isAborted(j *job) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return j.aborted
 }
 
 func (s *Supervisor) backingOff() bool {

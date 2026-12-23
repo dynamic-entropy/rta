@@ -8,9 +8,12 @@ elements. The bytes move directly from one endpoint to the other.
 
 Rucio chooses the files, the sites, and the tokens. rta carries the job
 out and reports the result. Replicas are stateless competing consumers,
-so scaling out means running more of the same process. The HTTP listener
-is an optional Prometheus `/metrics` endpoint, bound locally and off
-unless configured.
+so scaling out means running more of the same process. How many
+replicas to run under load is [docs/scaling.md](docs/scaling.md):
+KEDA scales the Deployment from JetStream lag, and each replica
+keeps its own static caps. The HTTP listener is an optional
+Prometheus `/metrics` endpoint, bound locally and off unless
+configured.
 
 Configuration is loaded from YAML and the environment. Message types,
 the queue broker, and the supervisor are in place. The supervisor
@@ -123,7 +126,7 @@ bare number of seconds. The shortest accepted duration is 1s.
 | `agent.fetch_batch` | 256 |
 | `agent.heartbeat_interval` | 30s |
 | `agent.drain_timeout` | 10m |
-| `limits.per_host`, `limits.per_link` | 0, unlimited |
+| `limits.per_host`, `limits.per_link` | 0, unlimited; a positive cap is fleet-wide |
 | `limits.holding_queue` | 2000 |
 | `timeouts.base` + `timeouts.sec_per_mib` | 600s + 2s per MiB |
 | `timeouts.marker_idle`, `timeouts.no_progress` | 300s, 600s |
@@ -156,7 +159,7 @@ a creds file through the environment.
 `rta admin init` creates the design layout from the loaded config:
 the `RTA_JOBS` work queue, lane consumers `rta-high`, `rta-normal`,
 and `rta-low`, the `RTA_RESULTS` stream, a `rucio-<vo>` consumer for
-each `--vo`, and the `rta_cancel` and `rta_state` buckets.
+each `--vo`, and the `rta_cancel`, `rta_state`, and `rta_limits` buckets.
 
 ```bash
 make dev-up

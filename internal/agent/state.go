@@ -151,7 +151,7 @@ func (s *Supervisor) refreshState(ctx context.Context, j *job, now time.Time) {
 	j.stateMu.Lock()
 	defer j.stateMu.Unlock()
 	s.mu.Lock()
-	if j.settling || j.retired || j.fenced || !j.owned || j.stateRev == 0 || j.transfer == nil {
+	if j.settling || j.retired || j.fenced || j.aborted || !j.owned || j.stateRev == 0 || j.transfer == nil {
 		s.mu.Unlock()
 		return
 	}
@@ -226,6 +226,10 @@ func (s *Supervisor) writeTerminal(ctx context.Context, j *job, state msg.Status
 // abandon expires an ACTIVE lease this agent will not finish.
 // A redelivery can claim it immediately. The state stays ACTIVE so a
 // reader still sees who held it; updated_at falls outside AckWait.
+//
+// The write uses a settle context detached from Run. SIGTERM cancels
+// Run, and a cancelled CAS would leave the lease fresh: the next
+// replica would Release the redelivery as a live owner until AckWait.
 func (s *Supervisor) abandon(ctx context.Context, j *job) {
 	j.stateMu.Lock()
 	defer j.stateMu.Unlock()
@@ -245,6 +249,8 @@ func (s *Supervisor) abandon(ctx context.Context, j *job) {
 	if !owned || rev == 0 || id == "" {
 		return
 	}
+	settle, cancel := s.settleContext(ctx)
+	defer cancel()
 	expire := s.clk.Now().Add(-s.ackWait).UTC()
 	if expire.IsZero() {
 		expire = time.Unix(1, 0).UTC()
@@ -256,16 +262,16 @@ func (s *Supervisor) abandon(ctx context.Context, j *job) {
 		Attempt:   attempt,
 		UpdatedAt: expire,
 	}
-	if _, err := s.broker.CASState(ctx, id, st, rev); err == nil || errors.Is(err, queue.ErrNotFound) {
+	if _, err := s.broker.CASState(settle, id, st, rev); err == nil || errors.Is(err, queue.ErrNotFound) {
 		return
 	}
 	// A heartbeat may have stored a newer revision before owned was
 	// cleared. One more write uses the revision that won.
-	cur, rev2, err := s.broker.GetState(ctx, id)
+	cur, rev2, err := s.broker.GetState(settle, id)
 	if err != nil || cur.AgentID != s.agentID || cur.State != stateActive {
 		return
 	}
-	if _, err := s.broker.CASState(ctx, id, st, rev2); err != nil {
+	if _, err := s.broker.CASState(settle, id, st, rev2); err != nil {
 		s.log.Warn("abandon", "transfer_id", id, "err", err)
 	}
 }

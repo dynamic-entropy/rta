@@ -1,0 +1,90 @@
+{
+  "host": "linux/amd64",
+  "git": "464a6a01ea4cffe521f1d156ca623c3211d3514e (dirty)",
+  "jobs": 400,
+  "per_active": 200,
+  "drain_timeout": "15s",
+  "docker": false,
+  "kubernetes": false,
+  "scale_up": {
+    "one_replica_active": 200,
+    "pending_before": 200,
+    "ack_pending_before": 200,
+    "second_replica_pickup_s": 0.203567914,
+    "fleet_full_s": 0.204617241,
+    "per_replica_active": [
+      200,
+      200
+    ],
+    "fleet_active": 400,
+    "pickup_p50_s": 0.27011494252873564,
+    "pickup_p99_s": 0.49540229885057474,
+    "ok": true
+  },
+  "drain_finish": {
+    "mode": "finish",
+    "exit_s": 0.048977482,
+    "finished_on_draining_replica": 200,
+    "handed_off": 0,
+    "remaining_replica_active": 0,
+    "results": 400,
+    "failed": 0,
+    "duplicate_results": 0,
+    "lost": 0,
+    "results_per_s": 8126.5906658426575,
+    "pickup_p50_s": 0,
+    "pickup_p99_s": 0,
+    "per_replica_active": [
+      200,
+      200
+    ],
+    "ok": true
+  },
+  "drain_deadline": {
+    "mode": "deadline",
+    "exit_s": 15.015645702,
+    "finished_on_draining_replica": 0,
+    "handed_off": 200,
+    "remaining_replica_active": 200,
+    "results": 400,
+    "failed": 0,
+    "duplicate_results": 0,
+    "lost": 0,
+    "results_per_s": 7.708355316554989,
+    "pickup_p50_s": 0,
+    "pickup_p99_s": 0,
+    "per_replica_active": [
+      200,
+      200
+    ],
+    "ok": true
+  },
+  "per_link": {
+    "per_link": 50,
+    "fleet_active": 50,
+    "per_replica_active": [
+      49,
+      1
+    ],
+    "want_fleet": 50,
+    "fill_s": 0.226455325,
+    "results_per_s": 495.21852401337156,
+    "pickup_p50_s": 0.21223021582733814,
+    "pickup_p99_s": 0.4942446043165468,
+    "ok": true
+  },
+  "nats": {
+    "scale_up_cpu_cores": 0.29682436358304914,
+    "scale_up_rss_bytes": 93011968,
+    "per_link_cpu_cores": 0.18268066277870193,
+    "per_link_rss_bytes": 188436480
+  },
+  "notes": [
+    "docker was not on PATH"
+  ],
+  "not_exercised": [
+    "KEDA ScaledObject reconcile and HPA replica changes: kubectl is not connected to a cluster on this VM",
+    "Kubernetes SIGTERM via the kubelet: drain is exercised by sending SIGTERM to the agent process",
+    "XRootD and dCache backends: docker is not available"
+  ]
+}

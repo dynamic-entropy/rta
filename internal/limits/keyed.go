@@ -18,8 +18,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/dynamic-entropy/rta/internal/config"
 	"github.com/dynamic-entropy/rta/internal/lanes"
@@ -46,22 +48,28 @@ type Permit struct {
 	target   Target
 	bucket   *bucket
 	lane     int
+	id       string
 	released atomic.Bool
 }
 
 // Release returns the slots. A second call does nothing.
-func (p *Permit) Release() {
+func (p *Permit) Release(ctx context.Context) {
 	if p == nil || p.k == nil {
 		return
 	}
 	if !p.released.CompareAndSwap(false, true) {
 		return
 	}
-	p.k.release(p.target, p.bucket, p.lane)
+	p.k.release(ctx, p.id, p.target, p.bucket, p.lane)
 }
 
 // Keyed is the per-host and per-link semaphore, plus the bounded
 // holding queue those caps share.
+//
+// With no Fleet, the counts live in this process: another replica has
+// its own Keyed and does not see these slots. With a Fleet, the
+// configured cap is the fleet ceiling. A job that cannot take a fleet
+// slot waits in this process's holding queue.
 //
 // A zero per-host or per-link value is unlimited and never queues a
 // job on that axis. Both axes are taken together: a job either gets
@@ -84,6 +92,12 @@ type Keyed struct {
 	alloc    *lanes.Allocator
 
 	listeners []chan struct{}
+
+	fleet       Fleet
+	agent       string
+	fleetSeq    atomic.Uint64
+	fleetNotify chan struct{}
+	pending     int
 }
 
 // Waiter is one job in the holding queue.
@@ -100,6 +114,8 @@ type Waiter struct {
 	bucket  *bucket
 	granted bool
 	dropped bool
+	id      string
+	fleet   bool
 }
 
 // New builds a gate from the limits section of the config.
@@ -122,15 +138,31 @@ func New(lim config.Limits) (*Keyed, error) {
 		return nil, err
 	}
 	return &Keyed{
-		hostN:    lim.PerHost,
-		linkN:    lim.PerLink,
-		holdN:    lim.HoldingQueue,
-		hosts:    make(map[string]int),
-		links:    make(map[string]int),
-		buckets:  make(map[string]*bucket),
-		hostWait: make(map[string]map[*bucket]struct{}),
-		alloc:    alloc,
+		hostN:       lim.PerHost,
+		linkN:       lim.PerLink,
+		holdN:       lim.HoldingQueue,
+		hosts:       make(map[string]int),
+		links:       make(map[string]int),
+		buckets:     make(map[string]*bucket),
+		hostWait:    make(map[string]map[*bucket]struct{}),
+		alloc:       alloc,
+		fleetNotify: make(chan struct{}),
 	}, nil
+}
+
+// SetFleet makes the configured caps fleet-wide. agent is this
+// replica's id, stored on each lease. Call it before any Acquire.
+// A nil fleet leaves the in-process semaphore in place.
+func (k *Keyed) SetFleet(f Fleet, agent string) {
+	if k == nil {
+		return
+	}
+	k.fleet = f
+	k.agent = agent
+}
+
+func (k *Keyed) fleetMode() bool {
+	return k != nil && k.fleet != nil && (k.hostN > 0 || k.linkN > 0)
 }
 
 // SetScheduler installs the lane weights used to drain a full link.
@@ -168,7 +200,7 @@ func (k *Keyed) Acquire(ctx context.Context, target Target, lease Lease, onHold 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	permit, w, err := k.Begin(target, lease)
+	permit, w, err := k.BeginID(ctx, "", target, lease)
 	if err != nil || permit != nil {
 		return permit, err
 	}
@@ -185,11 +217,25 @@ func (k *Keyed) Acquire(ctx context.Context, target Target, lease Lease, onHold 
 // means the job would have to wait and the queue is at its bound;
 // nothing was queued. Begin does not consult ctx, so a fetch loop can
 // record the queue length before it pulls again.
-func (k *Keyed) Begin(target Target, lease Lease) (*Permit, *Waiter, error) {
+func (k *Keyed) Begin(ctx context.Context, target Target, lease Lease) (*Permit, *Waiter, error) {
+	return k.BeginID(ctx, "", target, lease)
+}
+
+// BeginID is Begin for one transfer. id is the fleet lease key. An
+// empty id is filled with a local sequence when a Fleet is installed,
+// so tests can call Acquire without inventing ids. Production passes
+// the transfer id.
+func (k *Keyed) BeginID(ctx context.Context, id string, target Target, lease Lease) (*Permit, *Waiter, error) {
 	if k == nil {
 		return nil, nil, errors.New("limits: gate is nil")
 	}
+	if ctx == nil {
+		return nil, nil, errors.New("limits: nil context")
+	}
 	target = normalize(target)
+	if k.fleetMode() {
+		return k.beginFleet(ctx, id, target, lease)
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	b := k.bucket(target)
@@ -216,6 +262,57 @@ func (k *Keyed) Begin(target Target, lease Lease) (*Permit, *Waiter, error) {
 	return nil, w, nil
 }
 
+func (k *Keyed) beginFleet(ctx context.Context, id string, target Target, lease Lease) (*Permit, *Waiter, error) {
+	if id == "" {
+		id = k.agent + "-local-" + strconv.FormatUint(k.fleetSeq.Add(1), 10)
+	}
+	if k.agent == "" {
+		return nil, nil, errors.New("limits: fleet agent id is empty")
+	}
+	var err error
+	for range 8 {
+		attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err = k.fleet.TryAcquire(attempt, id, k.agent, target)
+		cancel()
+		if err == nil || errors.Is(err, ErrFleetFull) {
+			break
+		}
+	}
+	if err == nil {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		b := k.bucket(target)
+		lane := lanes.Index(target.Lane)
+		k.take(target)
+		b.active[lane]++
+		return &Permit{k: k, target: target, bucket: b, lane: lane, id: id}, nil, nil
+	}
+	if !errors.Is(err, ErrFleetFull) {
+		return nil, nil, err
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	b := k.bucket(target)
+	lane := lanes.Index(target.Lane)
+	if k.live >= k.holdN {
+		k.dropBucket(b)
+		return nil, nil, ErrFull
+	}
+	w := &Waiter{
+		target: target,
+		lease:  lease,
+		ready:  make(chan struct{}),
+		bucket: b,
+		id:     id,
+		fleet:  true,
+	}
+	b.q[lane].push(w)
+	b.waiting++
+	k.live++
+	k.index(b)
+	return nil, w, nil
+}
+
 // Wait blocks until w is granted a slot or ctx is cancelled.
 //
 // Cancelling ctx removes w and returns ctx.Err(). If the slot was
@@ -230,6 +327,9 @@ func (k *Keyed) Wait(ctx context.Context, w *Waiter) (*Permit, error) {
 	}
 	if ctx == nil {
 		return nil, errors.New("limits: nil context")
+	}
+	if w.fleet {
+		return k.waitFleet(ctx, w)
 	}
 	select {
 	case <-ctx.Done():
@@ -327,7 +427,7 @@ func (k *Keyed) Beat(ctx context.Context) error {
 func (k *Keyed) Full() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.live >= k.holdN
+	return k.live+k.pending >= k.holdN
 }
 
 // Vacant is how many more waiters the holding queue can accept.
@@ -336,7 +436,7 @@ func (k *Keyed) Full() bool {
 func (k *Keyed) Vacant() int {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	n := k.holdN - k.live
+	n := k.holdN - k.live - k.pending
 	if n < 0 {
 		return 0
 	}
@@ -364,18 +464,203 @@ func (k *Keyed) LinkInUse(link string) int {
 	return k.links[link]
 }
 
-func (k *Keyed) release(target Target, b *bucket, lane int) {
+func (k *Keyed) release(ctx context.Context, id string, target Target, b *bucket, lane int) {
+	if k.fleetMode() && id != "" {
+		rel, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		for range 8 {
+			if err := k.fleet.Release(rel, id, k.agent, target); err == nil {
+				break
+			}
+		}
+		cancel()
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if b != nil && lane >= 0 && lane < len(b.active) && b.active[lane] > 0 {
 		b.active[lane]--
 	}
 	k.give(target)
+	if k.fleetMode() {
+		k.nudgeLocked()
+		k.dropBucket(b)
+		return
+	}
 	if b != nil {
 		k.grantWhile(b)
 	}
 	k.grantHosts(target.Hosts, b)
 	k.dropBucket(b)
+}
+
+// Refresh extends the fleet lease for an admitted transfer. A gate
+// with no Fleet returns nil.
+func (k *Keyed) Refresh(ctx context.Context, id string, target Target) error {
+	if k == nil || !k.fleetMode() {
+		return nil
+	}
+	if ctx == nil {
+		return errors.New("limits: nil context")
+	}
+	return k.fleet.Refresh(ctx, id, k.agent, normalize(target))
+}
+
+// RefreshMany extends every listed lease. A gate with no Fleet returns nil.
+func (k *Keyed) RefreshMany(ctx context.Context, holds []Held) error {
+	if k == nil || !k.fleetMode() || len(holds) == 0 {
+		return nil
+	}
+	if ctx == nil {
+		return errors.New("limits: nil context")
+	}
+	for i := range holds {
+		holds[i].Target = normalize(holds[i].Target)
+	}
+	return k.fleet.RefreshMany(ctx, k.agent, holds)
+}
+
+// NoteAdmit records a job whose fleet acquire has not finished.
+// The fetch loop counts it against the holding-queue bound so a
+// batch cannot park more waiters than the queue allows.
+func (k *Keyed) NoteAdmit() {
+	if k == nil || !k.fleetMode() {
+		return
+	}
+	k.mu.Lock()
+	k.pending++
+	k.mu.Unlock()
+}
+
+// DoneAdmit drops a NoteAdmit reservation after Begin returns.
+func (k *Keyed) DoneAdmit() {
+	if k == nil || !k.fleetMode() {
+		return
+	}
+	k.mu.Lock()
+	if k.pending > 0 {
+		k.pending--
+	}
+	k.opened()
+	k.mu.Unlock()
+}
+
+// FleetMode reports that caps are enforced by the shared limiter.
+func (k *Keyed) FleetMode() bool {
+	return k.fleetMode()
+}
+
+// Watch asks the Fleet for slot-release notices. A gate with no Fleet
+// returns a nil channel.
+func (k *Keyed) Watch(ctx context.Context) (<-chan struct{}, error) {
+	if k == nil || k.fleet == nil {
+		return nil, nil
+	}
+	return k.fleet.Watch(ctx)
+}
+
+// Nudge wakes fleet waiters so they retry TryAcquire.
+func (k *Keyed) Nudge() {
+	if k == nil {
+		return
+	}
+	k.mu.Lock()
+	k.nudgeLocked()
+	k.mu.Unlock()
+}
+
+func (k *Keyed) nudgeLocked() {
+	if k.fleetNotify == nil {
+		k.fleetNotify = make(chan struct{})
+		return
+	}
+	close(k.fleetNotify)
+	k.fleetNotify = make(chan struct{})
+}
+
+func (k *Keyed) waitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
+	tick := time.NewTicker(200 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		k.mu.Lock()
+		notify := k.fleetNotify
+		dropped := w.dropped
+		k.mu.Unlock()
+		if dropped {
+			return nil, context.Canceled
+		}
+		// Every waiter retries. The KV writer batches concurrent
+		// acquires on one key, so a freed slot is not handed out by
+		// one serial round trip per waiter.
+		permit, err := k.tryWaitFleet(ctx, w)
+		if permit != nil {
+			return permit, nil
+		}
+		if err != nil && ctx.Err() != nil {
+			k.mu.Lock()
+			k.remove(w)
+			k.mu.Unlock()
+			return nil, ctx.Err()
+		}
+		// A KV conflict or a blip leaves the waiter queued.
+		// Returning the error would NAK the job.
+		select {
+		case <-ctx.Done():
+			k.mu.Lock()
+			if w.granted {
+				p := w.permit
+				k.mu.Unlock()
+				return p, nil
+			}
+			k.remove(w)
+			k.mu.Unlock()
+			return nil, ctx.Err()
+		case <-w.ready:
+			if w.permit != nil {
+				return w.permit, nil
+			}
+			return nil, context.Canceled
+		case <-notify:
+		case <-tick.C:
+		}
+	}
+}
+
+func (k *Keyed) tryWaitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
+	attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
+	err := k.fleet.TryAcquire(attempt, w.id, k.agent, w.target)
+	cancel()
+	if errors.Is(err, ErrFleetFull) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	k.mu.Lock()
+	dropped := w.dropped
+	granted := w.granted
+	permit := w.permit
+	if dropped {
+		k.mu.Unlock()
+		rel, relCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_ = k.fleet.Release(rel, w.id, k.agent, w.target)
+		relCancel()
+		return nil, context.Canceled
+	}
+	if granted {
+		k.mu.Unlock()
+		return permit, nil
+	}
+	k.remove(w)
+	b := w.bucket
+	lane := lanes.Index(w.target.Lane)
+	k.take(w.target)
+	if b != nil {
+		b.active[lane]++
+	}
+	p := &Permit{k: k, target: w.target, bucket: b, lane: lane, id: w.id}
+	w.permit = p
+	w.granted = true
+	k.mu.Unlock()
+	return p, nil
 }
 
 func (k *Keyed) fits(t Target) bool {

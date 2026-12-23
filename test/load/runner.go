@@ -53,8 +53,9 @@ type runner struct {
 	profDir    string
 	tokenReqs  atomic.Int64
 
-	mu  sync.Mutex
-	got map[string]obs
+	mu   sync.Mutex
+	got  map[string]obs
+	seen map[string]int
 }
 
 func (r *runner) alive() error {
@@ -160,6 +161,10 @@ func (r *runner) remember(res *msg.TransferResult) {
 		return
 	}
 	r.mu.Lock()
+	if r.seen == nil {
+		r.seen = map[string]int{}
+	}
+	r.seen[res.TransferID]++
 	r.got[res.TransferID] = obs{
 		state:     string(res.State),
 		at:        time.Now(),
@@ -167,4 +172,16 @@ func (r *runner) remember(res *msg.TransferResult) {
 		started:   res.StartedAt,
 	}
 	r.mu.Unlock()
+}
+
+func (r *runner) duplicates(ids []string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, id := range ids {
+		if r.seen[id] > 1 {
+			n++
+		}
+	}
+	return n
 }

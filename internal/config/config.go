@@ -209,12 +209,15 @@ type Lanes struct {
 
 // Limits are static safety caps. Rucio's throttler is the real admission
 // control. Zero per-host and per-link values mean unlimited.
+//
+// Caps are fleet-wide. Two processes with PerLink 32 admit 32
+// transfers on that link. The shared leases live in rta_limits.
 type Limits struct {
-	// PerHost is the default cap on transfers to one endpoint authority.
+	// PerHost is the fleet cap on transfers to one endpoint authority.
 	// Zero means unlimited. The default is 0.
 	PerHost int `yaml:"per_host"`
-	// PerLink is the default cap on transfers for one source/destination pair.
-	// Zero means unlimited. The default is 0.
+	// PerLink is the fleet cap on transfers for one source/destination
+	// pair. Zero means unlimited. The default is 0.
 	PerLink int `yaml:"per_link"`
 	// HoldingQueue is the bound on jobs waiting for a full link. The
 	// lease stays heartbeated while they wait. The default is 2000,

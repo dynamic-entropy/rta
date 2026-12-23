@@ -144,7 +144,15 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	sup, err := agent.New(*cfg, broker, exec, agent.WithLogger(log), agent.WithMetrics(set))
+	opts := []agent.Option{agent.WithLogger(log), agent.WithMetrics(set)}
+	if cfg.Limits.PerHost > 0 || cfg.Limits.PerLink > 0 {
+		fleet, err := broker.OpenFleet(ctx, cfg.Limits.PerHost, cfg.Limits.PerLink, time.Duration(cfg.JetStream.Consumer.AckWait))
+		if err != nil {
+			return err
+		}
+		opts = append(opts, agent.WithFleet(fleet))
+	}
+	sup, err := agent.New(*cfg, broker, exec, opts...)
 	if err != nil {
 		return err
 	}

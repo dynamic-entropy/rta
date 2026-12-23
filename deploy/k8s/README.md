@@ -2,10 +2,10 @@
 
 Example packaging for a 3-node NATS JetStream cluster and the rta
 agents that consume it. The NATS StatefulSet comes from the official
-NATS Helm chart. The agent is a Deployment in this directory. Autoscaling
-(KEDA, an HPA, or in-process limits) is a later change: add a scaler
-next to this base, and do not rename the Deployment, the container, or
-the selector labels.
+NATS Helm chart. The agent is a Deployment in this directory. KEDA
+scaling lives in [deploy/overlays/keda](../overlays/keda/README.md)
+and targets this Deployment. Do not rename the Deployment, the
+container, or the selector labels.
 
 The operational procedures are in [the runbook](../../docs/runbook.md).
 
@@ -51,7 +51,7 @@ manifest does not have to fork the chart.
 | User | Allowed | Not allowed |
 | --- | --- | --- |
 | `rucio` | publish `rta.v1.jobs.>`, put `$KV.rta_cancel.>`, pull and ack `RTA_RESULTS`, create `rucio-<vo>` consumers, subscribe `rta.v1.token.>` and reply on the inbox | publish results, write `rta_state`, publish token requests, purge or delete streams |
-| `rta` | pull and ack `rta-high` / `rta-normal` / `rta-low`, publish `rta.v1.results.>` and `rta.v1.token.>`, read/write `rta_state`, read and watch `rta_cancel` | publish jobs, put cancels, pull results, purge or delete streams |
+| `rta` | pull and ack `rta-high` / `rta-normal` / `rta-low`, publish `rta.v1.results.>` and `rta.v1.token.>`, read/write `rta_state` and `rta_limits`, read and watch `rta_cancel` | publish jobs, put cancels, pull results, purge or delete streams |
 | `admin` | JetStream API (init, info, purge) | publish application subjects, meta leader step-down, server remove |
 | `sys` | JetStream server info (`JSZ`) | JetStream data, step-down, server remove |
 
@@ -177,7 +177,7 @@ on. That does not change the agent overlay.
 
 ## Scaler contract
 
-A later manifest under `deploy/` can target:
+The KEDA overlay targets:
 
 | Field | Value |
 | --- | --- |
@@ -193,9 +193,17 @@ A later manifest under `deploy/` can target:
 old one is signaled. Scale-down deletes a pod and the process drains.
 Do not lower the grace period below `agent.drain_timeout`.
 
+```bash
+kubectl apply -k deploy/overlays/keda
+```
+
+Min replicas 2, max 5, `lagThreshold` 2000. Scale-down waits 660s.
+Details: [docs/scaling.md](../../docs/scaling.md).
+
 ## Check
 
-`make manifests` renders the chart, builds both kustomize trees,
-rejects a floating image tag, runs `kubeconform`, checks the rendered
-`nats.conf` with `nats-server -t`, and runs `rta config check` on
+`make manifests` renders the chart, builds the kustomize trees
+(base, metrics, KEDA), rejects a floating image tag, runs
+`kubeconform`, checks the rendered `nats.conf` with
+`nats-server -t`, and runs `rta config check` on
 `deploy/k8s/rta.yaml`.

@@ -341,6 +341,42 @@ func (c *child) stop() {
 	}
 }
 
+// SignalTERM asks the process to drain. waitExit is the matching wait.
+func (c *child) SignalTERM() error {
+	if c == nil || c.cmd == nil || c.cmd.Process == nil {
+		return errors.New("process is not running")
+	}
+	return c.cmd.Process.Signal(syscall.SIGTERM)
+}
+
+func (c *child) waitExit(timeout time.Duration) error {
+	if c == nil || c.done == nil {
+		return errors.New("process is not running")
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-c.done:
+		return nil
+	case <-timer.C:
+		_ = c.cmd.Process.Kill()
+		<-c.done
+		return errors.New("process did not exit after SIGTERM")
+	}
+}
+
+func (c *child) exited() bool {
+	if c == nil || c.done == nil {
+		return true
+	}
+	select {
+	case <-c.done:
+		return true
+	default:
+		return false
+	}
+}
+
 func startNodeProcess(ctx context.Context, exe string, spec nodeSpec) (*child, error) {
 	args := []string{
 		"nats-node",

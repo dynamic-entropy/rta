@@ -40,6 +40,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 "$KUBECTL" kustomize deploy/k8s > "$tmp/base.yaml"
 "$KUBECTL" kustomize deploy/overlays/metrics > "$tmp/metrics.yaml"
+"$KUBECTL" kustomize deploy/overlays/keda > "$tmp/keda.yaml"
 
 mkdir -p "$tmp/certs"
 openssl req -x509 -newkey rsa:2048 -nodes \
@@ -56,6 +57,7 @@ python3 scripts/manifests_check.py \
   --helm "$tmp/nats.yaml" \
   --base "$tmp/base.yaml" \
   --metrics "$tmp/metrics.yaml" \
+  --keda "$tmp/keda.yaml" \
   --admin deploy/k8s/rta-admin-job.yaml \
   --cert-dir "$tmp/certs" \
   --nats-conf "$tmp/nats.conf" \
@@ -85,6 +87,10 @@ schema='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/
   -schema-location default \
   -schema-location "$schema" \
   "$tmp/metrics.yaml"
+"$KUBECONFORM" -strict -summary -kubernetes-version "$K8S_VERSION" \
+  -schema-location default \
+  -schema-location "$schema" \
+  "$tmp/keda.yaml"
 "$KUBECONFORM" -strict -summary -kubernetes-version "$K8S_VERSION" \
   -schema-location default \
   -schema-location "$schema" \

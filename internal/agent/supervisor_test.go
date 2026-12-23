@@ -490,6 +490,38 @@ func TestDrainFinishesInFlightWork(t *testing.T) {
 	h.fetchNone(t)
 }
 
+func TestDrainStopsFetching(t *testing.T) {
+	hold := newHold(true)
+	h := newMem(t, func(cfg *config.Config) {
+		cfg.Agent.MaxActive = 2
+		cfg.Agent.FetchBatch = 1
+		cfg.Agent.DrainTimeout = config.Duration(2 * time.Minute)
+	}, hold)
+	h.publish(t, testJob(t, "job-held", msg.LaneNormal))
+	if got := hold.waitStart(t); got != "job-held" {
+		t.Fatalf("started %s", got)
+	}
+	h.cancel()
+	h.waitDrain(t)
+	h.publish(t, testJob(t, "job-late", msg.LaneNormal))
+	select {
+	case id := <-hold.started:
+		t.Fatalf("fetched %s during drain", id)
+	case <-time.After(150 * time.Millisecond):
+	}
+	hold.release <- struct{}{}
+	if err := h.wait(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.q.Results()) != 1 || h.q.Results()[0].TransferID != "job-held" {
+		t.Fatalf("results %+v", h.q.Results())
+	}
+	got := h.fetch(t, msg.LaneNormal)
+	if got.Job().TransferID != "job-late" || got.NumDelivered() != 1 {
+		t.Fatalf("late job %s #%d", got.Job().TransferID, got.NumDelivered())
+	}
+}
+
 func TestDrainHeartbeatsUntilDeadline(t *testing.T) {
 	hold := newHold(false)
 	h := newMem(t, func(cfg *config.Config) {
@@ -999,6 +1031,11 @@ func (b *traceBroker) Fetch(ctx context.Context, lane msg.Lane, n int) ([]queue.
 		return nil, ctx.Err()
 	}
 	got, err := b.Broker.Fetch(ctx, lane, n)
+	if b.limited.Load() && len(got) == 0 && err != nil {
+		// An idle probe of an empty lane must not consume the one
+		// fetch this test allows for the job under test.
+		b.left.Add(1)
+	}
 	if err != nil {
 		return nil, err
 	}
