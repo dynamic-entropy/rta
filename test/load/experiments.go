@@ -259,11 +259,11 @@ func (r *runner) publishMiss(ctx context.Context, n int) error {
 		return err
 	}
 	short := jwtExp(time.Now().Add(30 * time.Second).Unix())
-	eg, ctx := errgroup.WithContext(ctx)
+	eg, egCtx := errgroup.WithContext(ctx)
 	eg.SetLimit(32)
 	for i, id := range ids {
 		eg.Go(func() error {
-			if err := r.publishOne(ctx, id, "fast", short, rseID(i+1), rseID(100000+i)); err != nil {
+			if err := r.publishOne(egCtx, id, "fast", short, rseID(i+1), rseID(100000+i)); err != nil {
 				return err
 			}
 			return nil
@@ -272,6 +272,8 @@ func (r *runner) publishMiss(ctx context.Context, n int) error {
 	if err := eg.Wait(); err != nil {
 		return err
 	}
+	// errgroup cancels egCtx when Wait returns, so the result wait
+	// has to use the caller context.
 	if !r.waitKnown(ctx, ids, 3*time.Minute) {
 		return r.drainErr(ctx, "miss", ids)
 	}
