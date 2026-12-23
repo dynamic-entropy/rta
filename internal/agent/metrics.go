@@ -24,6 +24,12 @@ import (
 	"github.com/dynamic-entropy/rta/internal/queue"
 )
 
+const (
+	actNone    byte = 0
+	actHolding byte = 1
+	actActive  byte = 2
+)
+
 func (s *Supervisor) noteQueueWait(job *msg.TransferJob) {
 	if s == nil || s.met == nil || job == nil || job.CreatedAt.IsZero() {
 		return
@@ -70,38 +76,96 @@ func (s *Supervisor) syncActivity() {
 	s.met.Sync(gen, active, holding, links)
 }
 
-func (s *Supervisor) activityLocked() (active, holding [3]float64, links []metrics.LinkN) {
-	counts := make(map[[2]string]float64)
-	for j := range s.jobs {
-		if j == nil || j.transfer == nil || j.retired {
-			continue
-		}
-		idx := lanes.Index(j.transfer.Lane)
-		if j.holding {
-			holding[idx]++
-			continue
-		}
-		if j.settling {
-			continue
-		}
-		active[idx]++
-		src := ""
-		if j.srcKnown {
-			src = j.srcRSE
-		} else if len(j.transfer.Sources) > 0 {
-			src = j.transfer.Sources[0].RSE
-		}
-		dst := j.transfer.Destination.RSE
-		counts[[2]string{src, dst}]++
+func (s *Supervisor) publishActivity(changed bool) {
+	if changed {
+		s.syncActivity()
 	}
-	if len(counts) == 0 {
+}
+
+func (s *Supervisor) activityLocked() (active, holding [3]float64, links []metrics.LinkN) {
+	for i := range 3 {
+		active[i] = float64(s.activeByLane[i])
+		holding[i] = float64(s.holdingByLane[i])
+	}
+	if len(s.activeByLink) == 0 {
 		return active, holding, nil
 	}
-	links = make([]metrics.LinkN, 0, len(counts))
-	for k, n := range counts {
-		links = append(links, metrics.LinkN{Src: k[0], Dst: k[1], N: n})
+	links = make([]metrics.LinkN, 0, len(s.activeByLink))
+	for k, n := range s.activeByLink {
+		links = append(links, metrics.LinkN{Src: k[0], Dst: k[1], N: float64(n)})
 	}
 	return active, holding, links
+}
+
+func jobActivity(j *job) jobAct {
+	if j == nil || j.retired || j.transfer == nil {
+		return jobAct{}
+	}
+	lane := lanes.Index(j.transfer.Lane)
+	if j.holding {
+		return jobAct{kind: actHolding, lane: lane}
+	}
+	if j.settling {
+		return jobAct{}
+	}
+	src := ""
+	if j.srcKnown {
+		src = j.srcRSE
+	} else if len(j.transfer.Sources) > 0 {
+		src = j.transfer.Sources[0].RSE
+	}
+	return jobAct{kind: actActive, lane: lane, src: src, dst: j.transfer.Destination.RSE}
+}
+
+// applyActivityLocked moves j from its last counted bucket to the
+// bucket implied by holding, settling, retired, and srcRSE. It reports
+// whether any counter changed. The caller holds s.mu.
+func (s *Supervisor) applyActivityLocked(j *job) bool {
+	if s == nil || j == nil {
+		return false
+	}
+	next := jobActivity(j)
+	prev := j.counted
+	if prev == next {
+		return false
+	}
+	s.dropActivityLocked(prev)
+	s.addActivityLocked(next)
+	j.counted = next
+	return true
+}
+
+func (s *Supervisor) addActivityLocked(a jobAct) {
+	switch a.kind {
+	case actHolding:
+		s.holdingByLane[a.lane]++
+	case actActive:
+		s.activeByLane[a.lane]++
+		if s.activeByLink == nil {
+			s.activeByLink = make(map[[2]string]int)
+		}
+		s.activeByLink[[2]string{a.src, a.dst}]++
+	}
+}
+
+func (s *Supervisor) dropActivityLocked(a jobAct) {
+	switch a.kind {
+	case actHolding:
+		if s.holdingByLane[a.lane] > 0 {
+			s.holdingByLane[a.lane]--
+		}
+	case actActive:
+		if s.activeByLane[a.lane] > 0 {
+			s.activeByLane[a.lane]--
+		}
+		key := [2]string{a.src, a.dst}
+		n := s.activeByLink[key] - 1
+		if n <= 0 {
+			delete(s.activeByLink, key)
+			return
+		}
+		s.activeByLink[key] = n
+	}
 }
 
 // noteSource records the source TPC is attempting so
@@ -115,21 +179,11 @@ func (s *Supervisor) noteSource(j *job, rse string) {
 		s.mu.Unlock()
 		return
 	}
-	prev := ""
-	if j.transfer != nil && len(j.transfer.Sources) > 0 {
-		prev = j.transfer.Sources[0].RSE
-	}
-	if j.srcKnown {
-		prev = j.srcRSE
-	}
 	j.srcKnown = true
 	j.srcRSE = rse
-	if prev == rse {
-		s.mu.Unlock()
-		return
-	}
+	changed := s.applyActivityLocked(j)
 	s.mu.Unlock()
-	s.syncActivity()
+	s.publishActivity(changed)
 }
 
 func (s *Supervisor) pollQueues(ctx context.Context) {

@@ -70,6 +70,9 @@ type Supervisor struct {
 	mu            sync.Mutex
 	actGen        uint64
 	jobs          map[*job]struct{}
+	activeByLane  [3]int
+	holdingByLane [3]int
+	activeByLink  map[[2]string]int
 	draining      bool
 	drainDeadline time.Time
 	backoff       bool
@@ -125,6 +128,17 @@ type job struct {
 	// srcRSE is that RSE. Until then link gauges use Sources[0].
 	srcKnown bool
 	srcRSE   string
+	// counted is the activity bucket last applied to the supervisor
+	// counters. The zero value means the job is not counted.
+	counted jobAct
+}
+
+// jobAct is one job's contribution to the lane, holding, and link
+// counters. kind is actNone, actHolding, or actActive.
+type jobAct struct {
+	kind     byte
+	lane     int
+	src, dst string
 }
 
 type fetchResult struct {
@@ -230,6 +244,7 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 		pendingEvery: pendingRefresh,
 		queueEvery:   time.Duration(cfg.Metrics.QueuePollInterval),
 		jobs:         make(map[*job]struct{}),
+		activeByLink: make(map[[2]string]int),
 		stopping:     make(chan struct{}),
 		live:         inflight{m: make(map[string]*cancelHandle)},
 	}
@@ -592,13 +607,7 @@ func (s *Supervisor) choose(ctx context.Context) choice {
 func (s *Supervisor) laneActive() (out [3]int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for j := range s.jobs {
-		if j.holding || j.settling || j.transfer == nil {
-			continue
-		}
-		out[lanes.Index(j.transfer.Lane)]++
-	}
-	return out
+	return s.activeByLane
 }
 
 func (s *Supervisor) handleFetch(ctx context.Context, res fetchResult) {
@@ -650,13 +659,14 @@ func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 	}
 	s.mu.Lock()
 	s.jobs[j] = struct{}{}
+	changed := s.applyActivityLocked(j)
 	s.mu.Unlock()
 	// Register before the pickup IsCancelled. A tombstone written in
 	// between is visible to the watch, which now has an id to abort,
 	// and to the check that runs before any storage call.
 	s.live.add(transfer.TransferID, h)
 	s.noteQueueWait(transfer)
-	s.syncActivity()
+	s.publishActivity(changed)
 
 	// Begin on this goroutine, which is the fetch loop, so the queue
 	// length is visible before the next pull. The wait itself runs on
@@ -734,8 +744,9 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 	}
 	j.admitted = true
 	j.holding = false
+	changed := s.applyActivityLocked(j)
 	s.mu.Unlock()
-	s.syncActivity()
+	s.publishActivity(changed)
 
 	decision, claimErr := s.claim(jobCtx, j)
 	if claimErr != nil || decision != claimRun {
@@ -773,23 +784,26 @@ func (s *Supervisor) runWithPermit(ctx, jobCtx context.Context, j *job, permit *
 func (s *Supervisor) markHolding(j *job, target limits.Target) {
 	s.mu.Lock()
 	hold := !j.retired && !j.fenced && !j.aborted && !s.draining
+	changed := false
 	if hold {
 		j.holding = true
+		changed = s.applyActivityLocked(j)
 	}
 	s.mu.Unlock()
 	if !hold {
 		return
 	}
 	s.log.Info("holding", "transfer_id", j.transfer.TransferID, "link", target.Link)
-	s.syncActivity()
+	s.publishActivity(changed)
 	s.nudge()
 }
 
 func (s *Supervisor) markSettling(j *job) {
 	s.mu.Lock()
 	j.settling = true
+	changed := s.applyActivityLocked(j)
 	s.mu.Unlock()
-	s.syncActivity()
+	s.publishActivity(changed)
 }
 
 func (s *Supervisor) nudge() {
@@ -1195,9 +1209,10 @@ func (s *Supervisor) abortAll() {
 func (s *Supervisor) retire(j *job) {
 	s.mu.Lock()
 	j.retired = true
+	changed := s.applyActivityLocked(j)
 	delete(s.jobs, j)
 	s.mu.Unlock()
-	s.syncActivity()
+	s.publishActivity(changed)
 	select {
 	case s.jobDone <- struct{}{}:
 	case <-s.stopping:
@@ -1265,13 +1280,7 @@ func (s *Supervisor) settled(fetching bool) bool {
 func (s *Supervisor) free() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	n := 0
-	for j := range s.jobs {
-		if j.holding || j.settling {
-			continue
-		}
-		n++
-	}
+	n := s.activeByLane[0] + s.activeByLane[1] + s.activeByLane[2]
 	if n >= s.maxActive {
 		return 0
 	}
