@@ -88,6 +88,12 @@ image. Compose is set to never pull it.
 The Go tests are tagged `integration`, so `go test ./...` does not
 start Docker. `make integration-down` removes the stack.
 
+## Performance study
+
+`test/load` publishes a concurrency ladder to a 3-node JetStream
+cluster and samples one agent replica. `test/load/README.md` says how
+to run it. The measured report is `test/load/REPORT.md`.
+
 ## Configuration
 
 `rta config check` loads a YAML file, applies environment overrides, and
@@ -198,6 +204,7 @@ internal/limits/      per-host and per-link caps
 internal/metrics/     Prometheus registry and /metrics
 test/fakestorage/     scriptable third-party-copy server
 test/integration/     multi-container end-to-end environment
+test/load/            concurrency ladder, profiles, and the performance report
 deploy/dev/           3-node NATS JetStream cluster for local development
 deploy/k8s/           example NATS Helm values and agent manifests
 docs/runbook.md       init, purge, drain, and credential rotation

@@ -184,9 +184,6 @@ func TestTokenRoundTrip(t *testing.T) {
 	if err != nil || len(got) != 1 {
 		t.Fatal(err)
 	}
-	if err := got[0].Ack(ctx); err != nil {
-		t.Fatal(err)
-	}
 
 	nc, err := nats.Connect(cfg.NATS.Servers[0])
 	if err != nil {
@@ -235,6 +232,12 @@ func TestTokenRoundTrip(t *testing.T) {
 	}
 	if string(reply.Token) != "remote-token" || reply.Exp != 1795770000 {
 		t.Fatalf("reply %+v", reply)
+	}
+	if err := got[0].Ack(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.jobCount(); n != 0 {
+		t.Fatalf("jobs recorded after ack: %d", n)
 	}
 }
 

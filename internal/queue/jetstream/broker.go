@@ -31,9 +31,23 @@ import (
 	"github.com/dynamic-entropy/rta/internal/queue"
 )
 
-// asyncPublishPending bounds result publishes waiting for a PubAck.
-// It matches the agent's default fetch batch.
-const asyncPublishPending = 256
+// publishPendingFloor is the smallest async PubAck window. A completion
+// burst larger than this used to stall PublishMsgAsync after 200ms
+// (nats.go defaultAsyncStallWait) and return ErrTooManyStalledMsgs.
+const publishPendingFloor = 2048
+
+// publishPendingCap bounds the ack map if max_active is set very high.
+const publishPendingCap = 65536
+
+// publishPending sizes WithPublishAsyncMaxPending for this process.
+// nats.go stalls a PublishMsgAsync caller while the pending map is full
+// and returns ErrTooManyStalledMsgs if no slot frees within the stall
+// wait. The window follows max_active so one completion per active
+// transfer can be in flight, with a floor above the old fixed 256.
+func publishPending(maxActive int) int {
+	n := max(maxActive, publishPendingFloor)
+	return min(n, publishPendingCap)
+}
 
 // Broker implements queue.Broker.
 var _ queue.Broker = (*Broker)(nil)
@@ -57,6 +71,7 @@ type Broker struct {
 	closed       bool
 	waiters      int
 	jobs         map[string]string
+	latest       map[string]*delivery
 	tokenHandler TokenHandler
 	watches      []context.CancelFunc
 	kicks        []chan struct{}
@@ -104,17 +119,18 @@ func Open(ctx context.Context, cfg *config.Config) (*Broker, error) {
 	if err != nil {
 		return nil, err
 	}
-	js, err := natsjs.New(nc, natsjs.WithPublishAsyncMaxPending(asyncPublishPending))
+	js, err := natsjs.New(nc, natsjs.WithPublishAsyncMaxPending(publishPending(cfg.Agent.MaxActive)))
 	if err != nil {
 		nc.Close()
 		return nil, err
 	}
 	b := &Broker{
-		nc:    nc,
-		js:    js,
-		lanes: make(map[msg.Lane]*laneConn, 3),
-		jobs:  make(map[string]string),
-		done:  make(chan struct{}),
+		nc:     nc,
+		js:     js,
+		lanes:  make(map[msg.Lane]*laneConn, 3),
+		jobs:   make(map[string]string),
+		latest: make(map[string]*delivery),
+		done:   make(chan struct{}),
 	}
 	nc.SetReconnectHandler(func(*nats.Conn) {
 		b.noteReconnect()
@@ -399,14 +415,18 @@ func (b *Broker) newDelivery(lane msg.Lane, m natsjs.Msg) (*delivery, error) {
 	}
 	b.remember(job)
 	ln := b.lanes[lane]
-	return &delivery{
+	d := &delivery{
 		b:        b,
 		msg:      m,
 		job:      job,
 		n:        meta.NumDelivered,
 		sched:    ln.sched,
 		deadline: time.Now().Add(ln.sched.lease(meta.NumDelivered)),
-	}, nil
+	}
+	b.mu.Lock()
+	b.latest[job.TransferID] = d
+	b.mu.Unlock()
+	return d, nil
 }
 
 func (b *Broker) remember(job *msg.TransferJob) {
@@ -416,6 +436,31 @@ func (b *Broker) remember(job *msg.TransferJob) {
 	b.mu.Lock()
 	b.jobs[job.TransferID] = job.VO
 	b.mu.Unlock()
+}
+
+// releaseJob drops the VO recorded for this delivery once the delivery
+// is no longer the latest attempt. A redelivery replaces latest, so a
+// late settlement of the old attempt does not delete the new one.
+// PublishResult and token refresh look the VO up while the delivery is
+// still held, which is before Ack.
+func (b *Broker) releaseJob(d *delivery) {
+	if d == nil || d.job == nil {
+		return
+	}
+	id := d.job.TransferID
+	b.mu.Lock()
+	if b.latest[id] == d {
+		delete(b.latest, id)
+		delete(b.jobs, id)
+	}
+	b.mu.Unlock()
+}
+
+// jobCount is the number of transfer ids whose VO is still recorded.
+func (b *Broker) jobCount() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.jobs)
 }
 
 func (b *Broker) lookupVO(transferID string) (string, bool) {
@@ -436,6 +481,13 @@ func (b *Broker) pause(ctx context.Context, d time.Duration) bool {
 	case <-timer.C:
 		return true
 	}
+}
+
+// Flush waits until messages already written on this connection have
+// reached the server. Heartbeats sent with Progress are confirmed only
+// after Flush succeeds.
+func (b *Broker) Flush(ctx context.Context) error {
+	return b.flush(ctx)
 }
 
 func (b *Broker) flush(ctx context.Context) error {

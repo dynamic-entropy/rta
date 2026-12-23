@@ -51,22 +51,41 @@ func (d *delivery) Job() *msg.TransferJob { return d.job }
 func (d *delivery) NumDelivered() uint64 { return d.n }
 
 func (d *delivery) InProgress(ctx context.Context) error {
+	if err := d.Progress(ctx); err != nil {
+		return err
+	}
+	if err := d.b.flush(ctx); err != nil {
+		return err
+	}
+	return d.Confirm()
+}
+
+// Progress sends a heartbeat without flushing. The local deadline stays
+// where it was until Confirm runs after a successful flush. A failed
+// flush therefore cannot extend a lease the server may not have seen.
+func (d *delivery) Progress(ctx context.Context) error {
 	if err := d.gate(ctx); err != nil {
 		return err
 	}
 	if err := d.msg.InProgress(); err != nil {
 		return d.settleErr(err)
 	}
-	if err := d.b.flush(ctx); err != nil {
-		return err
-	}
+	return nil
+}
+
+// Confirm extends the local lease after the heartbeat flush succeeded.
+// An attempt whose previous deadline already passed is not extended.
+func (d *delivery) Confirm() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.settled {
 		return queue.ErrSettled
 	}
-	// The server stored now. checkPending still expires at this
-	// attempt's backoff entry, measured from that timestamp.
+	if !time.Now().Before(d.deadline) {
+		return queue.ErrLeaseLost
+	}
+	// The server stored the heartbeat. checkPending still expires at
+	// this attempt's backoff entry, measured from that timestamp.
 	d.deadline = time.Now().Add(d.sched.lease(d.n))
 	return nil
 }
@@ -120,11 +139,16 @@ func (d *delivery) gate(ctx context.Context) error {
 		return err
 	}
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.settled {
+	settled := d.settled
+	expired := !settled && !time.Now().Before(d.deadline)
+	d.mu.Unlock()
+	if settled {
 		return queue.ErrSettled
 	}
-	if !time.Now().Before(d.deadline) {
+	if expired {
+		// This attempt can no longer publish a result. Drop the VO if
+		// no newer delivery has replaced it.
+		d.b.releaseJob(d)
 		return queue.ErrLeaseLost
 	}
 	if d.b.isClosed() {
@@ -137,6 +161,7 @@ func (d *delivery) markSettled() {
 	d.mu.Lock()
 	d.settled = true
 	d.mu.Unlock()
+	d.b.releaseJob(d)
 }
 
 func (d *delivery) settleErr(err error) error {
