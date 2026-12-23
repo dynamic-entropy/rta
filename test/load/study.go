@@ -213,6 +213,9 @@ func execute(ctx context.Context, opts runOpts) error {
 		if r.cl != nil {
 			r.cl.close()
 		}
+		if r.results != nil {
+			r.results.Stop()
+		}
 		if r.nc != nil {
 			r.nc.Close()
 		}
@@ -291,7 +294,20 @@ func execute(ctx context.Context, opts runOpts) error {
 	if err != nil {
 		return err
 	}
-	nc, err := nats.Connect(strings.Join(cl.clientURLs(), ","), nats.Name("rta-load"), nats.Timeout(10*time.Second))
+	nc, err := nats.Connect(strings.Join(cl.clientURLs(), ","),
+		nats.Name("rta-load"),
+		nats.Timeout(10*time.Second),
+		nats.ErrorHandler(func(_ *nats.Conn, sub *nats.Subscription, err error) {
+			subj := ""
+			if sub != nil {
+				subj = sub.Subject
+			}
+			fmt.Fprintf(os.Stderr, "nats error subject=%s: %v\n", subj, err)
+		}),
+		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
+			fmt.Fprintf(os.Stderr, "nats disconnect: %v\n", err)
+		}),
+	)
 	if err != nil {
 		return err
 	}
@@ -388,27 +404,24 @@ func execute(ctx context.Context, opts runOpts) error {
 }
 
 func (r *runner) subscribe() error {
-	ch := make(chan *nats.Msg, 100000)
-	if _, err := r.nc.ChanSubscribe("rta.v1.results."+voName, ch); err != nil {
+	cons, err := r.js.OrderedConsumer(r.ctx, "RTA_RESULTS", natsjs.OrderedConsumerConfig{
+		FilterSubjects: []string{"rta.v1.results." + voName},
+		DeliverPolicy:  natsjs.DeliverAllPolicy,
+	})
+	if err != nil {
 		return err
 	}
-	go func() {
-		for {
-			select {
-			case <-r.ctx.Done():
-				return
-			case m := <-ch:
-				if m == nil {
-					return
-				}
-				res, err := msg.ParseTransferResult(m.Data)
-				if err != nil {
-					continue
-				}
-				r.remember(res)
-			}
+	cc, err := cons.Consume(func(m natsjs.Msg) {
+		res, err := msg.ParseTransferResult(m.Data())
+		if err != nil {
+			return
 		}
-	}()
+		r.remember(res)
+	})
+	if err != nil {
+		return err
+	}
+	r.results = cc
 	if _, err := r.nc.Subscribe("rta.v1.token.>", func(m *nats.Msg) {
 		r.tokenReqs.Add(1)
 		exp := time.Now().Add(6 * time.Hour).Unix()

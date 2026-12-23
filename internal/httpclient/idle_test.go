@@ -175,6 +175,78 @@ func TestIdleGaugeStaysZeroWhileCopiesAreHeld(t *testing.T) {
 	}
 }
 
+func TestIdleGaugeClearsAfterConcurrentHandoffs(t *testing.T) {
+	ca := makeCA(t, "idle-handoff-ca")
+	dir := t.TempDir()
+	writeHash(t, dir, "abc12345.0", ca.pem)
+	leaf := makeLeaf(t, ca, []net.IP{net.ParseIP("127.0.0.1")})
+	srv := startTLS(t, nil, leaf, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			t.Error("no flush")
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, "Perf Marker\nEnd\n")
+		_, _ = io.WriteString(w, "success: Created\n")
+		flusher.Flush()
+	}), true)
+
+	set := metrics.New(metrics.Options{})
+	c := newClient(t, dir, func(cfg *config.Config) {
+		cfg.HTTP.IdleConnTimeout = config.Duration(300 * time.Millisecond)
+		cfg.Limits.PerHost = 8
+	}, WithObserver(set))
+
+	host := "https://" + srv.Listener.Addr().String()
+	const n = 40
+	runWave := func() {
+		t.Helper()
+		var wg sync.WaitGroup
+		errc := make(chan error, n)
+		for range n {
+			wg.Go(func() {
+				req, err := http.NewRequestWithContext(WithForceHTTP1(t.Context()), "COPY", srv.URL+"/file", nil)
+				if err != nil {
+					errc <- err
+					return
+				}
+				resp, err := c.Do(req)
+				if err != nil {
+					errc <- err
+					return
+				}
+				_, _ = io.Copy(io.Discard, resp.Body)
+				errc <- resp.Body.Close()
+			})
+		}
+		wg.Wait()
+		close(errc)
+		for err := range errc {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	runWave()
+	runWave()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if gaugeOrZero(t, set, "rta_http_conns_open", host) == 0 && gaugeOrZero(t, set, "rta_http_conns_idle", host) == 0 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := gaugeOrZero(t, set, "rta_http_conns_open", host); got != 0 {
+		t.Fatalf("open gauge %v after idle timeout, want 0", got)
+	}
+	if got := gaugeOrZero(t, set, "rta_http_conns_idle", host); got != 0 {
+		t.Fatalf("idle gauge %v after idle timeout, want 0", got)
+	}
+}
+
 func gaugeOrZero(t *testing.T, set *metrics.Set, name, host string) float64 {
 	t.Helper()
 	fams, err := set.Gather()

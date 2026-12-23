@@ -43,6 +43,7 @@ type runner struct {
 	nc         *nats.Conn
 	js         natsjs.JetStream
 	kv         natsjs.KeyValue
+	results    natsjs.ConsumeContext
 	baseURL    string
 	xrootd     bool
 	agent      *child

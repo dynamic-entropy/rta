@@ -20,11 +20,12 @@ import (
 	"net/http/httptrace"
 	"strconv"
 	"sync"
-	"sync/atomic"
 )
 
 // GotConn implements the HTTP connection observer.
 // host is scheme://host:port. The path and the query are not labels.
+// Every tracked connection is marked in-flight, including a late-binding
+// handoff that reports WasIdle false.
 func (s *Set) GotConn(host string, info httptrace.GotConnInfo) {
 	if s == nil {
 		return
@@ -32,11 +33,16 @@ func (s *Set) GotConn(host string, info httptrace.GotConnInfo) {
 	if info.Reused {
 		s.connReused.WithLabelValues(host).Inc()
 	}
-	if !info.WasIdle {
+	t := unwrapTracked(info.Conn)
+	if t == nil {
 		return
 	}
-	if t := unwrapTracked(info.Conn); t != nil && t.idle.Swap(false) {
-		s.connsIdle.WithLabelValues(host).Dec()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.inFlight++
+	if t.idle {
+		t.idle = false
+		s.connsIdle.WithLabelValues(t.host).Dec()
 	}
 }
 
@@ -50,13 +56,10 @@ func (s *Set) TLSHandshakeDone(host string, state tls.ConnectionState, err error
 }
 
 // PutIdleConn implements the HTTP connection observer.
-// A non-nil err means the transport discarded the connection.
-func (s *Set) PutIdleConn(host string, err error) {
-	if s == nil || err != nil {
-		return
-	}
-	s.connsIdle.WithLabelValues(host).Inc()
-}
+// Idle accounting lives on NoteIdle so a late-binding handoff cannot
+// increment the idle gauge twice. A non-nil err means the transport
+// discarded the connection.
+func (s *Set) PutIdleConn(string, error) {}
 
 // Track wraps a newly dialed connection so Close updates the open gauge,
 // including an idle connection the pool drops without a trace hook.
@@ -65,44 +68,60 @@ func (s *Set) Track(host string, c net.Conn) net.Conn {
 		return c
 	}
 	s.connsOpen.WithLabelValues(host).Inc()
-	return &tracked{Conn: c, host: host, onClose: s.connClosed}
+	return &tracked{Conn: c, host: host, set: s}
 }
 
 // NoteIdle marks the connection the transport is about to pool.
+// The idle gauge increments only when no request still holds the
+// connection, so a concurrent GotConn or Close cannot leak a count.
 func (s *Set) NoteIdle(c net.Conn) {
-	if t := unwrapTracked(c); t != nil {
-		t.idle.Store(true)
-	}
-}
-
-func (s *Set) connClosed(host string, wasIdle bool) {
 	if s == nil {
 		return
 	}
-	s.connsOpen.WithLabelValues(host).Dec()
-	if wasIdle {
-		s.connsIdle.WithLabelValues(host).Dec()
+	t := unwrapTracked(c)
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.inFlight > 0 {
+		t.inFlight--
+	}
+	if !t.closed && t.inFlight == 0 && !t.idle {
+		t.idle = true
+		s.connsIdle.WithLabelValues(t.host).Inc()
 	}
 }
 
 // tracked counts one dialed connection. Close is idempotent.
 type tracked struct {
 	net.Conn
-	host    string
-	idle    atomic.Bool
-	once    sync.Once
-	onClose func(host string, wasIdle bool)
+	host     string
+	set      *Set
+	mu       sync.Mutex
+	inFlight int
+	idle     bool
+	closed   bool
 }
 
 func (t *tracked) Close() error {
 	if t == nil || t.Conn == nil {
 		return nil
 	}
-	t.once.Do(func() {
-		if t.onClose != nil {
-			t.onClose(t.host, t.idle.Swap(false))
+	t.mu.Lock()
+	if !t.closed {
+		t.closed = true
+		if t.set != nil {
+			t.set.connsOpen.WithLabelValues(t.host).Dec()
+			if t.idle {
+				t.idle = false
+				t.set.connsIdle.WithLabelValues(t.host).Dec()
+			}
+		} else {
+			t.idle = false
 		}
-	})
+	}
+	t.mu.Unlock()
 	return t.Conn.Close()
 }
 

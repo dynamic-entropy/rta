@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"runtime"
 	"time"
@@ -92,7 +93,7 @@ type waveStats struct {
 	seconds float64
 }
 
-func (r *runner) fastWave(ctx context.Context, n int, _ string) (waveStats, error) {
+func (r *runner) fastWave(ctx context.Context, n int, wave string) (waveStats, error) {
 	before, err := scrapeMetrics(ctx, r.metricsURL)
 	if err != nil {
 		return waveStats{}, err
@@ -106,7 +107,7 @@ func (r *runner) fastWave(ctx context.Context, n int, _ string) (waveStats, erro
 		return waveStats{}, err
 	}
 	if !r.waitKnown(ctx, ids, 2*time.Minute) {
-		return waveStats{}, errDrain
+		return waveStats{}, r.drainErr(ctx, wave, ids)
 	}
 	after, err := scrapeMetrics(ctx, r.metricsURL)
 	if err != nil {
@@ -119,8 +120,6 @@ func (r *runner) fastWave(ctx context.Context, n int, _ string) (waveStats, erro
 		seconds: time.Since(start).Seconds(),
 	}, nil
 }
-
-var errDrain = errString("transfers did not finish")
 
 type errString string
 
@@ -242,7 +241,7 @@ func (r *runner) tokenExperiment(ctx context.Context, missN, hitN int) (*TokenRe
 			return nil, err
 		}
 		if !r.waitKnown(ctx, ids, 3*time.Minute) {
-			return nil, errDrain
+			return nil, r.drainErr(ctx, "hit", ids)
 		}
 		out.HitSeconds = time.Since(start).Seconds()
 	}
@@ -274,9 +273,19 @@ func (r *runner) publishMiss(ctx context.Context, n int) error {
 		return err
 	}
 	if !r.waitKnown(ctx, ids, 3*time.Minute) {
-		return errDrain
+		return r.drainErr(ctx, "miss", ids)
 	}
 	return nil
+}
+
+func (r *runner) drainErr(ctx context.Context, wave string, ids []string) error {
+	known := r.known(ids)
+	active := 0.0
+	if met, err := scrapeMetrics(ctx, r.metricsURL); err == nil {
+		active = met.gauges["rta_transfers_active"]
+	}
+	return fmt.Errorf("transfers did not finish: wave=%s known=%d/%d tokenReqs=%d rta_transfers_active=%g",
+		wave, known, len(ids), r.tokenReqs.Load(), active)
 }
 
 func (r *runner) directToken(ctx context.Context, n int) []float64 {
