@@ -49,7 +49,7 @@ func TestDefaultsMatchDesign(t *testing.T) {
 	if cfg.HTTP.ConnectTimeout != Duration(10*time.Second) || cfg.HTTP.Keepalive != Duration(30*time.Second) {
 		t.Fatalf("dial: %+v", cfg.HTTP)
 	}
-	if cfg.HTTP.ResponseHeaderTimeout != Duration(120*time.Second) || cfg.HTTP.IdleConnTimeout != Duration(90*time.Second) {
+	if cfg.HTTP.ResponseHeaderTimeout != Duration(120*time.Second) || cfg.HTTP.MetadataTimeout != Duration(90*time.Second) || cfg.HTTP.IdleConnTimeout != Duration(90*time.Second) {
 		t.Fatalf("http timeouts: %+v", cfg.HTTP)
 	}
 	if cfg.HTTP.MaxRedirects != 10 || cfg.HTTP.SessionCacheSize != 4096 {

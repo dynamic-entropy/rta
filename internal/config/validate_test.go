@@ -110,6 +110,10 @@ func TestValidateRejects(t *testing.T) {
 		{name: "no progress zero", edit: func(c *Config) { c.Timeouts.NoProgress = 0 }, want: "timeouts.no_progress:"},
 		{name: "connect zero", edit: func(c *Config) { c.HTTP.ConnectTimeout = 0 }, want: "http.connect_timeout:"},
 		{name: "connect over cap", edit: func(c *Config) { c.HTTP.ConnectTimeout = Duration(10*time.Minute + time.Second) }, want: "http.connect_timeout:"},
+		{name: "metadata timeout zero", edit: func(c *Config) { c.HTTP.MetadataTimeout = 0 }, want: "http.metadata_timeout:"},
+		{name: "metadata timeout over header timeout", edit: func(c *Config) {
+			c.HTTP.MetadataTimeout = Duration(121 * time.Second)
+		}, want: "http.metadata_timeout: must be less than or equal to http.response_header_timeout"},
 		{name: "redirects zero", edit: func(c *Config) { c.HTTP.MaxRedirects = 0 }, want: "http.max_redirects: must be between 1 and 10"},
 		{name: "redirects over cap", edit: func(c *Config) { c.HTTP.MaxRedirects = 11 }, want: "http.max_redirects:"},
 		{name: "session cache zero", edit: func(c *Config) { c.HTTP.SessionCacheSize = 0 }, want: "http.session_cache_size:"},

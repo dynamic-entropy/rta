@@ -56,6 +56,7 @@ var envSetters = map[string]func(*Config, string) error{
 	"RTA_HTTP_CONNECT_TIMEOUT":               setDuration(func(c *Config) *Duration { return &c.HTTP.ConnectTimeout }),
 	"RTA_HTTP_KEEPALIVE":                     setDuration(func(c *Config) *Duration { return &c.HTTP.Keepalive }),
 	"RTA_HTTP_RESPONSE_HEADER_TIMEOUT":       setDuration(func(c *Config) *Duration { return &c.HTTP.ResponseHeaderTimeout }),
+	"RTA_HTTP_METADATA_TIMEOUT":              setDuration(func(c *Config) *Duration { return &c.HTTP.MetadataTimeout }),
 	"RTA_HTTP_IDLE_CONN_TIMEOUT":             setDuration(func(c *Config) *Duration { return &c.HTTP.IdleConnTimeout }),
 	"RTA_HTTP_MAX_REDIRECTS":                 setInt(func(c *Config) *int { return &c.HTTP.MaxRedirects }),
 	"RTA_HTTP_SESSION_CACHE_SIZE":            setInt(func(c *Config) *int { return &c.HTTP.SessionCacheSize }),

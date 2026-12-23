@@ -42,7 +42,7 @@ import (
 func TestNewTPCRejectsNil(t *testing.T) {
 	cfg := config.Defaults()
 	doer := http.DefaultClient
-	eng, err := tpc.New(doer, cfg.Timeouts)
+	eng, err := tpc.New(doer, cfg.Timeouts, tpc.WithMetadataTimeout(time.Duration(cfg.HTTP.MetadataTimeout)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -509,7 +509,7 @@ func (r *agentRun) stop() {
 
 func newTPC(t *testing.T, broker queue.Broker, doer tpcDoer, cfg *config.Config) *TPC {
 	t.Helper()
-	eng, err := tpc.New(doer, cfg.Timeouts)
+	eng, err := tpc.New(doer, cfg.Timeouts, tpc.WithMetadataTimeout(time.Duration(cfg.HTTP.MetadataTimeout)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -295,6 +295,14 @@ func (c *Config) validateHTTP() []error {
 	errs = add(errs, durationBetween("http.connect_timeout", c.HTTP.ConnectTimeout, maxOpWindow))
 	errs = add(errs, durationBetween("http.keepalive", c.HTTP.Keepalive, maxOpWindow))
 	errs = add(errs, durationBetween("http.response_header_timeout", c.HTTP.ResponseHeaderTimeout, maxOpWindow))
+	errs = add(errs, durationBetween("http.metadata_timeout", c.HTTP.MetadataTimeout, maxOpWindow))
+	if time.Duration(c.HTTP.MetadataTimeout) > 0 && time.Duration(c.HTTP.ResponseHeaderTimeout) > 0 &&
+		c.HTTP.MetadataTimeout > c.HTTP.ResponseHeaderTimeout {
+		errs = add(errs, &FieldError{
+			Field: "http.metadata_timeout",
+			Text:  "must be less than or equal to http.response_header_timeout",
+		})
+	}
 	errs = add(errs, durationBetween("http.idle_conn_timeout", c.HTTP.IdleConnTimeout, maxOpWindow))
 	errs = add(errs, rangeField("http.max_redirects", c.HTTP.MaxRedirects, 1, maxRedirects))
 	errs = add(errs, rangeField("http.session_cache_size", c.HTTP.SessionCacheSize, 1, maxSessionCache))

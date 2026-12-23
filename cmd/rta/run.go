@@ -126,6 +126,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if set != nil {
 		engOpts = append(engOpts, tpc.WithStall(set.Stall))
 	}
+	engOpts = append(engOpts, tpc.WithMetadataTimeout(time.Duration(cfg.HTTP.MetadataTimeout)))
 	eng, err := tpc.New(httpc, cfg.Timeouts, engOpts...)
 	if err != nil {
 		return err

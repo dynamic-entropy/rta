@@ -250,8 +250,17 @@ type HTTP struct {
 	Keepalive Duration `yaml:"keepalive"`
 	// ResponseHeaderTimeout is how long a server may take to send the
 	// COPY response. The default is 120s. The body has no read deadline;
-	// stall detection covers it.
+	// stall detection covers it. A HEAD that asks for Want-Digest uses
+	// this same bound, because the server may hash the file first.
 	ResponseHeaderTimeout Duration `yaml:"response_header_timeout"`
+	// MetadataTimeout is how long HEAD, PROPFIND, MKCOL, and DELETE may
+	// take. The default is 90s. A stalled metadata request fails with
+	// ETIMEDOUT and releases the transfer slot before the 120s COPY
+	// header timeout. COPY keeps ResponseHeaderTimeout. A HEAD that
+	// asks for Want-Digest also keeps ResponseHeaderTimeout. The
+	// default leaves room for an XRootD manager HEAD of a file that
+	// is not present yet, which can take tens of seconds.
+	MetadataTimeout Duration `yaml:"metadata_timeout"`
 	// IdleConnTimeout is how long an idle keep-alive connection is pooled.
 	// The default is 90s.
 	IdleConnTimeout Duration `yaml:"idle_conn_timeout"`
@@ -391,6 +400,7 @@ func Defaults() Config {
 			ConnectTimeout:        Duration(10 * time.Second),
 			Keepalive:             Duration(30 * time.Second),
 			ResponseHeaderTimeout: Duration(120 * time.Second),
+			MetadataTimeout:       Duration(90 * time.Second),
 			IdleConnTimeout:       Duration(90 * time.Second),
 			MaxRedirects:          maxRedirects,
 			SessionCacheSize:      4096,
