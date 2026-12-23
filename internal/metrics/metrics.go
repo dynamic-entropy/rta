@@ -131,7 +131,7 @@ func New(opt Options) *Set {
 	}
 	s.transfers = gaugeVec("rta_transfers_active", "Transfers holding a slot, by lane.", "lane")
 	s.linkActive = gaugeVec("rta_link_transfers_active", "Transfers in progress on one source and destination.", "src_rse", "dst_rse")
-	s.bytes = counterVec("rta_bytes_transferred_total", "Bytes reported by performance-marker deltas.", "src_rse", "dst_rse", "lane")
+	s.bytes = counterVec("rta_bytes_transferred_total", "Bytes transferred, from performance-marker deltas and the completed transfer total.", "src_rse", "dst_rse", "lane")
 	s.finished = counterVec("rta_transfers_finished_total", "Terminal transfers.", "state", "error_class", "lane")
 	s.duration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "rta_transfer_duration_seconds",
@@ -357,6 +357,17 @@ func (s *Set) Marker(id, src, dst, lane string) func(int64, time.Time) {
 	return c.sample
 }
 
+// FinishBytes adds any completed-transfer bytes that markers have not
+// already counted. id is the same cursor key Marker uses. A transfer
+// that emitted no marker still records cum. FinishBytes does not update
+// the throughput EWMA.
+func (s *Set) FinishBytes(id, src, dst, lane string, cum int64) {
+	if s == nil || id == "" || cum <= 0 {
+		return
+	}
+	s.cursor(id, src, dst, lane).finish(cum)
+}
+
 // EndMarker drops the byte cursor for id. The byte counter series stays.
 //
 // A later Marker for the same id starts at a zero watermark and binds
@@ -392,6 +403,27 @@ func (s *Set) cursor(id, src, dst, lane string) *cursor {
 	c := &cursor{counter: counter, link: link}
 	sh.m[id] = c
 	return c
+}
+
+func (c *cursor) finish(cum int64) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var delta int64
+	switch {
+	case !c.has:
+		c.has = true
+		c.last = cum
+		delta = cum
+	case cum > c.last:
+		delta = cum - c.last
+		c.last = cum
+	}
+	if delta > 0 && c.counter != nil {
+		c.counter.Add(float64(delta))
+	}
 }
 
 func (c *cursor) sample(cum int64, at time.Time) {

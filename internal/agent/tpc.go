@@ -59,8 +59,9 @@ type copyEngine interface {
 // TPCOption configures a TPC executor.
 type TPCOption func(*TPC)
 
-// WithTPCMetrics feeds performance-marker deltas into set.
-// Nil leaves the byte and throughput series unchanged.
+// WithTPCMetrics feeds performance-marker deltas and the completed
+// transfer byte total into set. Nil leaves the byte and throughput
+// series unchanged.
 func WithTPCMetrics(m *metrics.Set) TPCOption {
 	return func(t *TPC) {
 		if m != nil {
@@ -172,7 +173,7 @@ func (t *TPC) Execute(ctx context.Context, a Assignment) (*msg.TransferResult, e
 			if rep == nil {
 				return nil, errors.New("agent: empty transfer report")
 			}
-			last = attempt{url: src.URL, mode: mode, rep: rep}
+			last = attempt{url: src.URL, rse: src.RSE, mode: mode, rep: rep}
 			if rep.Error == nil {
 				return t.result(a, started, last)
 			}
@@ -195,6 +196,7 @@ func (t *TPC) Execute(ctx context.Context, a Assignment) (*msg.TransferResult, e
 
 type attempt struct {
 	url  string
+	rse  string
 	mode msg.CopyMode
 	rep  *tpc.Report
 }
@@ -281,6 +283,17 @@ func (t *TPC) endMarker(id string) {
 	}
 }
 
+// creditFinal records bytes that a completed COPY transferred when
+// performance markers omitted them, and leaves marker-counted bytes
+// unchanged. The cursor still holds the marker watermark until Execute
+// returns and EndMarker runs.
+func (t *TPC) creditFinal(job *msg.TransferJob, src string, bytes int64) {
+	if t == nil || t.met == nil || job == nil || bytes <= 0 {
+		return
+	}
+	t.met.FinishBytes(job.TransferID, src, job.Destination.RSE, string(job.Lane), bytes)
+}
+
 func (t *TPC) progress(job *msg.TransferJob, src string) func(perfmarker.Progress) {
 	if t == nil || t.met == nil || job == nil {
 		return nil
@@ -365,6 +378,9 @@ func (t *TPC) result(a Assignment, started time.Time, last attempt) (*msg.Transf
 	}
 	if bps == 0 {
 		bps = throughput(bytes, finished.Sub(started))
+	}
+	if state == msg.StatusDone {
+		t.creditFinal(a.Job, last.rse, bytes)
 	}
 	meta := append(json.RawMessage(nil), a.Job.Metadata...)
 	if len(meta) == 0 {

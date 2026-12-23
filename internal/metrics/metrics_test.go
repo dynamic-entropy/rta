@@ -81,6 +81,49 @@ func TestAggregateLinksBlanksSource(t *testing.T) {
 	}
 }
 
+func TestFinishBytesCountsATransferWithNoMarkers(t *testing.T) {
+	set := New(Options{})
+	set.FinishBytes("t-short", "SRC", "DST", "normal", 16<<20)
+	if got := counterAt(t, set, "SRC", "normal"); got != 16<<20 {
+		t.Fatalf("bytes %v", got)
+	}
+	set.FinishBytes("t-short", "SRC", "DST", "normal", 16<<20)
+	if got := counterAt(t, set, "SRC", "normal"); got != 16<<20 {
+		t.Fatalf("repeat finish counted twice: %v", got)
+	}
+	set.EndMarker("t-short")
+}
+
+func TestFinishBytesAddsOnlyTheUncountedRemainder(t *testing.T) {
+	set := New(Options{})
+	base := time.Unix(1_700_000_000, 0)
+	sample := set.Marker("t-partial", "SRC", "DST", "high")
+	sample(4_000_000, base)
+	sample(4_000_000, base.Add(time.Second))
+	set.FinishBytes("t-partial", "SRC", "DST", "high", 9_000_000)
+	if got := counterAt(t, set, "SRC", "high"); got != 9_000_000 {
+		t.Fatalf("bytes %v", got)
+	}
+	set.FinishBytes("t-partial", "SRC", "DST", "high", 9_000_000)
+	if got := counterAt(t, set, "SRC", "high"); got != 9_000_000 {
+		t.Fatalf("double count %v", got)
+	}
+	set.EndMarker("t-partial")
+}
+
+func TestFinishBytesLeavesAFullyMarkedTransferAlone(t *testing.T) {
+	set := New(Options{})
+	base := time.Unix(1_700_000_000, 0)
+	sample := set.Marker("t-full", "SRC", "DST", "low")
+	sample(4_000_000, base)
+	sample(9_000_000, base.Add(time.Second))
+	set.FinishBytes("t-full", "SRC", "DST", "low", 9_000_000)
+	if got := counterAt(t, set, "SRC", "low"); got != 9_000_000 {
+		t.Fatalf("bytes %v", got)
+	}
+	set.EndMarker("t-full")
+}
+
 func TestEndMarkerStartsTheNextAttemptClean(t *testing.T) {
 	set := New(Options{})
 	base := time.Unix(1_700_000_000, 0)
@@ -95,10 +138,10 @@ func TestEndMarkerStartsTheNextAttemptClean(t *testing.T) {
 	second := set.Marker("t-attempt", "SRC2", "DST", "normal")
 	second(4_000_000, base.Add(2*time.Second))
 	second(9_000_000, base.Add(3*time.Second))
-	if got := counterAt(t, set, "SRC1", "DST", "normal"); got != 4_000_000 {
+	if got := counterAt(t, set, "SRC1", "normal"); got != 4_000_000 {
 		t.Fatalf("SRC1 bytes %v", got)
 	}
-	if got := counterAt(t, set, "SRC2", "DST", "normal"); got != 9_000_000 {
+	if got := counterAt(t, set, "SRC2", "normal"); got != 9_000_000 {
 		t.Fatalf("SRC2 bytes %v", got)
 	}
 	set.EndMarker("t-attempt")
@@ -118,7 +161,7 @@ func TestEndMarkerResetsWatermarkOnTheSameLink(t *testing.T) {
 	push := set.Marker("t-push", "SRC", "DST", "normal")
 	push(4_000_000, base.Add(2*time.Second))
 	push(9_000_000, base.Add(3*time.Second))
-	if got := counterAt(t, set, "", "DST", "normal"); got != 13_000_000 {
+	if got := counterAt(t, set, "", "normal"); got != 13_000_000 {
 		t.Fatalf("aggregate bytes %v", got)
 	}
 	fam := family(t, set, "rta_bytes_transferred_total")
@@ -315,15 +358,15 @@ func BenchmarkMarkerSampleParallel(b *testing.B) {
 	})
 }
 
-func counterAt(t *testing.T, set *Set, src, dst, lane string) float64 {
+func counterAt(t *testing.T, set *Set, src, lane string) float64 {
 	t.Helper()
 	fam := family(t, set, "rta_bytes_transferred_total")
 	for _, m := range fam.GetMetric() {
-		if labelsMatch(m, map[string]string{"src_rse": src, "dst_rse": dst, "lane": lane}) {
+		if labelsMatch(m, map[string]string{"src_rse": src, "dst_rse": "DST", "lane": lane}) {
 			return m.GetCounter().GetValue()
 		}
 	}
-	t.Fatalf("bytes src=%q dst=%q lane=%q missing", src, dst, lane)
+	t.Fatalf("bytes src=%q dst=%q lane=%q missing", src, "DST", lane)
 	return 0
 }
 

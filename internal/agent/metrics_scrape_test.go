@@ -195,8 +195,8 @@ func TestScrapeReportsTheMetricSet(t *testing.T) {
 		"src_rse": "SITE_A_DATADISK",
 		"dst_rse": "SITE_B_DATADISK",
 		"lane":    "normal",
-	}); got != markerBytes {
-		t.Fatalf("bytes %v want %v", got, markerBytes)
+	}); got != markerBytes+doneBytes {
+		t.Fatalf("bytes %v want %v", got, markerBytes+doneBytes)
 	}
 	if got := gaugeOf(t, fams, "rta_transfers_active", map[string]string{"lane": "normal"}); got < 1 {
 		t.Fatalf("active %v", got)
@@ -291,6 +291,10 @@ func metricsStorage(t *testing.T, ch storageSignals) *fakestorage.Server {
 const (
 	markerCount = 40
 	markerBytes = markerCount * 10_000_000
+	// doneBytes is the job-done file. That COPY is a synchronous 201
+	// with no performance marker, so the completed size is counted
+	// when the transfer finishes.
+	doneBytes = 10
 )
 
 var metricNames = []string{
