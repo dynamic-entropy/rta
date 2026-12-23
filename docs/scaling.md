@@ -162,43 +162,44 @@ for AckWait.
 
 ## Per-host and per-link caps under scale-out
 
-**Caps are per replica.** `limits.per_host` and `limits.per_link`
-are enforced by an in-process keyed semaphore. Two replicas with
-`per_link: 32` admit up to 64 transfers on that link. The fleet
-ceiling is `replicas × cap` when the cap is positive. Zero stays
-unlimited on that replica, so the fleet is unlimited on that axis.
+**Caps are fleet-wide.** `limits.per_host` and `limits.per_link`
+are the ceiling for the whole fleet. Two replicas with
+`per_link: 50` admit 50 transfers on that link, not 100. The
+same number applies at one replica and at `maxReplicaCount`.
+Zero stays unlimited.
 
-That matches the design: Rucio's throttler and the per-RSE limits
-in the submitter are the admission control. rta's caps are a
-local safety net so one process cannot open unbounded connections
-to one endpoint. `http.Transport.MaxConnsPerHost` is the same
-per-process `per_host` value.
+A fixed share `floor(global / maxReplicaCount)` would keep the
+fleet under the ceiling at the scaler maximum, and it would
+leave slots unused whenever fewer replicas are running. The
+limiter is therefore a NATS KV lease table in bucket
+`rta_limits`, not a per-replica slice.
 
-A KV-based distributed limiter would make the cap global, at the
-cost of a JetStream round trip on every acquire and release, a
-new failure mode when KV is slow, and a lease that has to be
-heartbeated in two places. A fixed share of a global cap
-(`floor(global / maxReplicas)` on every replica) keeps the fleet
-under the global ceiling even at `maxReplicaCount`, but it
-under-uses the cap whenever the scaler is below max, and it
-changes whenever an operator edits max replicas. Neither belongs
-in a lean competing-consumer worker.
+Each host authority and each source/destination link is one KV
+key. The value is the list of holders: transfer id, agent id,
+and lease expiry. Acquire is a compare-and-swap that drops
+expired holders, then adds this transfer if the live count is
+below the cap. The same transfer id already in the list is
+refreshed, or taken over, so a redelivery does not consume a
+second slot. Release removes this agent's holder. Heartbeat
+extends the expiry, on the same tick that extends the JetStream
+lease and refreshes `rta_state`.
 
-Operators who need a hard fleet ceiling set the per-replica cap
-from the scaler maximum:
+A replica that is SIGKILLed stops refreshing. Its slots expire
+after AckWait (120s by default) and the next acquire reclaims
+them. Drain, NAK, and Release drop the slot immediately, because
+the permit is released on those paths. A job whose host or link
+is full still waits in this replica's bounded holding queue with
+its JetStream lease heartbeated. It is not NAK'd.
 
-```
-per_link = floor(global_link_cap / maxReplicaCount)
-```
+`rta admin init` creates `rta_limits`. The agent user can read
+and write that bucket and watch it, so a release on one replica
+wakes waiters on another. `http.Transport.MaxConnsPerHost` stays
+the configured `per_host`: one process cannot open more
+connections to an endpoint than the fleet cap.
 
-and the same for `per_host`. At fewer replicas the fleet admits
-less than the global cap; Rucio's throttler still sits in front.
-Raising `maxReplicaCount` without revisiting these caps raises
-the fleet ceiling.
-
-The holding queue is also per replica. A job whose link is full
-on this process waits here with its lease heartbeated; it is not
-NAK'd. Another replica may still have room on the same link.
+Rucio's throttler and the per-RSE limits in the submitter remain
+the admission control in front of rta. These caps are the safety
+net behind that, now counted once for the fleet.
 
 ## Replica counts and cooldowns
 
@@ -238,7 +239,7 @@ A static replica count remains valid. The scaler is an overlay.
 
 The JetStream cluster stays at **three nodes**. Agent count does
 not change Raft membership. Streams, lane consumers, and the
-`rta_cancel` / `rta_state` buckets stay R3 on file storage.
+`rta_cancel` / `rta_state` / `rta_limits` buckets stay R3 on file storage.
 
 What grows with agents:
 
@@ -249,6 +250,7 @@ What grows with agents:
 | Lease heartbeats | one `InProgress` per in-flight job every 30 s | 5 × 2000 / 30 s ≈ 333 msg/s |
 | Cancel watch | one KV watch | 5 watches; cancels are rare |
 | `rta_state` writes | CAS at pickup, refresh on heartbeat, terminal write | proportional to in-flight jobs, not to agent count beyond that |
+| `rta_limits` writes | CAS at acquire, refresh on heartbeat, CAS at release, only when a cap is positive | proportional to capped in-flight jobs; one key per host and per link |
 | Result publishes | one per finished job | drain bursts; RAH-35 measured 10,465 results/s on one replica |
 
 NATS CPU in the RAH-35 study stayed around 0.02–0.03 cores while

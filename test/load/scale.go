@@ -70,8 +70,16 @@ type scaleReport struct {
 	DrainFinish   drainResult   `json:"drain_finish"`
 	DrainDeadline drainResult   `json:"drain_deadline"`
 	PerLink       perLinkResult `json:"per_link"`
+	NATS          natsLoad      `json:"nats"`
 	Notes         []string      `json:"notes"`
 	NotExercised  []string      `json:"not_exercised"`
+}
+
+type natsLoad struct {
+	ScaleUpCPU float64 `json:"scale_up_cpu_cores"`
+	ScaleUpRSS uint64  `json:"scale_up_rss_bytes"`
+	CapCPU     float64 `json:"per_link_cpu_cores"`
+	CapRSS     uint64  `json:"per_link_rss_bytes"`
 }
 
 type scaleUpResult struct {
@@ -107,12 +115,16 @@ type drainResult struct {
 }
 
 type perLinkResult struct {
-	Cap         int    `json:"per_link"`
-	FleetActive int    `json:"fleet_active"`
-	Active      []int  `json:"per_replica_active"`
-	WantFleet   int    `json:"want_fleet"`
-	OK          bool   `json:"ok"`
-	Reason      string `json:"reason,omitempty"`
+	Cap         int     `json:"per_link"`
+	FleetActive int     `json:"fleet_active"`
+	Active      []int   `json:"per_replica_active"`
+	WantFleet   int     `json:"want_fleet"`
+	FillSeconds float64 `json:"fill_s"`
+	ResultRate  float64 `json:"results_per_s"`
+	PickupP50   float64 `json:"pickup_p50_s"`
+	PickupP99   float64 `json:"pickup_p99_s"`
+	OK          bool    `json:"ok"`
+	Reason      string  `json:"reason,omitempty"`
 }
 
 func runScale(args []string) int {
@@ -168,7 +180,7 @@ func parseScaleFlags(args []string) (scaleOpts, error) {
 	work := fs.String("work", "", "scratch directory (default a new temp dir)")
 	jobs := fs.Int("jobs", 400, "held transfers published at each phase")
 	per := fs.Int("per-active", 200, "max_active on each replica")
-	link := fs.Int("per-link", 50, "per-link cap on each replica in the cap phase")
+	link := fs.Int("per-link", 50, "fleet-wide per-link cap in the cap phase")
 	drain := fs.Duration("drain", 15*time.Second, "agent drain_timeout for the study")
 	marker := fs.Duration("marker", 5*time.Second, "fakestorage performance-marker interval")
 	if err := fs.Parse(args); err != nil {
@@ -302,11 +314,17 @@ func executeScale(ctx context.Context, opts scaleOpts) (*scaleReport, error) {
 	defer stopReplicas(agents)
 
 	fmt.Fprintln(os.Stderr, "scale-up")
+	natsBefore, _ := readProcSum(cl.pids())
+	natsAt := time.Now()
 	up, second, err := r.phaseScaleUp(ctx, work, agentBin, certs.CADir, cl.clientURLs(), first, opts, ack)
 	if err != nil {
 		return nil, err
 	}
 	rep.ScaleUp = up
+	if natsAfter, err := readProcSum(cl.pids()); err == nil {
+		rep.NATS.ScaleUpCPU = cpuDelta(natsBefore, natsAfter, time.Since(natsAt))
+		rep.NATS.ScaleUpRSS = natsAfter.RSSBytes
+	}
 	fmt.Fprintf(os.Stderr, "scale-up ok=%v pickup=%.3fs fleet=%d active=%v %s\n", up.OK, up.PickupSeconds, up.FleetActive, up.Active, up.Reason)
 	if second != nil {
 		agents = append(agents, second)
@@ -340,6 +358,8 @@ func executeScale(ctx context.Context, opts scaleOpts) (*scaleReport, error) {
 	stopReplicas(agents)
 
 	fmt.Fprintln(os.Stderr, "per-link caps")
+	capBefore, _ := readProcSum(cl.pids())
+	capAt := time.Now()
 	capped, err := startReplicas(ctx, work, agentBin, certs.CADir, cl.clientURLs(), opts, ack, opts.perLink, 2)
 	if err != nil {
 		return nil, err
@@ -350,6 +370,10 @@ func executeScale(ctx context.Context, opts scaleOpts) (*scaleReport, error) {
 		return nil, err
 	}
 	rep.PerLink = link
+	if capAfter, err := readProcSum(cl.pids()); err == nil {
+		rep.NATS.CapCPU = cpuDelta(capBefore, capAfter, time.Since(capAt))
+		rep.NATS.CapRSS = capAfter.RSSBytes
+	}
 	fmt.Fprintf(os.Stderr, "per-link ok=%v fleet=%d active=%v %s\n", link.OK, link.FleetActive, link.Active, link.Reason)
 	return rep, nil
 }
@@ -368,6 +392,12 @@ func sanitizeScale(rep *scaleReport) {
 		d.PickupP50 = finite(d.PickupP50)
 		d.PickupP99 = finite(d.PickupP99)
 	}
+	rep.PerLink.FillSeconds = finite(rep.PerLink.FillSeconds)
+	rep.PerLink.ResultRate = finite(rep.PerLink.ResultRate)
+	rep.PerLink.PickupP50 = finite(rep.PerLink.PickupP50)
+	rep.PerLink.PickupP99 = finite(rep.PerLink.PickupP99)
+	rep.NATS.ScaleUpCPU = finite(rep.NATS.ScaleUpCPU)
+	rep.NATS.CapCPU = finite(rep.NATS.CapCPU)
 }
 
 func finite(v float64) float64 {
@@ -613,7 +643,7 @@ func (r *runner) phaseDrain(ctx context.Context, agents []*replica, store *store
 }
 
 func (r *runner) phasePerLink(ctx context.Context, agents []*replica, store *storeClient, opts scaleOpts) (perLinkResult, error) {
-	out := perLinkResult{Cap: opts.perLink, WantFleet: opts.perLink * len(agents)}
+	out := perLinkResult{Cap: opts.perLink, WantFleet: opts.perLink}
 	r.resetObs()
 	n := opts.jobs
 	n = max(n, out.WantFleet*2)
@@ -621,6 +651,7 @@ func (r *runner) phasePerLink(ctx context.Context, agents []*replica, store *sto
 	if err != nil {
 		return out, err
 	}
+	started := time.Now()
 	if err := r.publish(ctx, ids, "hold", opaqueToken(), "", ""); err != nil {
 		return out, err
 	}
@@ -645,9 +676,19 @@ func (r *runner) phasePerLink(ctx context.Context, agents []*replica, store *sto
 	}
 	out.Active = act
 	out.FleetActive = sumInts(act)
+	out.FillSeconds = time.Since(started).Seconds()
+	releaseAt := time.Now()
 	if err := r.releaseUntilDone(ctx, store, ids, 2*time.Minute); err != nil {
 		out.Reason = err.Error()
 		return out, nil //nolint:nilerr // phase failure is recorded on the report
+	}
+	if elapsed := time.Since(releaseAt).Seconds(); elapsed > 0 {
+		out.ResultRate = float64(len(ids)) / elapsed
+	}
+	if snap, scrapeErr := scrapeMany(ctx, agents); scrapeErr == nil {
+		h := mergeHist(snap.histograms["rta_queue_wait_seconds"])
+		out.PickupP50 = quantile(0.50, h)
+		out.PickupP99 = quantile(0.99, h)
 	}
 	if out.FleetActive != out.WantFleet {
 		out.Reason = fmt.Sprintf("fleet active %d, want %d (per replica %v, last %v)", out.FleetActive, out.WantFleet, act, last)
@@ -818,6 +859,13 @@ func sumInts(v []int) int {
 	return n
 }
 
+func cpuDelta(before, after procSample, dt time.Duration) float64 {
+	if dt <= 0 {
+		return 0
+	}
+	return (after.CPUSeconds - before.CPUSeconds) / dt.Seconds()
+}
+
 func eachAtMost(v []int, capN int) bool {
 	for _, x := range v {
 		if x > capN {
@@ -879,12 +927,15 @@ func renderScale(rep *scaleReport) string {
 	writeDrain(&b, "Drain finish", rep.DrainFinish)
 	writeDrain(&b, "Drain deadline", rep.DrainDeadline)
 	b.WriteString("\n## Per-link caps\n\n")
-	fmt.Fprintf(&b, "Each replica has `per_link` %d. Two replicas should admit %d transfers on the shared fakestorage link.\n\n", rep.PerLink.Cap, rep.PerLink.WantFleet)
-	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| fleet active | %d |\n| per-replica active | %v |\n| ok | %v |\n",
-		rep.PerLink.FleetActive, rep.PerLink.Active, rep.PerLink.OK)
+	fmt.Fprintf(&b, "Each replica has `per_link` %d. The fleet cap is shared, so two replicas should admit %d transfers on the shared fakestorage link.\n\n", rep.PerLink.Cap, rep.PerLink.WantFleet)
+	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| fleet active | %d |\n| per-replica active | %v |\n| fill s | %.3f |\n| results/s | %.1f |\n| pickup p50 / p99 s | %.3f / %.3f |\n| ok | %v |\n",
+		rep.PerLink.FleetActive, rep.PerLink.Active, rep.PerLink.FillSeconds, rep.PerLink.ResultRate, rep.PerLink.PickupP50, rep.PerLink.PickupP99, rep.PerLink.OK)
 	if rep.PerLink.Reason != "" {
 		fmt.Fprintf(&b, "\n%s\n", rep.PerLink.Reason)
 	}
+	b.WriteString("\n## NATS load\n\n")
+	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| scale-up NATS CPU cores | %.3f |\n| scale-up NATS RSS MiB | %.1f |\n| per-link NATS CPU cores | %.3f |\n| per-link NATS RSS MiB | %.1f |\n",
+		rep.NATS.ScaleUpCPU, float64(rep.NATS.ScaleUpRSS)/(1024*1024), rep.NATS.CapCPU, float64(rep.NATS.CapRSS)/(1024*1024))
 	b.WriteString("\n## Not exercised\n\n")
 	for _, line := range rep.NotExercised {
 		fmt.Fprintf(&b, "- %s\n", line)

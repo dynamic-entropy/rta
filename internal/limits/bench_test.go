@@ -49,7 +49,7 @@ func BenchmarkHoldingAcquireRelease(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			p.Release()
+			p.Release(context.Background())
 		}
 	})
 }

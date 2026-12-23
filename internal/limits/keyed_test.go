@@ -63,7 +63,7 @@ func TestUnlimitedNeverQueues(t *testing.T) {
 				t.Errorf("acquire: %v", err)
 				return
 			}
-			p.Release()
+			p.Release(context.Background())
 		})
 	}
 	wg.Wait()
@@ -121,7 +121,7 @@ func TestHeldJobIsHeartbeated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer held.Release()
+	defer held.Release(context.Background())
 	lease := &countingLease{}
 	got := make(chan *Permit, 1)
 	errc := make(chan error, 1)
@@ -147,7 +147,7 @@ func TestHeldJobIsHeartbeated(t *testing.T) {
 		t.Fatal("waiter was granted while the link was full")
 	default:
 	}
-	held.Release()
+	held.Release(context.Background())
 	var permit *Permit
 	select {
 	case permit = <-got:
@@ -162,7 +162,7 @@ func TestHeldJobIsHeartbeated(t *testing.T) {
 	if n := lease.n.Load(); n != 3 {
 		t.Fatalf("heartbeats %d after grant, want 3", n)
 	}
-	permit.Release()
+	permit.Release(context.Background())
 }
 
 func TestSaturatedLinkDoesNotBlockAnother(t *testing.T) {
@@ -171,7 +171,7 @@ func TestSaturatedLinkDoesNotBlockAnother(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer holdA.Release()
+	defer holdA.Release(context.Background())
 
 	started := make(chan struct{})
 	var wg sync.WaitGroup
@@ -180,7 +180,7 @@ func TestSaturatedLinkDoesNotBlockAnother(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer p.Release()
+		defer p.Release(context.Background())
 		close(started)
 	})
 	t.Cleanup(wg.Wait)
@@ -192,7 +192,7 @@ func TestSaturatedLinkDoesNotBlockAnother(t *testing.T) {
 	if err != nil {
 		t.Fatalf("link B waited behind saturated link A: %v", err)
 	}
-	holdB.Release()
+	holdB.Release(context.Background())
 	select {
 	case <-started:
 		t.Fatal("link A waiter ran while A was still held")
@@ -209,7 +209,7 @@ func TestSaturatedHostDoesNotBlockAnother(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer hold.Release()
+	defer hold.Release(context.Background())
 
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -217,7 +217,7 @@ func TestSaturatedHostDoesNotBlockAnother(t *testing.T) {
 		if err != nil {
 			return
 		}
-		p.Release()
+		p.Release(context.Background())
 	})
 	t.Cleanup(wg.Wait)
 	waitUntil(t, func() bool { return k.Waiting() == 1 })
@@ -228,7 +228,7 @@ func TestSaturatedHostDoesNotBlockAnother(t *testing.T) {
 	if err != nil {
 		t.Fatalf("free host waited behind a saturated host: %v", err)
 	}
-	other.Release()
+	other.Release(context.Background())
 }
 
 func TestHoldingQueueFull(t *testing.T) {
@@ -237,7 +237,7 @@ func TestHoldingQueueFull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer hold.Release()
+	defer hold.Release(context.Background())
 
 	var wg sync.WaitGroup
 	for range 2 {
@@ -246,7 +246,7 @@ func TestHoldingQueueFull(t *testing.T) {
 			if err != nil {
 				return
 			}
-			p.Release()
+			p.Release(context.Background())
 		})
 	}
 	t.Cleanup(wg.Wait)
@@ -270,7 +270,7 @@ func TestHoldingQueueFull(t *testing.T) {
 	if err != nil {
 		t.Fatalf("free link rejected while the queue was full: %v", err)
 	}
-	other.Release()
+	other.Release(context.Background())
 
 	roomCtx, roomCancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer roomCancel()
@@ -285,7 +285,7 @@ func TestRoomWaitsUntilASlotFrees(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer hold.Release()
+	defer hold.Release(context.Background())
 	queued := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -293,7 +293,7 @@ func TestRoomWaitsUntilASlotFrees(t *testing.T) {
 		if err != nil {
 			return
 		}
-		p.Release()
+		p.Release(context.Background())
 	})
 	t.Cleanup(wg.Wait)
 	select {
@@ -311,7 +311,7 @@ func TestRoomWaitsUntilASlotFrees(t *testing.T) {
 	go func() {
 		done <- k.Room(context.Background())
 	}()
-	hold.Release()
+	hold.Release(context.Background())
 	select {
 	case err := <-done:
 		if err != nil {
@@ -331,7 +331,7 @@ func TestAcquireRespectsCancel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer hold.Release()
+	defer hold.Release(context.Background())
 
 	ctx, cancel := context.WithCancel(context.Background())
 	errc := make(chan error, 1)
@@ -380,14 +380,14 @@ func TestRoomRespectsCancel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer hold.Release()
+	defer hold.Release(context.Background())
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		p, err := k.Acquire(context.Background(), Target{Link: "a -> b"}, nil, nil)
 		if err != nil {
 			return
 		}
-		p.Release()
+		p.Release(context.Background())
 	})
 	t.Cleanup(wg.Wait)
 	waitUntil(t, func() bool { return k.Full() })
@@ -412,7 +412,7 @@ func TestSameLinkIsFIFO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer hold.Release()
+	defer hold.Release(context.Background())
 	const n = 3
 	got := make(chan int, n)
 	for i := range n {
@@ -423,11 +423,11 @@ func TestSameLinkIsFIFO(t *testing.T) {
 				return
 			}
 			got <- id
-			p.Release()
+			p.Release(context.Background())
 		}(i)
 	}
 	waitUntil(t, func() bool { return k.Waiting() == n })
-	hold.Release()
+	hold.Release(context.Background())
 	var order []int
 	for range n {
 		select {
@@ -450,13 +450,13 @@ func TestDoubleReleaseDropsTheSlotOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.Release()
-	p.Release()
+	p.Release(context.Background())
+	p.Release(context.Background())
 	if k.LinkInUse("a -> b") != 0 {
 		t.Fatalf("in use %d", k.LinkInUse("a -> b"))
 	}
 	var nilPermit *Permit
-	nilPermit.Release()
+	nilPermit.Release(context.Background())
 }
 
 func TestBeatJoinsHeartbeatErrors(t *testing.T) {
@@ -465,7 +465,7 @@ func TestBeatJoinsHeartbeatErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer hold.Release()
+	defer hold.Release(context.Background())
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		_, err := k.Acquire(context.Background(), Target{Link: "a -> b"}, errLease{}, nil)
@@ -507,15 +507,15 @@ func TestDuplicateHostTakesOneSlot(t *testing.T) {
 	if _, err := k.Acquire(ctx, Target{Hosts: []string{"h"}}, nil, nil); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("second claim: %v", err)
 	}
-	p.Release()
+	p.Release(context.Background())
 	if k.HostInUse("h") != 0 {
 		t.Fatalf("in use %d after release", k.HostInUse("h"))
 	}
 }
 
 func TestCapsArePerGate(t *testing.T) {
-	// Two replicas each keep their own semaphore. A full link on one
-	// gate does not consume a slot on the other.
+	// Without a Fleet, each gate keeps its own semaphore. Production
+	// installs a Fleet so the configured cap is shared.
 	a := newKeyed(t, config.Limits{PerLink: 1, HoldingQueue: 2})
 	b := newKeyed(t, config.Limits{PerLink: 1, HoldingQueue: 2})
 	target := Target{Link: "a -> b", Lane: msg.LaneNormal}
@@ -535,8 +535,8 @@ func TestCapsArePerGate(t *testing.T) {
 	if _, err := a.Acquire(ctx, target, nil, nil); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("second claim on a: %v", err)
 	}
-	pa.Release()
-	pb.Release()
+	pa.Release(context.Background())
+	pb.Release(context.Background())
 }
 
 func TestLaneAwareDrain(t *testing.T) {
@@ -554,7 +554,7 @@ func TestLaneAwareDrain(t *testing.T) {
 	waiters := make([]*Waiter, 0, capN*3)
 	for _, lane := range []msg.Lane{msg.LaneHigh, msg.LaneNormal, msg.LaneLow} {
 		for range capN {
-			_, w, err := k.Begin(Target{Link: "a -> b", Lane: lane}, nil)
+			_, w, err := k.Begin(t.Context(), Target{Link: "a -> b", Lane: lane}, nil)
 			if err != nil || w == nil {
 				t.Fatalf("begin %s: %v", lane, err)
 			}
@@ -570,7 +570,7 @@ func TestLaneAwareDrain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("other link waited behind a full link: %v", err)
 	}
-	other.Release()
+	other.Release(context.Background())
 
 	seen := make(map[*Waiter]struct{}, len(waiters))
 	active := [3]int{capN, 0, 0}
@@ -587,7 +587,7 @@ func TestLaneAwareDrain(t *testing.T) {
 			}
 		}
 		beforeLow := active[2]
-		p.Release()
+		p.Release(context.Background())
 		w := newlyGranted(waiters, seen)
 		if w == nil {
 			t.Fatalf("release granted nobody at %v", active)
@@ -616,7 +616,7 @@ func TestLaneAwareDrain(t *testing.T) {
 	}
 	for _, w := range waiters {
 		if w.granted {
-			w.permit.Release()
+			w.permit.Release(context.Background())
 		}
 	}
 }
@@ -686,7 +686,7 @@ func holdPeak(t *testing.T, k *Keyed, total int, target func(int) Target) int32 
 			}
 			<-release
 			running.Add(-1)
-			p.Release()
+			p.Release(context.Background())
 		})
 	}
 	waitUntil(t, func() bool {

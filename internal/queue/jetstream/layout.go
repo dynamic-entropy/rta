@@ -29,11 +29,13 @@ const (
 	streamResults = "RTA_RESULTS"
 	bucketCancel  = "rta_cancel"
 	bucketState   = "rta_state"
+	bucketLimits  = "rta_limits"
 
 	jobsDescription    = "work queue for rta.v1.jobs.<lane>.<vo>.<dst_rse>"
 	resultsDescription = "results for rta.v1.results.<vo>"
 	cancelDescription  = "cancel tombstones keyed by transfer id"
 	stateDescription   = "transfer state keyed by transfer id"
+	limitsDescription  = "fleet-wide per-host and per-link slot leases"
 
 	// pullMaxWaiting is JSWaitQueueDefaultMax on nats-server 2.15.
 	// Leaving it unset makes the server store 512, which would look
@@ -151,6 +153,12 @@ func cancelBucket(cfg *config.Config) jetstream.KeyValueConfig {
 
 func stateBucket(cfg *config.Config) jetstream.KeyValueConfig {
 	return bucketConfig(bucketState, stateDescription, time.Duration(cfg.JetStream.StateTTL), cfg.JetStream.Replicas)
+}
+
+func limitsBucket(cfg *config.Config) jetstream.KeyValueConfig {
+	// Slot leases live in the value and are refreshed by the holder.
+	// A bucket TTL would delete a key that still has live holders.
+	return bucketConfig(bucketLimits, limitsDescription, 0, cfg.JetStream.Replicas)
 }
 
 func bucketConfig(name, description string, ttl time.Duration, replicas int) jetstream.KeyValueConfig {

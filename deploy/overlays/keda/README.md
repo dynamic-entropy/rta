@@ -42,8 +42,8 @@ also how KEDA finds the consumer leader (`nats-0`, `nats-1`,
 `max_active` 2000. Raising the maximum without raising
 `max_ack_pending` caps the fleet at the consumer limit.
 
-Per-host and per-link caps stay per replica. Fleet concurrency on
-a capped link is `replicas × per_link`. See docs/scaling.md.
+Per-host and per-link caps are fleet-wide. Two replicas with
+`per_link: 50` admit 50 transfers on that link. See docs/scaling.md.
 
 ## Drain
 

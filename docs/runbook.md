@@ -24,7 +24,7 @@ lists are in `deploy/k8s/nats-values.yaml`.
 | User | Use |
 | --- | --- |
 | `rucio` | Rucio publishes jobs, puts cancel tombstones, pulls results, and answers `rta.v1.token.<vo>` on the requester's inbox |
-| `rta` | Agents pull the three lane consumers, publish results, request tokens, update `rta_state`, and watch `rta_cancel` |
+| `rta` | Agents pull the three lane consumers, publish results, request tokens, update `rta_state` and `rta_limits`, and watch `rta_cancel` |
 | `admin` | `rta admin init`, stream and KV inspection, purge of one subject |
 | `sys` | `nats server report jetstream` |
 
@@ -40,7 +40,7 @@ not create streams. `rta admin init` does, from the config in the
 `deploy/rta.example.yaml`: `RTA_JOBS` max age 1 day, duplicates 15
 minutes, work-queue retention; lane consumers `rta-high`, `rta-normal`,
 `rta-low` with ack wait 120s, max deliver 5, backoff 2m, 5m, 10m;
-`RTA_RESULTS` max age 7 days; KV `rta_cancel` and `rta_state`.
+`RTA_RESULTS` max age 7 days; KV `rta_cancel`, `rta_state`, and `rta_limits`.
 
 Edit `--vo` in `deploy/k8s/rta-admin-job.yaml` first. Repeat the flag
 for every VO. The Job connects as `admin`.
@@ -91,6 +91,7 @@ kubectl -n rta exec deploy/nats-box -- nats consumer info RTA_JOBS rta-normal
 kubectl -n rta exec deploy/nats-box -- nats consumer info RTA_JOBS rta-low
 kubectl -n rta exec deploy/nats-box -- nats kv info rta_cancel
 kubectl -n rta exec deploy/nats-box -- nats kv info rta_state
+kubectl -n rta exec deploy/nats-box -- nats kv info rta_limits
 ```
 
 `nats stream subjects RTA_JOBS` lists the queued subjects. A subject is
@@ -109,7 +110,7 @@ its SAN must cover `*.nats-headless.rta.svc.cluster.local`.
 ## Purge one broken RSE
 
 Purging a subject drops queued jobs for that destination. It does not
-delete `RTA_RESULTS`, `rta_cancel`, or `rta_state`, and it does not
+delete `RTA_RESULTS`, `rta_cancel`, `rta_state`, or `rta_limits`, and it does not
 cancel a copy that is already running. Rucio treats a job that ages
 out of the queue with no result as lost and retries it. That is the
 recovery. Do not purge a healthy RSE to make the queue shorter, and
@@ -220,10 +221,12 @@ covers five agents at `max_active` 2000. Raising max replicas
 above 5 requires raising that consumer limit and applying it
 with `rta admin init --apply`.
 
-`limits.per_host` and `limits.per_link` are per replica. Two
-pods with `per_link: 32` admit up to 64 transfers on that link.
-For a fleet ceiling, set each replica to
-`floor(global / maxReplicas)`.
+`limits.per_host` and `limits.per_link` are fleet-wide. Two
+pods with `per_link: 32` admit 32 transfers on that link.
+Slots live in `rta_limits` and expire after AckWait if a
+replica dies without releasing them. After upgrading, run
+`rta admin init --apply` so the bucket exists, and roll the
+NATS auth ConfigMap so the `rta` user can write it.
 
 A static replica count is still valid. `kubectl scale` uses the
 same drain as a KEDA scale-down.

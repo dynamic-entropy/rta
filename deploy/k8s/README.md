@@ -51,7 +51,7 @@ manifest does not have to fork the chart.
 | User | Allowed | Not allowed |
 | --- | --- | --- |
 | `rucio` | publish `rta.v1.jobs.>`, put `$KV.rta_cancel.>`, pull and ack `RTA_RESULTS`, create `rucio-<vo>` consumers, subscribe `rta.v1.token.>` and reply on the inbox | publish results, write `rta_state`, publish token requests, purge or delete streams |
-| `rta` | pull and ack `rta-high` / `rta-normal` / `rta-low`, publish `rta.v1.results.>` and `rta.v1.token.>`, read/write `rta_state`, read and watch `rta_cancel` | publish jobs, put cancels, pull results, purge or delete streams |
+| `rta` | pull and ack `rta-high` / `rta-normal` / `rta-low`, publish `rta.v1.results.>` and `rta.v1.token.>`, read/write `rta_state` and `rta_limits`, read and watch `rta_cancel` | publish jobs, put cancels, pull results, purge or delete streams |
 | `admin` | JetStream API (init, info, purge) | publish application subjects, meta leader step-down, server remove |
 | `sys` | JetStream server info (`JSZ`) | JetStream data, step-down, server remove |
 

@@ -64,7 +64,8 @@ func TestInitCreatesLayoutAndSecondRunIsNoop(t *testing.T) {
 		"created stream RTA_RESULTS\n" +
 		"created consumer rucio-atlas\n" +
 		"created bucket rta_cancel\n" +
-		"created bucket rta_state\n"
+		"created bucket rta_state\n" +
+		"created bucket rta_limits\n"
 	if report.String() != wantCreated {
 		t.Fatalf("report:\n%s", report)
 	}
@@ -513,6 +514,7 @@ func assertLayout(t *testing.T, js jetstream.JetStream, cfg *config.Config) {
 	}
 	assertBucket(t, js, "rta_cancel", "cancel tombstones keyed by transfer id", cancelTTL, cfg.JetStream.Replicas, time.Minute)
 	assertBucket(t, js, "rta_state", "transfer state keyed by transfer id", 7*24*time.Hour, cfg.JetStream.Replicas, 0)
+	assertBucket(t, js, "rta_limits", "fleet-wide per-host and per-link slot leases", 0, cfg.JetStream.Replicas, 0)
 }
 
 func assertUnlimited(t *testing.T, name string, cfg jetstream.StreamConfig) {

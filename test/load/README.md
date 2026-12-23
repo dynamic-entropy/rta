@@ -66,7 +66,7 @@ filled to `max_active`, a second replica is started, then one replica
 is sent SIGTERM twice: once while fakestorage releases the COPYs
 (finish path), and once while they stay held until the drain deadline
 (NAK / Release path). A final phase sets `per_link` on each replica
-and checks that the fleet admits `replicas × per_link`.
+and checks that the fleet admits `per_link` transfers in total.
 
 `--experiments=false` skips the pool, marker, and token experiments.
 The pool experiment runs before the ladder, while the connection pool

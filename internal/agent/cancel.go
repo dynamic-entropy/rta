@@ -326,12 +326,12 @@ func (s *Supervisor) stopIfCanceled(ctx, jobCtx context.Context, j *job, permit 
 		return false
 	}
 	if permit != nil {
-		permit.Release()
+		permit.Release(ctx)
 	}
 	if waiter != nil {
 		j.cancel()
 		if p, err := s.limits.Wait(jobCtx, waiter); err == nil && p != nil {
-			p.Release()
+			p.Release(ctx)
 		}
 	}
 	s.finish(ctx, j, nil, errExternalCancel)

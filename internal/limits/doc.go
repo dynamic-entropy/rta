@@ -15,10 +15,10 @@
 // Package limits enforces the static per-host and per-link caps.
 //
 // Rucio's throttler is the real admission control. These caps are a
-// local safety net: one semaphore per endpoint authority and one per
-// source/destination link, both taken from config. The semaphore is
-// per process. Scaling out multiplies a positive cap by the replica
-// count; a fleet-wide ceiling is a smaller per-replica share. A job
+// safety net: one limit per endpoint authority and one per
+// source/destination link, both taken from config. With a Fleet
+// installed, the cap is shared by every replica. Without one, the
+// semaphore is per process, which is what unit tests use. A job
 // that fits runs immediately. A job whose host or link is full waits
 // in one bounded holding queue, and Beat keeps extending its lease so
 // the broker does not redeliver it. The job is not NAK'd; a NAK would

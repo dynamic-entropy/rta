@@ -89,6 +89,9 @@ func provision(ctx context.Context, js jetstream.JetStream, cfg *config.Config, 
 	if err := ensureBucket(ctx, js, &report, stateBucket(cfg), opt.Apply); err != nil {
 		return report, err
 	}
+	if err := ensureBucket(ctx, js, &report, limitsBucket(cfg), opt.Apply); err != nil {
+		return report, err
+	}
 	return report, nil
 }
 

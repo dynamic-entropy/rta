@@ -141,6 +141,7 @@ def check_helm(documents, expect_tag, fail):
         "rta.v1.jobs.>",
         "$KV.rta_cancel.>",
         "$KV.rta_state.>",
+        "$KV.rta_limits.>",
         "allow_responses",
         "chacha",
         "handshake_first",

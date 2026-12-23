@@ -140,8 +140,8 @@ config:
                 max: 1
                 expires: 10s
           # The agent. Consume the three lane consumers, publish
-          # results, read and write rta_state, read and watch
-          # rta_cancel, request tokens.
+          # results, read and write rta_state and rta_limits, read
+          # and watch rta_cancel, request tokens.
           - user: rta
             password: "<< $NATS_AUTH_RTA >>"
             permissions:
@@ -150,17 +150,22 @@ config:
                   - "rta.v1.results.>"
                   - "rta.v1.token.>"
                   - "$KV.rta_state.>"
+                  - "$KV.rta_limits.>"
                   - "$JS.API.INFO"
                   - "$JS.API.STREAM.INFO.RTA_JOBS"
                   - "$JS.API.STREAM.INFO.RTA_RESULTS"
                   - "$JS.API.STREAM.INFO.KV_rta_state"
                   - "$JS.API.STREAM.INFO.KV_rta_cancel"
+                  - "$JS.API.STREAM.INFO.KV_rta_limits"
                   - "$JS.API.DIRECT.GET.KV_rta_state"
                   - "$JS.API.DIRECT.GET.KV_rta_state.>"
                   - "$JS.API.DIRECT.GET.KV_rta_cancel"
                   - "$JS.API.DIRECT.GET.KV_rta_cancel.>"
+                  - "$JS.API.DIRECT.GET.KV_rta_limits"
+                  - "$JS.API.DIRECT.GET.KV_rta_limits.>"
                   - "$JS.API.STREAM.MSG.GET.KV_rta_state"
                   - "$JS.API.STREAM.MSG.GET.KV_rta_cancel"
+                  - "$JS.API.STREAM.MSG.GET.KV_rta_limits"
                   - "$JS.API.CONSUMER.INFO.RTA_JOBS.rta-high"
                   - "$JS.API.CONSUMER.INFO.RTA_JOBS.rta-normal"
                   - "$JS.API.CONSUMER.INFO.RTA_JOBS.rta-low"
@@ -176,6 +181,12 @@ config:
                   - "$JS.API.CONSUMER.MSG.NEXT.KV_rta_cancel.>"
                   - "$JS.API.CONSUMER.DELETE.KV_rta_cancel.>"
                   - "$JS.ACK.KV_rta_cancel.>"
+                  - "$JS.API.CONSUMER.CREATE.KV_rta_limits"
+                  - "$JS.API.CONSUMER.CREATE.KV_rta_limits.>"
+                  - "$JS.API.CONSUMER.INFO.KV_rta_limits.>"
+                  - "$JS.API.CONSUMER.MSG.NEXT.KV_rta_limits.>"
+                  - "$JS.API.CONSUMER.DELETE.KV_rta_limits.>"
+                  - "$JS.ACK.KV_rta_limits.>"
                 deny:
                   - "rta.v1.jobs.>"
                   - "$KV.rta_cancel.>"
