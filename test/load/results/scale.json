@@ -1,6 +1,6 @@
 {
   "host": "linux/amd64",
-  "git": "64f02add0ddc2dc03c4f3665eccfc9b07943bb47 (dirty)",
+  "git": "464a6a01ea4cffe521f1d156ca623c3211d3514e (dirty)",
   "jobs": 400,
   "per_active": 200,
   "drain_timeout": "15s",
@@ -10,20 +10,20 @@
     "one_replica_active": 200,
     "pending_before": 200,
     "ack_pending_before": 200,
-    "second_replica_pickup_s": 0.20413484,
-    "fleet_full_s": 0.20706067,
+    "second_replica_pickup_s": 0.203567914,
+    "fleet_full_s": 0.204617241,
     "per_replica_active": [
       200,
       200
     ],
     "fleet_active": 400,
-    "pickup_p50_s": 0.15517241379310345,
-    "pickup_p99_s": 0.49310344827586206,
+    "pickup_p50_s": 0.27011494252873564,
+    "pickup_p99_s": 0.49540229885057474,
     "ok": true
   },
   "drain_finish": {
     "mode": "finish",
-    "exit_s": 0.038217984,
+    "exit_s": 0.048977482,
     "finished_on_draining_replica": 200,
     "handed_off": 0,
     "remaining_replica_active": 0,
@@ -31,7 +31,7 @@
     "failed": 0,
     "duplicate_results": 0,
     "lost": 0,
-    "results_per_s": 2879.0387902900875,
+    "results_per_s": 8126.5906658426575,
     "pickup_p50_s": 0,
     "pickup_p99_s": 0,
     "per_replica_active": [
@@ -42,7 +42,7 @@
   },
   "drain_deadline": {
     "mode": "deadline",
-    "exit_s": 15.0116183,
+    "exit_s": 15.015645702,
     "finished_on_draining_replica": 0,
     "handed_off": 200,
     "remaining_replica_active": 200,
@@ -50,7 +50,7 @@
     "failed": 0,
     "duplicate_results": 0,
     "lost": 0,
-    "results_per_s": 7.729492673677636,
+    "results_per_s": 7.708355316554989,
     "pickup_p50_s": 0,
     "pickup_p99_s": 0,
     "per_replica_active": [
@@ -63,21 +63,21 @@
     "per_link": 50,
     "fleet_active": 50,
     "per_replica_active": [
-      21,
-      29
+      49,
+      1
     ],
     "want_fleet": 50,
-    "fill_s": 2.226117594,
-    "results_per_s": 329.9109166624966,
-    "pickup_p50_s": 0.29949874686716793,
-    "pickup_p99_s": 0.4959899749373434,
+    "fill_s": 0.226455325,
+    "results_per_s": 495.21852401337156,
+    "pickup_p50_s": 0.21223021582733814,
+    "pickup_p99_s": 0.4942446043165468,
     "ok": true
   },
   "nats": {
-    "scale_up_cpu_cores": 0.25395215406130245,
-    "scale_up_rss_bytes": 92925952,
-    "per_link_cpu_cores": 0.5199421231521044,
-    "per_link_rss_bytes": 198418432
+    "scale_up_cpu_cores": 0.29682436358304914,
+    "scale_up_rss_bytes": 93011968,
+    "per_link_cpu_cores": 0.18268066277870193,
+    "per_link_rss_bytes": 188436480
   },
   "notes": [
     "docker was not on PATH"

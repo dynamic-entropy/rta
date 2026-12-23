@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	natsjs "github.com/nats-io/nats.go/jetstream"
@@ -38,6 +39,10 @@ type Fleet struct {
 	linkN int
 	lease time.Duration
 	now   func() time.Time
+
+	mu    sync.Mutex
+	gates map[string]*keyGate
+	seen  map[string]map[string]struct{}
 }
 
 // OpenFleet binds the rta_limits bucket. The bucket must already
@@ -57,7 +62,7 @@ func (b *Broker) OpenFleet(ctx context.Context, hostN, linkN int, lease time.Dur
 	if lease <= 0 {
 		lease = 2 * time.Minute
 	}
-	return &Fleet{kv: kv, hostN: hostN, linkN: linkN, lease: lease, now: time.Now}, nil
+	return &Fleet{kv: kv, hostN: hostN, linkN: linkN, lease: lease, now: time.Now, seen: make(map[string]map[string]struct{})}, nil
 }
 
 // TryAcquire implements limits.Fleet.
@@ -65,9 +70,9 @@ func (f *Fleet) TryAcquire(ctx context.Context, id, agent string, target limits.
 	keys := f.keys(target)
 	taken := make([]string, 0, len(keys))
 	for _, key := range keys {
-		if err := f.claim(ctx, key.name, key.cap, id, agent); err != nil {
+		if err := f.submit(ctx, key.name, &keyWait{kind: opAcquire, capN: key.cap, id: id, agent: agent}); err != nil {
 			for _, key := range slices.Backward(taken) {
-				_ = f.drop(ctx, key, id, agent)
+				_ = f.submit(ctx, key, &keyWait{kind: opRelease, id: id, agent: agent})
 			}
 			return err
 		}
@@ -80,7 +85,7 @@ func (f *Fleet) TryAcquire(ctx context.Context, id, agent string, target limits.
 func (f *Fleet) Release(ctx context.Context, id, agent string, target limits.Target) error {
 	var errs []error
 	for _, key := range f.keys(target) {
-		if err := f.drop(ctx, key.name, id, agent); err != nil {
+		if err := f.submit(ctx, key.name, &keyWait{kind: opRelease, id: id, agent: agent}); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -90,11 +95,28 @@ func (f *Fleet) Release(ctx context.Context, id, agent string, target limits.Tar
 // Refresh implements limits.Fleet.
 func (f *Fleet) Refresh(ctx context.Context, id, agent string, target limits.Target) error {
 	for _, key := range f.keys(target) {
-		if err := f.touch(ctx, key.name, id, agent); err != nil {
+		if err := f.submit(ctx, key.name, &keyWait{kind: opRefresh, id: id, agent: agent, ids: []string{id}}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// RefreshMany implements limits.Fleet. Each key is rewritten once.
+func (f *Fleet) RefreshMany(ctx context.Context, agent string, holds []limits.Held) error {
+	byKey := make(map[string][]string)
+	for _, h := range holds {
+		for _, key := range f.keys(h.Target) {
+			byKey[key.name] = append(byKey[key.name], h.ID)
+		}
+	}
+	var first error
+	for key, ids := range byKey {
+		if err := f.submit(ctx, key, &keyWait{kind: opRefresh, agent: agent, ids: ids}); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
 }
 
 // Watch implements limits.Fleet.
@@ -114,9 +136,12 @@ func (f *Fleet) Watch(ctx context.Context) (<-chan struct{}, error) {
 			select {
 			case <-ctx.Done():
 				return
-			case _, ok := <-w.Updates():
+			case entry, ok := <-w.Updates():
 				if !ok {
 					return
+				}
+				if entry == nil || !f.slotFreed(entry) {
+					continue
 				}
 				select {
 				case out <- struct{}{}:
@@ -130,6 +155,33 @@ func (f *Fleet) Watch(ctx context.Context) (<-chan struct{}, error) {
 
 // Close implements limits.Fleet. The broker owns the connection.
 func (f *Fleet) Close() error { return nil }
+
+func (f *Fleet) slotFreed(entry natsjs.KeyValueEntry) bool {
+	key := entry.Key()
+	next := map[string]struct{}{}
+	deleted := entry.Operation() != natsjs.KeyValuePut
+	if !deleted {
+		var slot limits.Slot
+		if err := json.Unmarshal(entry.Value(), &slot); err == nil {
+			for _, h := range slot.Holders {
+				next[h.ID] = struct{}{}
+			}
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	prev := f.seen[key]
+	f.seen[key] = next
+	if prev == nil {
+		return false
+	}
+	for id := range prev {
+		if _, ok := next[id]; !ok {
+			return true
+		}
+	}
+	return deleted && len(prev) > 0
+}
 
 type fleetAxis struct {
 	name string
@@ -147,118 +199,6 @@ func (f *Fleet) keys(target limits.Target) []fleetAxis {
 		keys = append(keys, fleetAxis{name: "l." + hex.EncodeToString([]byte(target.Link)), cap: f.linkN})
 	}
 	return keys
-}
-
-func (f *Fleet) claim(ctx context.Context, key string, capN int, id, agent string) error {
-	var last error
-	for range fleetRetries {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		slot, rev, err := f.load(ctx, key)
-		if err != nil {
-			return err
-		}
-		now := f.now()
-		slot = slot.Live(now)
-		if i := slot.Index(id); i >= 0 {
-			slot.Holders[i].Agent = agent
-			slot.Holders[i].Exp = now.Add(f.lease)
-		} else {
-			if capN > 0 && len(slot.Holders) >= capN {
-				return limits.ErrFleetFull
-			}
-			slot.Holders = append(slot.Holders, limits.Hold{ID: id, Agent: agent, Exp: now.Add(f.lease)})
-		}
-		if err := f.save(ctx, key, slot, rev); err != nil {
-			last = err
-			if conflict(err) {
-				if err := pause(ctx); err != nil {
-					return err
-				}
-				continue
-			}
-			return err
-		}
-		return nil
-	}
-	if last == nil {
-		last = limits.ErrFleetFull
-	}
-	return last
-}
-
-func (f *Fleet) drop(ctx context.Context, key, id, agent string) error {
-	var last error
-	for range fleetRetries {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		slot, rev, err := f.load(ctx, key)
-		if err != nil {
-			return err
-		}
-		if rev == 0 {
-			return nil
-		}
-		now := f.now()
-		live := slot.Live(now)
-		kept := make([]limits.Hold, 0, len(live.Holders))
-		for _, h := range live.Holders {
-			if h.ID == id && h.Agent == agent {
-				continue
-			}
-			kept = append(kept, h)
-		}
-		if len(kept) == len(live.Holders) && len(live.Holders) == len(slot.Holders) {
-			return nil
-		}
-		next := limits.Slot{Holders: kept}
-		if err := f.save(ctx, key, next, rev); err != nil {
-			last = err
-			if conflict(err) {
-				if err := pause(ctx); err != nil {
-					return err
-				}
-				continue
-			}
-			return err
-		}
-		return nil
-	}
-	return last
-}
-
-func (f *Fleet) touch(ctx context.Context, key, id, agent string) error {
-	var last error
-	for range fleetRetries {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		slot, rev, err := f.load(ctx, key)
-		if err != nil {
-			return err
-		}
-		now := f.now()
-		slot = slot.Live(now)
-		i := slot.Index(id)
-		if i < 0 || slot.Holders[i].Agent != agent {
-			return limits.ErrNotHeld
-		}
-		slot.Holders[i].Exp = now.Add(f.lease)
-		if err := f.save(ctx, key, slot, rev); err != nil {
-			last = err
-			if conflict(err) {
-				if err := pause(ctx); err != nil {
-					return err
-				}
-				continue
-			}
-			return err
-		}
-		return nil
-	}
-	return last
 }
 
 func pause(ctx context.Context) error {

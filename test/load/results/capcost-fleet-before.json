@@ -1,0 +1,110 @@
+{
+  "label": "fleet-before",
+  "git": "464a6a01ea4cffe521f1d156ca623c3211d3514e (dirty)",
+  "agent": "/tmp/capcost-fleet-before/rta",
+  "hold": "40s",
+  "workloads": [
+    {
+      "name": "per_link_1000",
+      "axis": "link",
+      "cap": 1000,
+      "jobs": 2000,
+      "max_active": 1000,
+      "fleet_active": 1000,
+      "per_replica_active": [
+        611,
+        389
+      ],
+      "fill_s": 4.143216111,
+      "pickup_p50_s": 2.26962457337884,
+      "pickup_p99_s": 4.945392491467577,
+      "results_per_s": 133.3218167903722,
+      "results": 2000,
+      "lost": 0,
+      "nats_cpu_cores": 0.19524389386924668,
+      "nats_rss_bytes": 190267392,
+      "refresh_passes": 2,
+      "refresh_p50_s": 3.121238656,
+      "refresh_max_s": 3.351239268,
+      "refresh_jobs": 611,
+      "ok": true
+    },
+    {
+      "name": "per_link_2000",
+      "axis": "link",
+      "cap": 2000,
+      "jobs": 4000,
+      "max_active": 2000,
+      "fleet_active": 1056,
+      "per_replica_active": [
+        531,
+        525
+      ],
+      "fill_s": 90.255609146,
+      "pickup_p50_s": 7.395437262357414,
+      "pickup_p99_s": 14.847908745247148,
+      "results_per_s": 0,
+      "results": 0,
+      "lost": 1,
+      "nats_cpu_cores": 0.7454885284038876,
+      "nats_rss_bytes": 200495104,
+      "refresh_passes": 6,
+      "refresh_p50_s": 8.012838758,
+      "refresh_max_s": 17.798822995,
+      "refresh_jobs": 775,
+      "ok": false,
+      "reason": "lost 1 results"
+    },
+    {
+      "name": "per_host_1000",
+      "axis": "host",
+      "cap": 1000,
+      "jobs": 2000,
+      "max_active": 1000,
+      "fleet_active": 1000,
+      "per_replica_active": [
+        490,
+        510
+      ],
+      "fill_s": 4.118210697,
+      "pickup_p50_s": 2.32977303070761,
+      "pickup_p99_s": 4.946595460614152,
+      "results_per_s": 135.8823768669857,
+      "results": 2000,
+      "lost": 0,
+      "nats_cpu_cores": 0.1987444513083184,
+      "nats_rss_bytes": 220856320,
+      "refresh_passes": 2,
+      "refresh_p50_s": 3.477160142,
+      "refresh_max_s": 3.498603898,
+      "refresh_jobs": 510,
+      "ok": true
+    },
+    {
+      "name": "per_host_2000",
+      "axis": "host",
+      "cap": 2000,
+      "jobs": 4000,
+      "max_active": 2000,
+      "fleet_active": 1049,
+      "per_replica_active": [
+        484,
+        565
+      ],
+      "fill_s": 90.254009684,
+      "pickup_p50_s": 6.853360488798371,
+      "pickup_p99_s": 14.837067209775967,
+      "results_per_s": 0,
+      "results": 0,
+      "lost": 29,
+      "nats_cpu_cores": 0.71848163807013,
+      "nats_rss_bytes": 227274752,
+      "refresh_passes": 6,
+      "refresh_p50_s": 7.381425452,
+      "refresh_max_s": 14.138838013,
+      "refresh_jobs": 739,
+      "ok": false,
+      "reason": "lost 29 results"
+    }
+  ]
+}

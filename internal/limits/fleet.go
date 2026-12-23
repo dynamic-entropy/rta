@@ -51,6 +51,10 @@ type Fleet interface {
 	// Refresh extends the lease on slots agent holds for id.
 	Refresh(ctx context.Context, id, agent string, target Target) error
 
+	// RefreshMany extends this agent's leases. Implementations should
+	// rewrite each host or link key once, not once per transfer.
+	RefreshMany(ctx context.Context, agent string, holds []Held) error
+
 	// Watch returns a channel that receives a value when a slot may
 	// have freed. The channel closes when ctx ends or the fleet is
 	// closed. A nil channel means the caller should poll.
@@ -59,6 +63,12 @@ type Fleet interface {
 	// Close ends watches. It does not release slots; expiry does that
 	// if the process is gone.
 	Close() error
+}
+
+// Held is one admitted transfer whose fleet lease must be refreshed.
+type Held struct {
+	ID     string
+	Target Target
 }
 
 // Hold is one lease inside a fleet slot record.

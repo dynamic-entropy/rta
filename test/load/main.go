@@ -35,6 +35,8 @@ func main() {
 		os.Exit(runStudy(os.Args[2:]))
 	case "scale":
 		os.Exit(runScale(os.Args[2:]))
+	case "capcost":
+		os.Exit(runCapCost(os.Args[2:]))
 	case "report":
 		os.Exit(runReport(os.Args[2:]))
 	case "nats-node":
@@ -51,6 +53,7 @@ func main() {
 
 const usage = `usage: load run [flags]
        load scale [flags]
+       load capcost [flags]
        load report --in results.json --out REPORT.md
        load nats-node [flags]
        load store [flags]

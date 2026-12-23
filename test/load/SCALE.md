@@ -5,7 +5,7 @@ Measured by `go run ./test/load scale` on this host. Two `rta` processes share o
 | | |
 | --- | --- |
 | host | linux/amd64 |
-| git | 64f02add0ddc2dc03c4f3665eccfc9b07943bb47 (dirty) |
+| git | 464a6a01ea4cffe521f1d156ca623c3211d3514e (dirty) |
 | jobs | 400 |
 | max_active per replica | 200 |
 | drain_timeout | 15s |
@@ -22,17 +22,17 @@ One replica filled to `max_active`. A second replica was then started. Pickup is
 | pending before scale-up | 200 |
 | ack pending before scale-up | 200 |
 | second replica pickup s | 0.204 |
-| fleet full s | 0.207 |
+| fleet full s | 0.205 |
 | per-replica active | [200 200] |
 | fleet active | 400 |
-| pickup p50 / p99 s | 0.155 / 0.493 |
+| pickup p50 / p99 s | 0.270 / 0.495 |
 | ok | true |
 
 ## Drain finish
 
 | | |
 | --- | --- |
-| exit s | 0.038 |
+| exit s | 0.049 |
 | per-replica active before SIGTERM | [200 200] |
 | finished on draining replica | 200 |
 | handed off | 0 |
@@ -41,7 +41,7 @@ One replica filled to `max_active`. A second replica was then started. Pickup is
 | failed | 0 |
 | duplicate results | 0 |
 | lost | 0 |
-| results/s | 2879.0 |
+| results/s | 8126.6 |
 | pickup p50 / p99 s | 0.000 / 0.000 |
 | ok | true |
 
@@ -49,7 +49,7 @@ One replica filled to `max_active`. A second replica was then started. Pickup is
 
 | | |
 | --- | --- |
-| exit s | 15.012 |
+| exit s | 15.016 |
 | per-replica active before SIGTERM | [200 200] |
 | finished on draining replica | 0 |
 | handed off | 200 |
@@ -69,20 +69,20 @@ Each replica has `per_link` 50. The fleet cap is shared, so two replicas should 
 | | |
 | --- | --- |
 | fleet active | 50 |
-| per-replica active | [21 29] |
-| fill s | 2.226 |
-| results/s | 329.9 |
-| pickup p50 / p99 s | 0.299 / 0.496 |
+| per-replica active | [49 1] |
+| fill s | 0.226 |
+| results/s | 495.2 |
+| pickup p50 / p99 s | 0.212 / 0.494 |
 | ok | true |
 
 ## NATS load
 
 | | |
 | --- | --- |
-| scale-up NATS CPU cores | 0.254 |
-| scale-up NATS RSS MiB | 88.6 |
-| per-link NATS CPU cores | 0.520 |
-| per-link NATS RSS MiB | 189.2 |
+| scale-up NATS CPU cores | 0.297 |
+| scale-up NATS RSS MiB | 88.7 |
+| per-link NATS CPU cores | 0.183 |
+| per-link NATS RSS MiB | 179.7 |
 
 ## Not exercised
 
@@ -90,37 +90,51 @@ Each replica has `per_link` 50. The fleet cap is shared, so two replicas should 
 - Kubernetes SIGTERM via the kubelet: drain is exercised by sending SIGTERM to the agent process
 - XRootD and dCache backends: docker is not available
 
-## Cost against the previous per-replica run
+## Limiter cost at caps 1000 and 2000
 
-The same host re-ran the previous commit (`64f02ad`, per-replica caps)
-immediately before this change. Caps are 0 in the scale-up and drain
-phases, so those phases do not touch `rta_limits`.
+`go run ./test/load capcost` holds a capped workload on two
+replicas. Each replica's `max_active` equals the cap, and the
+job count is twice the cap, so the limiter is on the path.
+Fill time stops when fleet active has been unchanged for 1s.
+The 2s confirmation sleep used by the `per_link` 50 check is
+not included. After the fill, the jobs stay held for 40s so one
+30s heartbeat refresh can run. Result rate is measured from
+storage release until every job is DONE.
 
-| | per-replica baseline | fleet limiter |
-| --- | --- | --- |
-| scale-up pickup s | 0.204 | 0.204 |
-| scale-up pickup p50 / p99 s | 0.252 / 0.495 | 0.155 / 0.493 |
-| drain finish results/s | 9388.4 | 2879.0 |
-| drain finish exit s | 0.042 | 0.038 |
-| per-link fleet active | 100 (`[50 50]`) | 50 (`[21 29]`) |
+The per-replica baseline is agent `64f02ad`. With a per-replica
+cap, two replicas admit twice the configured number. The fleet
+limiter admits the configured number.
 
-Drain finish rate is 400 results divided by the wall time from
-SIGTERM until the last result. That window is a few tens of
-milliseconds, so the rate moves between runs. Exit time stayed
-0.038 s, and the phase still finished 400 with 0 lost. Caps are 0
-in that phase, so `rta_limits` is not on the path.
+| Workload | Limiter | Fleet active | Fill s | Pickup p99 s | Results/s | NATS CPU | Refresh max s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| per_link 1000 | per-replica 64f02ad | 2000 | 1.713 | 0.957 | 9741.9 | 0.039 | n/a |
+| per_link 1000 | fleet before | 1000 | 4.143 | 4.945 | 133.3 | 0.195 | 3.351 |
+| per_link 1000 | fleet after | 1000 | 1.576 | 0.496 | 4736.5 | 0.334 | 0.005 |
+| per_link 2000 | per-replica 64f02ad | 4000 | 2.386 | 4.227 | 9636.9 | 0.063 | n/a |
+| per_link 2000 | fleet before | 1056 | 90.256 | 14.848 | 0 | 0.745 | 17.799 |
+| per_link 2000 | fleet after | 2000 | 2.146 | 0.991 | 6122.0 | 0.659 | 0.064 |
+| per_host 1000 | per-replica 64f02ad | 2000 | 1.684 | 0.965 | 8297.3 | 0.040 | n/a |
+| per_host 1000 | fleet before | 1000 | 4.118 | 4.947 | 135.9 | 0.199 | 3.499 |
+| per_host 1000 | fleet after | 1000 | 1.685 | 0.496 | 4636.2 | 0.443 | 0.015 |
+| per_host 2000 | per-replica 64f02ad | 4000 | 2.283 | 0.990 | 8085.0 | 0.064 | n/a |
+| per_host 2000 | fleet before | 1049 | 90.254 | 14.837 | 0 | 0.718 | 14.139 |
+| per_host 2000 | fleet after | 2000 | 2.074 | 0.991 | 6368.4 | 0.492 | 0.038 |
 
-The first fleet-cap run admitted 50, then stalled: a KV revision
-conflict was returned to the waiter, the job was NAK'd, and the
-waiter stayed at the head of the holding queue so later jobs were
-never granted. 128 results were lost. Conflict retries, and leaving
-a waiter queued across a transient KV error, fixed that. The remeasure
-above finished 400/400 with the fleet at 50.
+Before the fix, refresh rewrote each holder separately and ran
+before the JetStream heartbeats. At cap 2000 the fleet never
+reached the cap, one refresh pass took 17.8s, and leases were
+redelivered. The before cap-2000 runs lost results.
 
-Per-link pickup includes time spent in the holding queue, so it is
-not the uncapped pickup. The previous per-replica cap phase recorded
-only the fleet count. NATS CPU during this cap phase was 0.520 cores
-and RSS 189 MiB; the baseline run did not sample NATS.
+After the fix, each heartbeat rewrites a key once, concurrent
+acquires and releases share that write, the fetch loop does not
+wait on the KV round trip, and waiters wake when a holder is
+removed. Fleet active stayed at the cap. Refresh fell from
+seconds to tens of milliseconds. Result throughput recovered
+from about 130/s, or a failed drain, to 4,600–6,400/s. That is
+still below the per-replica baseline, which does no KV write on
+admit or release. Raw reports:
+`test/load/results/capcost-per-replica.json`,
+`capcost-fleet-before.json`, and `capcost-fleet-after.json`.
 
 ## Notes
 

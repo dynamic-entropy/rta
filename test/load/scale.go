@@ -657,6 +657,7 @@ func (r *runner) phasePerLink(ctx context.Context, agents []*replica, store *sto
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	var last []int
+	filled := time.Time{}
 	for time.Now().Before(deadline) {
 		act, err := replicaActive(ctx, agents)
 		if err != nil {
@@ -664,11 +665,17 @@ func (r *runner) phasePerLink(ctx context.Context, agents []*replica, store *sto
 		}
 		last = act
 		if sumInts(act) >= out.WantFleet && eachAtMost(act, opts.perLink) {
+			filled = time.Now()
 			break
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	// Give the holding queues a moment to fill past the cap.
+	if filled.IsZero() {
+		filled = time.Now()
+	}
+	out.FillSeconds = filled.Sub(started).Seconds()
+	// Confirm the fleet does not climb past the cap. This wait is not
+	// part of fill_s.
 	time.Sleep(2 * time.Second)
 	act, err := replicaActive(ctx, agents)
 	if err != nil {
@@ -676,7 +683,6 @@ func (r *runner) phasePerLink(ctx context.Context, agents []*replica, store *sto
 	}
 	out.Active = act
 	out.FleetActive = sumInts(act)
-	out.FillSeconds = time.Since(started).Seconds()
 	releaseAt := time.Now()
 	if err := r.releaseUntilDone(ctx, store, ids, 2*time.Minute); err != nil {
 		out.Reason = err.Error()

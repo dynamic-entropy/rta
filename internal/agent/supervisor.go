@@ -712,10 +712,6 @@ func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 	s.noteQueueWait(transfer)
 	s.publishActivity(changed)
 
-	// Begin on this goroutine, which is the fetch loop, so the queue
-	// length is visible before the next pull. The wait itself runs on
-	// the job goroutine and does not block the loop.
-	permit, waiter, err := s.limits.BeginID(ctx, transfer.TransferID, target, gateLease{s: s, j: j})
 	launch := func(permit *limits.Permit, waiter *limits.Waiter, fn func()) {
 		s.wg.Go(func() {
 			defer cancel()
@@ -726,6 +722,31 @@ func (s *Supervisor) startJob(ctx context.Context, d queue.Delivery) {
 			fn()
 		})
 	}
+	// Fleet acquire is a KV round trip. Do it on the job goroutine so
+	// the fetch loop is not serialised behind one CAS per job. The
+	// pending count keeps the holding-queue bound visible to fetchN.
+	if s.limits.FleetMode() {
+		s.limits.NoteAdmit()
+		launch(nil, nil, func() {
+			defer s.limits.DoneAdmit()
+			permit, waiter, err := s.limits.BeginID(jobCtx, transfer.TransferID, target, gateLease{s: s, j: j})
+			if err != nil {
+				s.runWhenFull(ctx, jobCtx, j, target, err)
+				return
+			}
+			if waiter != nil {
+				s.markHolding(j, target)
+				s.runQueued(ctx, jobCtx, j, waiter)
+				return
+			}
+			s.runWithPermit(ctx, jobCtx, j, permit)
+		})
+		return
+	}
+	// Begin on this goroutine, which is the fetch loop, so the queue
+	// length is visible before the next pull. The wait itself runs on
+	// the job goroutine and does not block the loop.
+	permit, waiter, err := s.limits.BeginID(ctx, transfer.TransferID, target, gateLease{s: s, j: j})
 	if err != nil {
 		launch(nil, nil, func() { s.runWhenFull(ctx, jobCtx, j, target, err) })
 		return
@@ -1118,7 +1139,6 @@ func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 			s.log.Warn("holding heartbeat", "err", err)
 		}
 	}
-	s.refreshFleet(ctx)
 	jobs := s.snapshot()
 	pending := make([]*job, 0, len(jobs))
 	for _, j := range jobs {
@@ -1141,6 +1161,11 @@ func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 	}
 	for _, j := range pending {
 		s.beatConfirm(ctx, j, now, limit)
+	}
+	refreshStart := time.Now()
+	refreshed := s.refreshFleet(ctx)
+	if refreshed > 0 {
+		s.log.Info("fleet refresh", "jobs", refreshed, "dur", time.Since(refreshStart))
 	}
 }
 
@@ -1226,10 +1251,12 @@ func (s *Supervisor) watchFleet(ctx context.Context) {
 	}
 }
 
-func (s *Supervisor) refreshFleet(ctx context.Context) {
+func (s *Supervisor) refreshFleet(ctx context.Context) int {
 	if s.limits == nil || s.fleet == nil {
-		return
+		return 0
 	}
+	var holds []limits.Held
+	var owners []*job
 	for _, j := range s.snapshot() {
 		if s.isHolding(j) || s.isAborted(j) {
 			continue
@@ -1248,15 +1275,24 @@ func (s *Supervisor) refreshFleet(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		settle, cancel := s.settleContext(ctx)
-		err = s.limits.Refresh(settle, id, target)
-		cancel()
+		holds = append(holds, limits.Held{ID: id, Target: target})
+		owners = append(owners, j)
+	}
+	if len(holds) == 0 {
+		return 0
+	}
+	settle, cancel := s.settleContext(ctx)
+	err := s.limits.RefreshMany(settle, holds)
+	cancel()
+	if err != nil && ctx.Err() == nil {
+		s.log.Warn("fleet refresh", "jobs", len(holds), "err", err)
 		if errors.Is(err, limits.ErrNotHeld) {
-			s.fence(j, err)
-		} else if err != nil && ctx.Err() == nil {
-			s.log.Warn("fleet refresh", "transfer_id", id, "err", err)
+			for _, j := range owners {
+				s.fence(j, err)
+			}
 		}
 	}
+	return len(holds)
 }
 
 func (s *Supervisor) beatFailed(j *job, err error, now, last time.Time, limit time.Duration) {

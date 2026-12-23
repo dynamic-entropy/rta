@@ -46,6 +46,8 @@ type agentSpec struct {
 	metrics    string
 	drain      string
 	perLink    int
+	perHost    int
+	heartbeat  string
 }
 
 func agentFile(spec agentSpec) string {
@@ -64,8 +66,16 @@ func agentFile(spec agentSpec) string {
 		b.WriteString("\n  drain_timeout: ")
 		b.WriteString(spec.drain)
 	}
+	if spec.heartbeat != "" {
+		b.WriteString("\n  heartbeat_interval: ")
+		b.WriteString(spec.heartbeat)
+	}
 	b.WriteString("\nlimits:\n  holding_queue: ")
 	b.WriteString(strconv.Itoa(spec.holding))
+	if spec.perHost > 0 {
+		b.WriteString("\n  per_host: ")
+		b.WriteString(strconv.Itoa(spec.perHost))
+	}
 	if spec.perLink > 0 {
 		b.WriteString("\n  per_link: ")
 		b.WriteString(strconv.Itoa(spec.perLink))

@@ -180,9 +180,12 @@ and lease expiry. Acquire is a compare-and-swap that drops
 expired holders, then adds this transfer if the live count is
 below the cap. The same transfer id already in the list is
 refreshed, or taken over, so a redelivery does not consume a
-second slot. Release removes this agent's holder. Heartbeat
-extends the expiry, on the same tick that extends the JetStream
-lease and refreshes `rta_state`.
+second slot. Concurrent acquires and releases on one key are
+batched into one compare-and-swap. Release removes this agent's
+holder. The heartbeat extends every lease this replica holds
+with one rewrite per key, after the JetStream lease heartbeats.
+A watch wakes waiters when a holder disappears, not when a
+refresh only updates expiry.
 
 A replica that is SIGKILLed stops refreshing. Its slots expire
 after AckWait (120s by default) and the next acquire reclaims
@@ -288,7 +291,6 @@ Deployment scaler.
 ## What this change does not do
 
 * It does not change `max_active` or the other built-in defaults.
-* It does not add a distributed limiter.
 * It does not make rta watch the Kubernetes API or spawn pods.
 * It does not require the metrics overlay for scaling.
 

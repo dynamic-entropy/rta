@@ -151,6 +151,16 @@ func (f *MemoryFleet) Refresh(ctx context.Context, id, agent string, target Targ
 	return nil
 }
 
+// RefreshMany implements Fleet. One lock covers every key.
+func (f *MemoryFleet) RefreshMany(ctx context.Context, agent string, holds []Held) error {
+	for _, h := range holds {
+		if err := f.Refresh(ctx, h.ID, agent, h.Target); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Watch implements Fleet.
 func (f *MemoryFleet) Watch(ctx context.Context) (<-chan struct{}, error) {
 	if f == nil {

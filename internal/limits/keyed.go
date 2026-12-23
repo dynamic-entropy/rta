@@ -97,6 +97,7 @@ type Keyed struct {
 	agent       string
 	fleetSeq    atomic.Uint64
 	fleetNotify chan struct{}
+	pending     int
 }
 
 // Waiter is one job in the holding queue.
@@ -426,7 +427,7 @@ func (k *Keyed) Beat(ctx context.Context) error {
 func (k *Keyed) Full() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.live >= k.holdN
+	return k.live+k.pending >= k.holdN
 }
 
 // Vacant is how many more waiters the holding queue can accept.
@@ -435,7 +436,7 @@ func (k *Keyed) Full() bool {
 func (k *Keyed) Vacant() int {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	n := k.holdN - k.live
+	n := k.holdN - k.live - k.pending
 	if n < 0 {
 		return 0
 	}
@@ -503,6 +504,50 @@ func (k *Keyed) Refresh(ctx context.Context, id string, target Target) error {
 	return k.fleet.Refresh(ctx, id, k.agent, normalize(target))
 }
 
+// RefreshMany extends every listed lease. A gate with no Fleet returns nil.
+func (k *Keyed) RefreshMany(ctx context.Context, holds []Held) error {
+	if k == nil || !k.fleetMode() || len(holds) == 0 {
+		return nil
+	}
+	if ctx == nil {
+		return errors.New("limits: nil context")
+	}
+	for i := range holds {
+		holds[i].Target = normalize(holds[i].Target)
+	}
+	return k.fleet.RefreshMany(ctx, k.agent, holds)
+}
+
+// NoteAdmit records a job whose fleet acquire has not finished.
+// The fetch loop counts it against the holding-queue bound so a
+// batch cannot park more waiters than the queue allows.
+func (k *Keyed) NoteAdmit() {
+	if k == nil || !k.fleetMode() {
+		return
+	}
+	k.mu.Lock()
+	k.pending++
+	k.mu.Unlock()
+}
+
+// DoneAdmit drops a NoteAdmit reservation after Begin returns.
+func (k *Keyed) DoneAdmit() {
+	if k == nil || !k.fleetMode() {
+		return
+	}
+	k.mu.Lock()
+	if k.pending > 0 {
+		k.pending--
+	}
+	k.opened()
+	k.mu.Unlock()
+}
+
+// FleetMode reports that caps are enforced by the shared limiter.
+func (k *Keyed) FleetMode() bool {
+	return k.fleetMode()
+}
+
 // Watch asks the Fleet for slot-release notices. A gate with no Fleet
 // returns a nil channel.
 func (k *Keyed) Watch(ctx context.Context) (<-chan struct{}, error) {
@@ -542,21 +587,21 @@ func (k *Keyed) waitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
 		if dropped {
 			return nil, context.Canceled
 		}
-		if k.fleetTurn(w) {
-			permit, err := k.tryWaitFleet(ctx, w)
-			if permit != nil {
-				return permit, nil
-			}
-			if err != nil && ctx.Err() != nil {
-				k.mu.Lock()
-				k.remove(w)
-				k.mu.Unlock()
-				return nil, ctx.Err()
-			}
-			// A KV conflict or a blip leaves the waiter queued.
-			// Returning the error would NAK the job and, worse,
-			// leave this waiter at the head so nobody else is granted.
+		// Every waiter retries. The KV writer batches concurrent
+		// acquires on one key, so a freed slot is not handed out by
+		// one serial round trip per waiter.
+		permit, err := k.tryWaitFleet(ctx, w)
+		if permit != nil {
+			return permit, nil
 		}
+		if err != nil && ctx.Err() != nil {
+			k.mu.Lock()
+			k.remove(w)
+			k.mu.Unlock()
+			return nil, ctx.Err()
+		}
+		// A KV conflict or a blip leaves the waiter queued.
+		// Returning the error would NAK the job.
 		select {
 		case <-ctx.Done():
 			k.mu.Lock()
@@ -577,41 +622,6 @@ func (k *Keyed) waitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
 		case <-tick.C:
 		}
 	}
-}
-
-func (k *Keyed) fleetTurn(w *Waiter) bool {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if w == nil || w.dropped || w.granted || w.bucket == nil {
-		return false
-	}
-	b := w.bucket
-	var pending [3]int
-	var heads [3]*Waiter
-	for i := range b.q {
-		h := b.q[i].headLive()
-		if h == nil {
-			continue
-		}
-		heads[i] = h
-		pending[i] = b.q[i].live
-	}
-	idx := -1
-	if lane, _, ok := k.alloc.GrantAt(k.schedCap(), b.active, pending); ok {
-		idx = lanes.Index(lane)
-		if idx < 0 || idx >= len(pending) || pending[idx] == 0 {
-			idx = -1
-		}
-	}
-	if idx < 0 {
-		for i, n := range pending {
-			if n > 0 {
-				idx = i
-				break
-			}
-		}
-	}
-	return idx >= 0 && heads[idx] == w
 }
 
 func (k *Keyed) tryWaitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
