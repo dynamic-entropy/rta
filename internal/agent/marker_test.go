@@ -184,7 +184,7 @@ func TestPushFallbackResetsByteWatermark(t *testing.T) {
 			t.Errorf("close: %v", err)
 		}
 	})
-	eng, err := tpc.New(srv.Client, cfg.Timeouts)
+	eng, err := tpc.New(srv.Client, cfg.Timeouts, tpc.WithMetadataTimeout(time.Duration(cfg.HTTP.MetadataTimeout)))
 	if err != nil {
 		t.Fatal(err)
 	}

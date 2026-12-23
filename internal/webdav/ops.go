@@ -81,6 +81,11 @@ const propfindBody = `<?xml version="1.0" encoding="utf-8"?>
 // A Digest header is parsed with ParseDigest. davs and dav are rewritten
 // to https and http. A 404 returns a Meta with Exists false.
 func (c *Client) Head(ctx context.Context, rawURL, token string, algos ...string) (*Meta, error) {
+	if !wantsDigest(algos) {
+		var cancel context.CancelFunc
+		ctx, cancel = c.limitMetadata(ctx)
+		defer cancel()
+	}
 	u, err := resourceURL(rawURL)
 	if err != nil {
 		return nil, err
@@ -135,6 +140,9 @@ func (c *Client) Head(ctx context.Context, rawURL, token string, algos ...string
 // A 404 returns a Meta with Exists false. The body is a multistatus
 // document; getcontentlength, resourcetype, and getetag are kept.
 func (c *Client) Propfind(ctx context.Context, rawURL, token string) (*Meta, error) {
+	var cancel context.CancelFunc
+	ctx, cancel = c.limitMetadata(ctx)
+	defer cancel()
 	u, err := resourceURL(rawURL)
 	if err != nil {
 		return nil, err
@@ -247,6 +255,9 @@ func (c *Client) MkcolParents(ctx context.Context, fileURL, token string) error 
 }
 
 func (c *Client) empty(ctx context.Context, method, rawURL, token string) error {
+	var cancel context.CancelFunc
+	ctx, cancel = c.limitMetadata(ctx)
+	defer cancel()
 	u, err := resourceURL(rawURL)
 	if err != nil {
 		return err
@@ -334,6 +345,15 @@ func setBearer(h http.Header, token string) {
 		return
 	}
 	h.Set("Authorization", "Bearer "+token)
+}
+
+func wantsDigest(algos []string) bool {
+	for _, algo := range algos {
+		if strings.TrimSpace(algo) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func setWantDigest(h http.Header, algos []string) {

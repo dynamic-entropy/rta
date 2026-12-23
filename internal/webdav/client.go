@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // MaxRedirects is how many Location hops Do follows.
@@ -39,17 +40,50 @@ type Doer interface {
 
 // Client is the WebDAV metadata client used by the pre- and post-transfer steps.
 type Client struct {
-	doer         Doer
-	maxRedirects int
+	doer            Doer
+	maxRedirects    int
+	metadataTimeout time.Duration
+}
+
+// Option configures a Client.
+type Option func(*Client)
+
+// WithMetadataTimeout bounds HEAD, PROPFIND, MKCOL, and DELETE.
+// Zero leaves those requests on the caller's context alone. COPY
+// still goes through [Client.Do] and is not given this deadline.
+// A HEAD that asks for Want-Digest also keeps the caller's context,
+// because the server may hash the file before it answers.
+func WithMetadataTimeout(d time.Duration) Option {
+	return func(c *Client) {
+		c.metadataTimeout = d
+	}
 }
 
 // New returns a client that sends metadata requests through doer.
 // doer must not follow redirects. *httpclient.Client does not.
-func New(doer Doer) (*Client, error) {
+func New(doer Doer, opts ...Option) (*Client, error) {
 	if doer == nil {
 		return nil, errors.New("nil http client")
 	}
-	return &Client{doer: doer, maxRedirects: MaxRedirects}, nil
+	c := &Client{doer: doer, maxRedirects: MaxRedirects}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(c)
+		}
+	}
+	return c, nil
+}
+
+// limitMetadata applies metadataTimeout unless the caller already has
+// a sooner deadline. The returned cancel must be called.
+func (c *Client) limitMetadata(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c == nil || c.metadataTimeout <= 0 {
+		return ctx, func() {}
+	}
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= c.metadataTimeout {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, c.metadataTimeout)
 }
 
 // Do sends req and follows redirects itself.

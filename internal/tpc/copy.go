@@ -101,13 +101,14 @@ type Outcome struct {
 // Engine sends one COPY at a time per call. Concurrent Copy calls share
 // the underlying client and do not share stall state.
 type Engine struct {
-	web        *webdav.Client
-	base       time.Duration
-	secPerMiB  int
-	markerIdle time.Duration
-	noProgress time.Duration
-	now        func() time.Time
-	onStall    func(kind string)
+	web             *webdav.Client
+	base            time.Duration
+	secPerMiB       int
+	markerIdle      time.Duration
+	noProgress      time.Duration
+	metadataTimeout time.Duration
+	now             func() time.Time
+	onStall         func(kind string)
 }
 
 // Option configures an Engine.
@@ -123,6 +124,15 @@ func WithStall(fn func(kind string)) Option {
 	}
 }
 
+// WithMetadataTimeout bounds HEAD, PROPFIND, MKCOL, and DELETE.
+// Zero leaves those requests on the transfer context. COPY keeps
+// the transfer deadline and the HTTP client's header timeout.
+func WithMetadataTimeout(d time.Duration) Option {
+	return func(e *Engine) {
+		e.metadataTimeout = d
+	}
+}
+
 // New returns an engine that sends COPY through doer.
 //
 // doer must not follow redirects. *httpclient.Client does not, and
@@ -130,10 +140,6 @@ func WithStall(fn func(kind string)) Option {
 // and the two stall windows. MarkerIdle and NoProgress must be
 // positive. Base and SecPerMiB must not be negative.
 func New(doer webdav.Doer, timeouts config.Timeouts, opts ...Option) (*Engine, error) {
-	client, err := webdav.New(doer)
-	if err != nil {
-		return nil, err
-	}
 	idle := time.Duration(timeouts.MarkerIdle)
 	progress := time.Duration(timeouts.NoProgress)
 	if idle <= 0 || progress <= 0 {
@@ -143,7 +149,6 @@ func New(doer webdav.Doer, timeouts config.Timeouts, opts ...Option) (*Engine, e
 		return nil, errors.New("transfer timeout must not be negative")
 	}
 	e := &Engine{
-		web:        client,
 		base:       time.Duration(timeouts.Base),
 		secPerMiB:  timeouts.SecPerMiB,
 		markerIdle: idle,
@@ -155,6 +160,15 @@ func New(doer webdav.Doer, timeouts config.Timeouts, opts ...Option) (*Engine, e
 			opt(e)
 		}
 	}
+	var webOpts []webdav.Option
+	if e.metadataTimeout > 0 {
+		webOpts = append(webOpts, webdav.WithMetadataTimeout(e.metadataTimeout))
+	}
+	client, err := webdav.New(doer, webOpts...)
+	if err != nil {
+		return nil, err
+	}
+	e.web = client
 	return e, nil
 }
 

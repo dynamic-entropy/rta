@@ -29,6 +29,12 @@
 // reads the RFC 3230 Digest header. adler32 is hex, padded to 8 digits.
 // md5 is base64, returned as 32 hex digits.
 //
+// [WithMetadataTimeout] bounds HEAD, PROPFIND, MKCOL, and DELETE so a
+// silent storage cannot hold a transfer slot for the COPY header
+// timeout. COPY itself still goes through [Client.Do] and is not given
+// that deadline. A HEAD that asks for Want-Digest keeps the caller's
+// context, because the server may hash the file before it answers.
+//
 // [Client.MkcolParents] creates only parent collections that are missing.
 // [Client.Stat] uses HEAD, and PROPFIND Depth:0 when HEAD is not allowed.
 // Statuses are mapped to errno-style codes: 401 and 403 to EACCES, 404
