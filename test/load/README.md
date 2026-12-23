@@ -3,6 +3,8 @@
 `test/load` measures one `rta` replica from a low concurrency up to the
 ladder ceiling. It starts a 3-node JetStream cluster as child processes,
 publishes jobs, and samples the agent and NATS while COPYs are held.
+`load scale` starts several replicas and measures scale-up, SIGTERM
+drain, and per-link caps. See [SCALE.md](SCALE.md).
 
 The numbers in `REPORT.md` and `results/results.json` come from a run of
 this harness. Do not copy figures from anywhere else.
@@ -45,6 +47,26 @@ crosses the host floors (agent RSS 3 GiB, or MemAvailable below
 size-based default deadline is not cut off.
 
 `--soak 0` skips the soak. The soak holds the last stable concurrency.
+
+## Scale study
+
+```bash
+go run ./test/load scale \
+  --jobs 400 \
+  --per-active 200 \
+  --per-link 50 \
+  --drain 15s \
+  --out test/load/results \
+  --report test/load/SCALE.md
+```
+
+The scale study uses a short `drain_timeout` so the deadline path
+finishes in the harness. Production stays at 10m. One replica is
+filled to `max_active`, a second replica is started, then one replica
+is sent SIGTERM twice: once while fakestorage releases the COPYs
+(finish path), and once while they stay held until the drain deadline
+(NAK / Release path). A final phase sets `per_link` on each replica
+and checks that the fleet admits `replicas × per_link`.
 
 `--experiments=false` skips the pool, marker, and token experiments.
 The pool experiment runs before the ladder, while the connection pool

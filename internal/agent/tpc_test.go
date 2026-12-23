@@ -207,8 +207,19 @@ func TestTPCFailurePublishesClass(t *testing.T) {
 	if got.SourceURLUsed != job.Sources[0].URL || got.CopyModeUsed != msg.CopyPull {
 		t.Fatalf("route %+v", got)
 	}
-	st := run.state(t, job.TransferID)
-	if st.State != stateFailed || st.AgentID != "rta-test" || st.Attempt != job.Attempt || st.Lane != job.Lane {
+	deadline := time.Now().Add(2 * time.Second)
+	var st queue.State
+	for {
+		st = run.state(t, job.TransferID)
+		if st.State == stateFailed {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("terminal state %+v", st)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if st.AgentID != "rta-test" || st.Attempt != job.Attempt || st.Lane != job.Lane {
 		t.Fatalf("terminal state %+v", st)
 	}
 }

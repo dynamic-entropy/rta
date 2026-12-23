@@ -148,6 +148,72 @@ func TestNATSHandoffOnDeadline(t *testing.T) {
 	_ = second.Ack(context.Background())
 }
 
+func TestNATSHandoffSecondReplicaClaims(t *testing.T) {
+	// Drain cancels Run. abandon must still expire rta_state, or the
+	// next replica treats the redelivery as a live owner until AckWait.
+	js := startJS(t, 32*time.Second)
+	hold := newHold(false)
+	cfg := wallConfig(t, 2*time.Second, 1)
+	cfg.Agent.ID = "rta-drain"
+	first := startWall(t, js, cfg, hold)
+	js.publish(t, testJob(t, "job-hand", msg.LaneNormal))
+	if hold.waitStart(t) != "job-hand" {
+		t.Fatal("first replica did not start the job")
+	}
+	first.cancel()
+	hold.waitCancel(t)
+	if err := first.wait(t); err != nil {
+		t.Fatal(err)
+	}
+	st, _, err := js.GetState(context.Background(), "job-hand")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if leaseFresh(st.UpdatedAt, time.Now(), 32*time.Second) {
+		t.Fatalf("lease still fresh after drain: %+v", st)
+	}
+	next := newHold(true)
+	cfg2 := wallConfig(t, time.Minute, 1)
+	cfg2.Agent.ID = "rta-next"
+	// jsBroker.Pending can report NumPending 0 after a NAK even when
+	// Fetch still returns the redelivery. Pin the lane so the second
+	// replica pulls instead of waiting on that snapshot.
+	sup, err := New(*cfg2, js, next, WithLane(msg.LaneNormal))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	second := &wallRun{cancel: cancel, errCh: make(chan error, 1)}
+	go func() { second.errCh <- sup.Run(ctx) }()
+	t.Cleanup(func() {
+		if err := second.stop(t); err != nil {
+			t.Errorf("stop: %v", err)
+		}
+	})
+	started := make(chan string, 1)
+	go func() { started <- next.waitStart(t) }()
+	select {
+	case id := <-started:
+		if id != "job-hand" {
+			t.Fatalf("second replica started %s", id)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("second replica did not start the handed-off job")
+	}
+	next.release <- struct{}{}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if got := js.results(t); len(got) == 1 && got[0].TransferID == "job-hand" && got[0].AgentID == "rta-next" {
+			if err := second.stop(t); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("second replica did not finish the handoff: %+v", js.results(t))
+}
+
 func TestNATSHeartbeatHoldsServerLease(t *testing.T) {
 	// The server lease is 2s. The job runs for 4s. A missed heartbeat
 	// would redeliver it; InProgress every second keeps the one delivery.
@@ -604,10 +670,11 @@ func isFetchTimeout(err error) bool {
 }
 
 type jsDel struct {
-	msg jetstream.Msg
-	job *msg.TransferJob
-	n   uint64
-	b   *jsBroker
+	msg     jetstream.Msg
+	job     *msg.TransferJob
+	n       uint64
+	b       *jsBroker
+	settled atomic.Bool
 }
 
 func (d *jsDel) Job() *msg.TransferJob { return d.job }
@@ -618,6 +685,9 @@ func (d *jsDel) InProgress(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if d.settled.Load() {
+		return queue.ErrSettled
+	}
 	if d.b.failHB.Load() {
 		return errors.New("agent test: heartbeat failed")
 	}
@@ -626,7 +696,11 @@ func (d *jsDel) InProgress(ctx context.Context) error {
 
 func (d *jsDel) Ack(ctx context.Context) error {
 	d.b.record("ack:" + d.job.TransferID)
-	return d.msg.DoubleAck(ctx)
+	if err := d.msg.DoubleAck(ctx); err != nil {
+		return err
+	}
+	d.settled.Store(true)
+	return nil
 }
 
 func (d *jsDel) Nak(ctx context.Context, delay time.Duration) error {
@@ -634,10 +708,17 @@ func (d *jsDel) Nak(ctx context.Context, delay time.Duration) error {
 		return err
 	}
 	d.b.record("nak:" + d.job.TransferID)
+	var err error
 	if delay <= 0 {
-		return d.msg.Nak()
+		err = d.msg.Nak()
+	} else {
+		err = d.msg.NakWithDelay(delay)
 	}
-	return d.msg.NakWithDelay(delay)
+	if err != nil {
+		return err
+	}
+	d.settled.Store(true)
+	return d.b.nc.FlushTimeout(2 * time.Second)
 }
 
 func (d *jsDel) Term(ctx context.Context) error {

@@ -33,6 +33,8 @@ func main() {
 	switch os.Args[1] {
 	case "run":
 		os.Exit(runStudy(os.Args[2:]))
+	case "scale":
+		os.Exit(runScale(os.Args[2:]))
 	case "report":
 		os.Exit(runReport(os.Args[2:]))
 	case "nats-node":
@@ -48,10 +50,12 @@ func main() {
 }
 
 const usage = `usage: load run [flags]
+       load scale [flags]
        load report --in results.json --out REPORT.md
        load nats-node [flags]
        load store [flags]
 
 load run publishes a concurrency ladder to a 3-node JetStream cluster
-and samples one rta replica. See test/load/README.md.
+and samples one rta replica. load scale starts several replicas and
+measures scale-up and SIGTERM drain. See test/load/README.md.
 `

@@ -255,6 +255,56 @@ def check_base(documents, fail):
     return rta[0]
 
 
+def check_keda(documents, fail):
+    deps = by_kind(documents, "Deployment", "rta")
+    if len(deps) != 1:
+        fail.add("keda: expected Deployment rta, found %d" % len(deps))
+        return
+    check_deployment(deps[0], fail, "keda")
+    scaled = by_kind(documents, "ScaledObject", "rta")
+    if len(scaled) != 1:
+        fail.add("keda: expected ScaledObject rta, found %d" % len(scaled))
+        return
+    spec = scaled[0].get("spec") or {}
+    target = (spec.get("scaleTargetRef") or {}).get("name")
+    if target != "rta":
+        fail.add("keda: scaleTargetRef %s, want rta" % target)
+    if spec.get("minReplicaCount") != 2:
+        fail.add("keda: minReplicaCount %s, want 2" % spec.get("minReplicaCount"))
+    if spec.get("maxReplicaCount") != 5:
+        fail.add("keda: maxReplicaCount %s, want 5" % spec.get("maxReplicaCount"))
+    if spec.get("cooldownPeriod") != 660:
+        fail.add("keda: cooldownPeriod %s, want 660" % spec.get("cooldownPeriod"))
+    if spec.get("pollingInterval") != 15:
+        fail.add("keda: pollingInterval %s, want 15" % spec.get("pollingInterval"))
+    behavior = (((spec.get("advanced") or {}).get("horizontalPodAutoscalerConfig") or {}).get("behavior") or {})
+    down = behavior.get("scaleDown") or {}
+    if down.get("stabilizationWindowSeconds") != 660:
+        fail.add("keda: scaleDown stabilization %s, want 660" % down.get("stabilizationWindowSeconds"))
+    triggers = spec.get("triggers") or []
+    consumers = []
+    for trig in triggers:
+        if trig.get("type") != "nats-jetstream":
+            fail.add("keda: trigger type %s" % trig.get("type"))
+            continue
+        meta = trig.get("metadata") or {}
+        consumers.append(meta.get("consumer"))
+        if meta.get("account") != "RTA":
+            fail.add("keda: account %s, want RTA" % meta.get("account"))
+        if meta.get("stream") != "RTA_JOBS":
+            fail.add("keda: stream %s" % meta.get("stream"))
+        if str(meta.get("lagThreshold")) != "2000":
+            fail.add("keda: lagThreshold %s, want 2000" % meta.get("lagThreshold"))
+        endpoint = str(meta.get("natsServerMonitoringEndpoint") or "")
+        if "nats-headless" not in endpoint or not endpoint.endswith(":8222"):
+            fail.add("keda: monitoring endpoint %s" % endpoint)
+    if consumers != ["rta-high", "rta-normal", "rta-low"]:
+        fail.add("keda: consumers %s" % consumers)
+    grace = ((deps[0].get("spec") or {}).get("template") or {}).get("spec") or {}
+    if grace.get("terminationGracePeriodSeconds", 0) < 600:
+        fail.add("keda: grace period below drain_timeout")
+
+
 def check_metrics(documents, fail):
     deps = by_kind(documents, "Deployment", "rta")
     if len(deps) != 1:
@@ -308,6 +358,7 @@ def main():
     parser.add_argument("--helm", required=True)
     parser.add_argument("--base", required=True)
     parser.add_argument("--metrics", required=True)
+    parser.add_argument("--keda", required=True)
     parser.add_argument("--admin", required=True)
     parser.add_argument("--cert-dir", required=True)
     parser.add_argument("--nats-conf", required=True)
@@ -318,12 +369,14 @@ def main():
     helm_docs = docs(args.helm)
     base_docs = docs(args.base)
     metrics_docs = docs(args.metrics)
+    keda_docs = docs(args.keda)
     admin_docs = docs(args.admin)
 
     for path, documents in (
         (args.helm, helm_docs),
         (args.base, base_docs),
         (args.metrics, metrics_docs),
+        (args.keda, keda_docs),
         (args.admin, admin_docs),
     ):
         images = []
@@ -334,6 +387,7 @@ def main():
     conf = check_helm(helm_docs, args.expect_nats_tag, fail)
     base_image = check_base(base_docs, fail)
     check_metrics(metrics_docs, fail)
+    check_keda(keda_docs, fail)
     if base_image:
         check_admin(admin_docs, base_image, fail)
     if conf:

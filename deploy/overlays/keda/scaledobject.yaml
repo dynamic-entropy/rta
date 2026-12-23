@@ -1,0 +1,71 @@
+# Scale Deployment rta from JetStream lane lag.
+# lag = num_pending + num_ack_pending on each consumer. Counting
+# ack-pending keeps replicas while transfers are still running:
+# num_pending drops as soon as a job is fetched, and a COPY can last
+# hours. lagThreshold 2000 is the default agent.max_active.
+#
+# KEDA reads /jsz on the NATS monitor port. The client Service does
+# not publish 8222; the headless Service does. Account RTA is the
+# JetStream account in deploy/k8s/nats-values.yaml.
+#
+# Scale-down waits 660s, the same as terminationGracePeriodSeconds,
+# and removes one pod at a time so each drain can finish.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: rta
+  namespace: rta
+  labels:
+    app.kubernetes.io/name: rta
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/part-of: rta
+spec:
+  scaleTargetRef:
+    name: rta
+  pollingInterval: 15
+  cooldownPeriod: 660
+  minReplicaCount: 2
+  maxReplicaCount: 5
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 30
+          policies:
+            - type: Pods
+              value: 2
+              periodSeconds: 30
+        scaleDown:
+          stabilizationWindowSeconds: 660
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 660
+  triggers:
+    - type: nats-jetstream
+      metadata:
+        natsServerMonitoringEndpoint: nats-headless.rta.svc.cluster.local:8222
+        account: RTA
+        stream: RTA_JOBS
+        consumer: rta-high
+        lagThreshold: "2000"
+        activationLagThreshold: "0"
+        useHttps: "false"
+    - type: nats-jetstream
+      metadata:
+        natsServerMonitoringEndpoint: nats-headless.rta.svc.cluster.local:8222
+        account: RTA
+        stream: RTA_JOBS
+        consumer: rta-normal
+        lagThreshold: "2000"
+        activationLagThreshold: "0"
+        useHttps: "false"
+    - type: nats-jetstream
+      metadata:
+        natsServerMonitoringEndpoint: nats-headless.rta.svc.cluster.local:8222
+        account: RTA
+        stream: RTA_JOBS
+        consumer: rta-low
+        lagThreshold: "2000"
+        activationLagThreshold: "0"
+        useHttps: "false"

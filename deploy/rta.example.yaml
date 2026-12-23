@@ -75,6 +75,8 @@ agent:
 
 limits:
   # 0 is unlimited. A positive cap cannot exceed agent.max_active.
+  # Caps are per replica: N replicas admit up to N times the cap.
+  # For a fleet ceiling G, set the cap to floor(G / maxReplicas).
   # RTA_LIMITS_PER_HOST=0
   per_host: 0
   # RTA_LIMITS_PER_LINK=0

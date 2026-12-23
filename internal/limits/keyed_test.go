@@ -513,6 +513,32 @@ func TestDuplicateHostTakesOneSlot(t *testing.T) {
 	}
 }
 
+func TestCapsArePerGate(t *testing.T) {
+	// Two replicas each keep their own semaphore. A full link on one
+	// gate does not consume a slot on the other.
+	a := newKeyed(t, config.Limits{PerLink: 1, HoldingQueue: 2})
+	b := newKeyed(t, config.Limits{PerLink: 1, HoldingQueue: 2})
+	target := Target{Link: "a -> b", Lane: msg.LaneNormal}
+	pa, err := a.Acquire(t.Context(), target, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pb, err := b.Acquire(t.Context(), target, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.LinkInUse("a -> b") != 1 || b.LinkInUse("a -> b") != 1 {
+		t.Fatalf("in use a=%d b=%d, want 1 and 1", a.LinkInUse("a -> b"), b.LinkInUse("a -> b"))
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := a.Acquire(ctx, target, nil, nil); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("second claim on a: %v", err)
+	}
+	pa.Release()
+	pb.Release()
+}
+
 func TestLaneAwareDrain(t *testing.T) {
 	const capN = 100
 	floor := capN * 10 / 100

@@ -201,7 +201,7 @@ func execute(ctx context.Context, opts runOpts) error {
 	}
 	study := newStudy(ctx, root, opts)
 	r := &runner{
-		ctx: ctx, study: study, opts: opts, got: map[string]obs{},
+		ctx: ctx, study: study, opts: opts, got: map[string]obs{}, seen: map[string]int{},
 		profDir: filepath.Join(opts.out, "profiles"), xrootd: opts.backend == "xrootd",
 	}
 	var extra []*child

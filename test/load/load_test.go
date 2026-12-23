@@ -154,6 +154,28 @@ func TestAgentYAMLParses(t *testing.T) {
 	}
 }
 
+func TestAgentFileScaleFields(t *testing.T) {
+	dir := t.TempDir()
+	text := agentFile(agentSpec{
+		servers: []string{"nats://127.0.0.1:4222"}, caDir: dir, id: "rta-scale-1",
+		maxActive: 200, holding: 200, ackPending: 800, metrics: "127.0.0.1:19465",
+		drain: "15s", perLink: 50,
+	})
+	cfg, err := config.Parse([]byte(text), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Agent.ID != "rta-scale-1" || cfg.Agent.MaxActive != 200 {
+		t.Fatalf("id %s max %d", cfg.Agent.ID, cfg.Agent.MaxActive)
+	}
+	if time.Duration(cfg.Agent.DrainTimeout) != 15*time.Second {
+		t.Fatalf("drain %s", time.Duration(cfg.Agent.DrainTimeout))
+	}
+	if cfg.Limits.PerLink != 50 {
+		t.Fatalf("per_link %d", cfg.Limits.PerLink)
+	}
+}
+
 func TestRecommendKeepsDefaultInsideRange(t *testing.T) {
 	// CPU climbs fast enough that one extra core of budget lands near 2000.
 	s := &Study{Ladder: []Point{

@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: rta
+
+# Overlay on the RAH-36 base. KEDA is a cluster add-on; this tree
+# only declares the ScaledObject that targets Deployment rta.
+resources:
+  - ../../k8s
+  - scaledobject.yaml

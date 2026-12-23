@@ -79,6 +79,7 @@ type Supervisor struct {
 	err           error
 	fetchCancel   context.CancelFunc
 	loops         uint64
+	idleProbe     int
 
 	jobDone  chan struct{}
 	fetchCh  chan fetchResult
@@ -560,6 +561,21 @@ func (s *Supervisor) launchSchedule(ctx context.Context) {
 	})
 }
 
+func (s *Supervisor) nextIdleLane() msg.Lane {
+	s.mu.Lock()
+	i := s.idleProbe % 3
+	s.idleProbe++
+	s.mu.Unlock()
+	switch i {
+	case 0:
+		return msg.LaneHigh
+	case 1:
+		return msg.LaneNormal
+	default:
+		return msg.LaneLow
+	}
+}
+
 func (s *Supervisor) choose(ctx context.Context) choice {
 	if !s.weighted() {
 		n := s.fetchN()
@@ -588,7 +604,10 @@ func (s *Supervisor) choose(ctx context.Context) choice {
 		s.backlog.store(counts, time.Now())
 	}
 	if counts[0] == 0 && counts[1] == 0 && counts[2] == 0 {
-		return choice{}
+		// Consumer info can report NumPending 0 after a NAK while the
+		// redelivery is already fetchable. A one-message probe keeps
+		// that work from sitting until AckWait.
+		return choice{lane: s.nextIdleLane(), n: 1}
 	}
 	lane, n, ok := s.alloc.Grant(s.laneActive(), counts)
 	if !ok || n < 1 {
@@ -610,11 +629,21 @@ func (s *Supervisor) laneActive() (out [3]int) {
 	return s.activeByLane
 }
 
+func emptyFetch(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, queue.ErrBadLane) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	return strings.Contains(err.Error(), "fetch returned no messages")
+}
+
 func (s *Supervisor) handleFetch(ctx context.Context, res fetchResult) {
 	for _, d := range res.batch {
 		s.startJob(ctx, d)
 	}
-	if res.err == nil || errors.Is(res.err, context.Canceled) {
+	if res.err == nil || errors.Is(res.err, context.Canceled) || emptyFetch(res.err) {
 		return
 	}
 	lane := res.lane
@@ -1077,7 +1106,7 @@ func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 	jobs := s.snapshot()
 	pending := make([]*job, 0, len(jobs))
 	for _, j := range jobs {
-		if s.isHolding(j) {
+		if s.isHolding(j) || s.isAborted(j) {
 			continue
 		}
 		if s.beatSend(ctx, j, now, limit) {
@@ -1103,7 +1132,7 @@ func (s *Supervisor) beat(ctx context.Context, now time.Time) {
 // to run. Deliveries that flush inside InProgress are confirmed here.
 func (s *Supervisor) beatSend(ctx context.Context, j *job, now time.Time, limit time.Duration) bool {
 	s.mu.Lock()
-	if j.fenced || j.retired {
+	if j.fenced || j.retired || j.aborted {
 		s.mu.Unlock()
 		return false
 	}
@@ -1291,6 +1320,12 @@ func (s *Supervisor) isHolding(j *job) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return j.holding
+}
+
+func (s *Supervisor) isAborted(j *job) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return j.aborted
 }
 
 func (s *Supervisor) backingOff() bool {

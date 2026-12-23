@@ -61,7 +61,8 @@ func (p *Permit) Release() {
 }
 
 // Keyed is the per-host and per-link semaphore, plus the bounded
-// holding queue those caps share.
+// holding queue those caps share. The counts live in this process:
+// another replica has its own Keyed and does not see these slots.
 //
 // A zero per-host or per-link value is unlimited and never queues a
 // job on that axis. Both axes are taken together: a job either gets

@@ -43,11 +43,11 @@ type metricSnap struct {
 }
 
 func scrapeMetrics(ctx context.Context, url string) (metricSnap, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) //nolint:gosec // G704: harness scrapes a local metrics URL it started
 	if err != nil {
 		return metricSnap{}, err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req) //nolint:gosec // G704: harness scrapes a local metrics URL it started
 	if err != nil {
 		return metricSnap{}, err
 	}
