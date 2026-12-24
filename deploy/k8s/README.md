@@ -169,7 +169,9 @@ That sets `RTA_METRICS_ENABLED=true` and
 `RTA_METRICS_LISTEN=0.0.0.0:9464`, adds container port `metrics`, a
 ClusterIP Service `rta-metrics`, and a ServiceMonitor for
 `GET /metrics`. Nothing else is served. The ServiceMonitor needs the
-Prometheus Operator CRD and a Prometheus that selects it.
+Prometheus Operator CRD and a Prometheus that selects it. Import
+`deploy/grafana/rta-dashboard.json` for the rta, Go runtime, and
+process health panels.
 
 NATS's own exporter stays off. Set `promExporter.enabled` and
 `promExporter.podMonitor.enabled` in a private values file to turn it

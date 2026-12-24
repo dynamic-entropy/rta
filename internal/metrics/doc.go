@@ -16,6 +16,8 @@
 //
 // Each Set owns a private registry, so tests and a second agent in the
 // same process do not share series with the global default registry.
+// The registry also exports the standard Go runtime and process
+// collectors (go_* and process_*) next to the rta_* series.
 // The listener is not started here. The process starts it only when
 // metrics.enabled is set, and it serves nothing but /metrics.
 //

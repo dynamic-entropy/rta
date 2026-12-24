@@ -249,6 +249,7 @@ func TestListenerServesOnlyMetrics(t *testing.T) {
 	if _, ok := fams["rta_stalls_total"]; !ok {
 		t.Fatal("scrape missed rta_stalls_total")
 	}
+	assertRuntimeFamilies(t, fams)
 	httpGet(t, "http://"+srv.Addr()+"/healthz", http.StatusNotFound)
 	httpGet(t, "http://"+srv.Addr()+"/metrics/extra", http.StatusNotFound)
 
@@ -258,6 +259,23 @@ func TestListenerServesOnlyMetrics(t *testing.T) {
 	if again := listenDiff(before, listenSet(t)); len(again) != 0 {
 		t.Fatalf("listener still open: %v", again)
 	}
+}
+
+func TestRegistryExportsGoAndProcessMetrics(t *testing.T) {
+	set := New(Options{})
+	set.Stall(StallMarkerIdle)
+	gathered, err := set.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fams := make(map[string]*dto.MetricFamily, len(gathered))
+	for _, fam := range gathered {
+		fams[fam.GetName()] = fam
+	}
+	if _, ok := fams["rta_stalls_total"]; !ok {
+		t.Fatal("gather missed rta_stalls_total")
+	}
+	assertRuntimeFamilies(t, fams)
 }
 
 func TestConstructingASetDoesNotListen(t *testing.T) {
@@ -460,6 +478,36 @@ func labelsMatch(m *dto.Metric, want map[string]string) bool {
 		}
 	}
 	return true
+}
+
+func assertRuntimeFamilies(t *testing.T, fams map[string]*dto.MetricFamily) {
+	t.Helper()
+	for _, name := range []string{
+		"go_goroutines",
+		"process_resident_memory_bytes",
+		"process_cpu_seconds_total",
+		"process_open_fds",
+		"process_max_fds",
+	} {
+		if _, ok := fams[name]; !ok {
+			t.Fatalf("missing %s", name)
+		}
+	}
+	var memstats, gc bool
+	for name := range fams {
+		if strings.HasPrefix(name, "go_memstats_") {
+			memstats = true
+		}
+		if strings.HasPrefix(name, "go_gc_") {
+			gc = true
+		}
+	}
+	if !memstats {
+		t.Fatal("missing go_memstats_*")
+	}
+	if !gc {
+		t.Fatal("missing go_gc_*")
+	}
 }
 
 func parseText(t *testing.T, body string) map[string]*dto.MetricFamily {
