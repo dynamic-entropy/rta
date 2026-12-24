@@ -388,6 +388,8 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	s.wg.Go(func() { s.watchFleet(watchCtx) })
 	if s.met != nil {
 		s.wg.Go(func() { s.pollQueues(watchCtx) })
+	}
+	if s.limits != nil && s.limits.RateLimited() {
 		s.wg.Go(func() { s.pollRates(watchCtx) })
 	}
 	ticker := s.clk.NewTicker(s.heartbeat)

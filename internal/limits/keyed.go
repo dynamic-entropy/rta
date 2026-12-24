@@ -183,6 +183,11 @@ func (k *Keyed) fleetMode() bool {
 	return k != nil && k.fleet != nil && (k.hostN > 0 || k.linkN > 0 || k.sitesOn)
 }
 
+// RateLimited reports that at least one per-RSE throughput cap is set.
+func (k *Keyed) RateLimited() bool {
+	return k != nil && k.sitesOn
+}
+
 // SetScheduler installs the lane weights used to drain a full link.
 // A nil allocator leaves the default 60/30/10 weights in place. Call it
 // before any Acquire; it is not safe to change during a drain.
