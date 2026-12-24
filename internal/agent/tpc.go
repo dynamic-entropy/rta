@@ -284,9 +284,10 @@ func (t *TPC) endMarker(id string) {
 }
 
 // creditFinal records bytes that a completed COPY transferred when
-// performance markers omitted them, and leaves marker-counted bytes
-// unchanged. The cursor still holds the marker watermark until Execute
-// returns and EndMarker runs.
+// performance markers omitted them or stopped short of the file size.
+// Bytes already counted from markers are left unchanged. The cursor
+// still holds the marker watermark until Execute returns and EndMarker
+// runs.
 func (t *TPC) creditFinal(job *msg.TransferJob, src string, bytes int64) {
 	if t == nil || t.met == nil || job == nil || bytes <= 0 {
 		return
@@ -373,7 +374,10 @@ func (t *TPC) result(a Assignment, started time.Time, last attempt) (*msg.Transf
 		bps = rep.Outcome.ThroughputBps
 		ip = rep.Outcome.IP
 	}
-	if state == msg.StatusDone && bytes == 0 && a.Job.File.Size > 0 {
+	if state == msg.StatusDone && a.Job.File.Size > bytes {
+		if bps > 0 && bytes > 0 {
+			bps = scaleThroughput(bps, bytes, a.Job.File.Size)
+		}
 		bytes = a.Job.File.Size
 	}
 	if bps == 0 {
@@ -434,4 +438,14 @@ func throughput(bytes int64, elapsed time.Duration) int64 {
 		return (bytes / ns) * sec
 	}
 	return bytes * sec / ns
+}
+
+func scaleThroughput(bps, from, to int64) int64 {
+	if bps <= 0 || from <= 0 || to <= 0 {
+		return bps
+	}
+	if bps > math.MaxInt64/to {
+		return (bps / from) * to
+	}
+	return bps * to / from
 }

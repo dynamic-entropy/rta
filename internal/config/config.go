@@ -313,17 +313,23 @@ type HTTP struct {
 	Keepalive Duration `yaml:"keepalive"`
 	// ResponseHeaderTimeout is how long a server may take to send the
 	// COPY response. The default is 120s. The body has no read deadline;
-	// stall detection covers it. A HEAD that asks for Want-Digest uses
-	// this same bound, because the server may hash the file first.
+	// stall detection covers it.
 	ResponseHeaderTimeout Duration `yaml:"response_header_timeout"`
 	// MetadataTimeout is how long HEAD, PROPFIND, MKCOL, and DELETE may
 	// take. The default is 90s. A stalled metadata request fails with
 	// ETIMEDOUT and releases the transfer slot before the 120s COPY
 	// header timeout. COPY keeps ResponseHeaderTimeout. A HEAD that
-	// asks for Want-Digest also keeps ResponseHeaderTimeout. The
-	// default leaves room for an XRootD manager HEAD of a file that
-	// is not present yet, which can take tens of seconds.
+	// asks for Want-Digest uses ChecksumTimeout instead. The default
+	// leaves room for an XRootD manager HEAD of a file that is not
+	// present yet, which can take tens of seconds.
 	MetadataTimeout Duration `yaml:"metadata_timeout"`
+	// ChecksumTimeout is how long a HEAD that asks for Want-Digest may
+	// take, including the post-COPY checksum read. The default is 300s
+	// so a slow hash can finish without holding the worker for the
+	// whole transfer deadline. A stalled checksum queue fails with
+	// ETIMEDOUT. The default is longer than MetadataTimeout because
+	// the server may hash the file before it answers.
+	ChecksumTimeout Duration `yaml:"checksum_timeout"`
 	// IdleConnTimeout is how long an idle keep-alive connection is pooled.
 	// The default is 90s.
 	IdleConnTimeout Duration `yaml:"idle_conn_timeout"`
@@ -465,6 +471,7 @@ func Defaults() Config {
 			Keepalive:             Duration(30 * time.Second),
 			ResponseHeaderTimeout: Duration(120 * time.Second),
 			MetadataTimeout:       Duration(90 * time.Second),
+			ChecksumTimeout:       Duration(300 * time.Second),
 			IdleConnTimeout:       Duration(90 * time.Second),
 			MaxRedirects:          maxRedirects,
 			SessionCacheSize:      4096,

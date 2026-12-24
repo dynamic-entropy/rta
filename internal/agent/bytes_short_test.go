@@ -124,10 +124,80 @@ func TestPartialMarkerSuccessKeepsMarkerTotal(t *testing.T) {
 	if got.State != msg.StatusDone {
 		t.Fatalf("state %s error %+v", got.State, got.Error)
 	}
+	if got.Bytes != int64(markerFull) {
+		t.Fatalf("result bytes %d, want file size %d", got.Bytes, int64(markerFull))
+	}
 	counter := counterOf(t, gatherSet(t, set), "rta_bytes_transferred_total", byteLabels("SRC1"))
 	t.Logf("partial-marker transfer result_bytes=%d rta_bytes_transferred_total=%v", got.Bytes, counter)
-	if counter != float64(got.Bytes) {
-		t.Fatalf("rta_bytes_transferred_total %v, want result bytes %d", counter, got.Bytes)
+	if counter != markerFull {
+		t.Fatalf("rta_bytes_transferred_total %v, want %v", counter, markerFull)
+	}
+}
+
+func TestMarkedTransferCreditsBytesAfterLastMarker(t *testing.T) {
+	const fileSize = 10_000_000
+	const lastMarker = 9_800_000
+	base := time.Now().Add(time.Minute).UTC().Truncate(time.Second)
+	srv := fakestorage.New(t, fakestorage.TLS(),
+		fakestorage.Copy("/dst/f",
+			fakestorage.Accepted(),
+			fakestorage.Markers(0,
+				fakestorage.Marker{Time: base, Bytes: 4_000_000, Remote: "tcp:192.0.2.10:443"},
+				fakestorage.Marker{Time: base.Add(time.Second), Bytes: lastMarker, Remote: "tcp:192.0.2.10:443"},
+			),
+			fakestorage.Success(),
+		),
+	)
+	exec, set := metricsTPC(t, srv)
+	job := storageJob(t, "job-tail", msg.LaneNormal, srv.URL+"/src/f", srv.URL+"/dst/f", make([]byte, fileSize), "")
+	job.Sources[0].RSE = "SRC1"
+	job.Destination.RSE = "DST"
+	job.Options.StrictCopy = true
+	job.Options.CreateParent = false
+	got, err := exec.Execute(t.Context(), Assignment{Job: job, Delivery: 1, AgentID: "rta-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != msg.StatusDone || got.Bytes != fileSize {
+		t.Fatalf("result state %s bytes %d, want %d", got.State, got.Bytes, fileSize)
+	}
+	counter := counterOf(t, gatherSet(t, set), "rta_bytes_transferred_total", byteLabels("SRC1"))
+	if counter != float64(fileSize) {
+		t.Fatalf("rta_bytes_transferred_total %v, want %d", counter, fileSize)
+	}
+}
+
+func TestFailedPartialMarkerDoesNotCreditFileSize(t *testing.T) {
+	base := time.Now().Add(time.Minute).UTC().Truncate(time.Second)
+	srv := fakestorage.New(t, fakestorage.TLS(),
+		fakestorage.Copy("/dst/f",
+			fakestorage.Accepted(),
+			fakestorage.Markers(0,
+				fakestorage.Marker{Time: base, Bytes: int64(markerPartial), Remote: "tcp:192.0.2.10:443"},
+			),
+			fakestorage.Failure("disk full"),
+		),
+	)
+	exec, set := metricsTPC(t, srv)
+	job := storageJob(t, "job-fail-partial", msg.LaneNormal, srv.URL+"/src/f", srv.URL+"/dst/f", make([]byte, int(markerFull)), "")
+	job.Sources[0].RSE = "SRC1"
+	job.Destination.RSE = "DST"
+	job.Options.StrictCopy = true
+	job.Options.CreateParent = false
+	job.Options.CleanupOnFailure = false
+	got, err := exec.Execute(t.Context(), Assignment{Job: job, Delivery: 1, AgentID: "rta-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != msg.StatusFailed {
+		t.Fatalf("state %s", got.State)
+	}
+	if got.Bytes != int64(markerPartial) {
+		t.Fatalf("failed result bytes %d, want marker total %d", got.Bytes, int64(markerPartial))
+	}
+	counter := counterOf(t, gatherSet(t, set), "rta_bytes_transferred_total", byteLabels("SRC1"))
+	if counter != markerPartial {
+		t.Fatalf("failed transfer counted %v, want marker total %v", counter, markerPartial)
 	}
 }
 

@@ -81,11 +81,13 @@ const propfindBody = `<?xml version="1.0" encoding="utf-8"?>
 // A Digest header is parsed with ParseDigest. davs and dav are rewritten
 // to https and http. A 404 returns a Meta with Exists false.
 func (c *Client) Head(ctx context.Context, rawURL, token string, algos ...string) (*Meta, error) {
-	if !wantsDigest(algos) {
-		var cancel context.CancelFunc
+	var cancel context.CancelFunc
+	if wantsDigest(algos) {
+		ctx, cancel = c.limitChecksum(ctx)
+	} else {
 		ctx, cancel = c.limitMetadata(ctx)
-		defer cancel()
 	}
+	defer cancel()
 	u, err := resourceURL(rawURL)
 	if err != nil {
 		return nil, err
