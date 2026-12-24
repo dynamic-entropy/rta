@@ -43,6 +43,7 @@ type Client struct {
 	doer            Doer
 	maxRedirects    int
 	metadataTimeout time.Duration
+	checksumTimeout time.Duration
 }
 
 // Option configures a Client.
@@ -51,11 +52,19 @@ type Option func(*Client)
 // WithMetadataTimeout bounds HEAD, PROPFIND, MKCOL, and DELETE.
 // Zero leaves those requests on the caller's context alone. COPY
 // still goes through [Client.Do] and is not given this deadline.
-// A HEAD that asks for Want-Digest also keeps the caller's context,
-// because the server may hash the file before it answers.
+// A HEAD that asks for Want-Digest uses [WithChecksumTimeout]
+// instead, because the server may hash the file before it answers.
 func WithMetadataTimeout(d time.Duration) Option {
 	return func(c *Client) {
 		c.metadataTimeout = d
+	}
+}
+
+// WithChecksumTimeout bounds a HEAD that asks for Want-Digest.
+// Zero leaves that request on the caller's context alone.
+func WithChecksumTimeout(d time.Duration) Option {
+	return func(c *Client) {
+		c.checksumTimeout = d
 	}
 }
 
@@ -77,13 +86,38 @@ func New(doer Doer, opts ...Option) (*Client, error) {
 // limitMetadata applies metadataTimeout unless the caller already has
 // a sooner deadline. The returned cancel must be called.
 func (c *Client) limitMetadata(ctx context.Context) (context.Context, context.CancelFunc) {
-	if c == nil || c.metadataTimeout <= 0 {
+	return limitTimeout(ctx, c, metadataTimeoutOf)
+}
+
+// limitChecksum applies checksumTimeout unless the caller already has
+// a sooner deadline. The returned cancel must be called.
+func (c *Client) limitChecksum(ctx context.Context) (context.Context, context.CancelFunc) {
+	return limitTimeout(ctx, c, checksumTimeoutOf)
+}
+
+func metadataTimeoutOf(c *Client) time.Duration {
+	if c == nil {
+		return 0
+	}
+	return c.metadataTimeout
+}
+
+func checksumTimeoutOf(c *Client) time.Duration {
+	if c == nil {
+		return 0
+	}
+	return c.checksumTimeout
+}
+
+func limitTimeout(ctx context.Context, c *Client, timeoutOf func(*Client) time.Duration) (context.Context, context.CancelFunc) {
+	timeout := timeoutOf(c)
+	if timeout <= 0 {
 		return ctx, func() {}
 	}
-	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= c.metadataTimeout {
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= timeout {
 		return ctx, func() {}
 	}
-	return context.WithTimeout(ctx, c.metadataTimeout)
+	return context.WithTimeout(ctx, timeout)
 }
 
 // Do sends req and follows redirects itself.

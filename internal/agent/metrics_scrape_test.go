@@ -88,7 +88,7 @@ func TestScrapeReportsTheMetricSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(httpc.Close)
-	eng, err := tpc.New(httpc, cfg.Timeouts, tpc.WithStall(set.Stall), tpc.WithMetadataTimeout(time.Duration(cfg.HTTP.MetadataTimeout)))
+	eng, err := tpc.New(httpc, cfg.Timeouts, tpc.WithStall(set.Stall), tpc.WithMetadataTimeout(time.Duration(cfg.HTTP.MetadataTimeout)), tpc.WithChecksumTimeout(time.Duration(cfg.HTTP.ChecksumTimeout)))
 	if err != nil {
 		t.Fatal(err)
 	}

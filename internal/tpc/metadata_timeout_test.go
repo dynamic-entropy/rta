@@ -95,7 +95,44 @@ func TestChecksumHeadMayWaitLongerThanMetadataTimeout(t *testing.T) {
 	}
 }
 
+func TestStalledPostCopyChecksumHeadFailsAtChecksumTimeout(t *testing.T) {
+	const metadata = 2 * time.Second
+	const checksum = 250 * time.Millisecond
+	body := []byte("hello rta")
+	sum := adlerHex(body)
+	srv := fakestorage.New(t,
+		fakestorage.WithFile("/src/f", body),
+		fakestorage.WithDir("/dst"),
+		fakestorage.Copy("/dst/f", fakestorage.Store("/dst/f", body), fakestorage.Created()),
+		fakestorage.Route(fakestorage.Scenario{
+			Method: http.MethodHead,
+			Path:   "/dst/f",
+			Steps: []fakestorage.Step{
+				fakestorage.Status(http.StatusNotFound, ""),
+				fakestorage.Stall(),
+			},
+		}),
+	)
+	eng := engineWithTimeouts(t, srv, metadata, checksum)
+	job := readyJob(srv.URL+"/src/f", srv.URL+"/dst/f", body, msg.ChecksumTarget, sum)
+	start := time.Now()
+	rep := mustTransfer(t, eng, job)
+	elapsed := time.Since(start)
+	assertTransferError(t, rep, msg.ScopeDestination, msg.PhaseFinalization, "ETIMEDOUT", true, "")
+	if elapsed < checksum {
+		t.Fatalf("stalled checksum HEAD returned in %s, want at least %s", elapsed, checksum)
+	}
+	if elapsed > 3*time.Second {
+		t.Fatalf("stalled checksum HEAD held the transfer for %s, want about %s", elapsed, checksum)
+	}
+}
+
 func engineWithMetadataTimeout(t *testing.T, srv *fakestorage.Server, limit time.Duration) *tpc.Engine {
+	t.Helper()
+	return engineWithTimeouts(t, srv, limit, 0)
+}
+
+func engineWithTimeouts(t *testing.T, srv *fakestorage.Server, metadata, checksum time.Duration) *tpc.Engine {
 	t.Helper()
 	pool := x509.NewCertPool()
 	if cert := srv.Certificate(); cert != nil {
@@ -117,7 +154,11 @@ func engineWithMetadataTimeout(t *testing.T, srv *fakestorage.Server, limit time
 			return http.ErrUseLastResponse
 		},
 	}
-	eng, err := tpc.New(client, quietTimeouts(), tpc.WithMetadataTimeout(limit))
+	opts := []tpc.Option{tpc.WithMetadataTimeout(metadata)}
+	if checksum > 0 {
+		opts = append(opts, tpc.WithChecksumTimeout(checksum))
+	}
+	eng, err := tpc.New(client, quietTimeouts(), opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

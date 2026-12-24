@@ -387,6 +387,9 @@ func (e *Engine) finalize(ctx context.Context, job Job, mode msg.ChecksumMode, a
 		e.cleanup(ctx, job, destToken, log)
 		return &Report{Outcome: out, Error: terr}, nil
 	}
+	if out != nil && meta.Size > out.Bytes {
+		out.Bytes = meta.Size
+	}
 	destSum := ""
 	if checksTarget(mode) {
 		sum, ok := digestValue(algo, meta)

@@ -107,6 +107,7 @@ type Engine struct {
 	markerIdle      time.Duration
 	noProgress      time.Duration
 	metadataTimeout time.Duration
+	checksumTimeout time.Duration
 	now             func() time.Time
 	onStall         func(kind string)
 }
@@ -127,9 +128,19 @@ func WithStall(fn func(kind string)) Option {
 // WithMetadataTimeout bounds HEAD, PROPFIND, MKCOL, and DELETE.
 // Zero leaves those requests on the transfer context. COPY keeps
 // the transfer deadline and the HTTP client's header timeout.
+// A HEAD that asks for Want-Digest uses [WithChecksumTimeout].
 func WithMetadataTimeout(d time.Duration) Option {
 	return func(e *Engine) {
 		e.metadataTimeout = d
+	}
+}
+
+// WithChecksumTimeout bounds a HEAD that asks for Want-Digest,
+// including the post-COPY checksum read. Zero leaves that request
+// on the transfer context.
+func WithChecksumTimeout(d time.Duration) Option {
+	return func(e *Engine) {
+		e.checksumTimeout = d
 	}
 }
 
@@ -163,6 +174,9 @@ func New(doer webdav.Doer, timeouts config.Timeouts, opts ...Option) (*Engine, e
 	var webOpts []webdav.Option
 	if e.metadataTimeout > 0 {
 		webOpts = append(webOpts, webdav.WithMetadataTimeout(e.metadataTimeout))
+	}
+	if e.checksumTimeout > 0 {
+		webOpts = append(webOpts, webdav.WithChecksumTimeout(e.checksumTimeout))
 	}
 	client, err := webdav.New(doer, webOpts...)
 	if err != nil {

@@ -114,6 +114,10 @@ func TestValidateRejects(t *testing.T) {
 		{name: "metadata timeout over header timeout", edit: func(c *Config) {
 			c.HTTP.MetadataTimeout = Duration(121 * time.Second)
 		}, want: "http.metadata_timeout: must be less than or equal to http.response_header_timeout"},
+		{name: "checksum timeout zero", edit: func(c *Config) { c.HTTP.ChecksumTimeout = 0 }, want: "http.checksum_timeout:"},
+		{name: "checksum timeout below metadata", edit: func(c *Config) {
+			c.HTTP.ChecksumTimeout = Duration(30 * time.Second)
+		}, want: "http.checksum_timeout: must be greater than or equal to http.metadata_timeout"},
 		{name: "redirects zero", edit: func(c *Config) { c.HTTP.MaxRedirects = 0 }, want: "http.max_redirects: must be between 1 and 10"},
 		{name: "redirects over cap", edit: func(c *Config) { c.HTTP.MaxRedirects = 11 }, want: "http.max_redirects:"},
 		{name: "session cache zero", edit: func(c *Config) { c.HTTP.SessionCacheSize = 0 }, want: "http.session_cache_size:"},
