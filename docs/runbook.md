@@ -323,6 +323,8 @@ Useful series once the metrics overlay is on:
 - `rate(rta_bytes_transferred_total[1m])` and `rta_throughput_bytes_per_second`
 - `rta_transfers_finished_total`, `rta_lease_lost_total`, `rta_lease_extensions_total`
 - `rta_token_refresh_total`, `rta_stalls_total`, `rta_holding_queue_jobs`
+- `process_resident_memory_bytes`, `process_cpu_seconds_total`,
+  `process_open_fds`, `go_goroutines`, `go_memstats_*`, `go_gc_*`
 
 `rta_queue_pending` is sampled from consumer info every 15s. It is the
 same depth KEDA would read from `num_pending` on `rta-high`,

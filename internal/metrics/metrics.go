@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 )
 
 const (
@@ -116,7 +117,8 @@ type cursor struct {
 	link    *linkState
 }
 
-// New registers the §7.5 collectors on a private registry.
+// New registers the §7.5 collectors, plus the standard Go runtime and
+// process collectors, on a private registry.
 func New(opt Options) *Set {
 	now := opt.Now
 	if now == nil {
@@ -178,6 +180,8 @@ func New(opt Options) *Set {
 
 	s.throughput = newRateCollector(s)
 	s.reg.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		s.transfers, s.linkActive, s.bytes, s.finished, s.duration, s.size,
 		s.queuePending, s.queueAck, s.queueWait, s.leaseExt, s.leaseLost,
 		s.cancelRecv, s.cancelApply, s.tokenTotal, s.tokenSeconds,
