@@ -46,20 +46,15 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          env:
-            - name: RTA_NATS_USER
-              value: admin
-            - name: RTA_NATS_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: rta-nats-admin
-                  key: password
           volumeMounts:
             - name: config
               mountPath: /etc/rta
               readOnly: true
             - name: nats-tls
               mountPath: /etc/rta/nats-tls
+              readOnly: true
+            - name: nats-auth
+              mountPath: /etc/rta/nats-auth
               readOnly: true
           resources:
             requests:
@@ -75,8 +70,23 @@ spec:
               - key: rta.yaml
                 path: rta.yaml
         - name: nats-tls
+          projected:
+            sources:
+              - secret:
+                  name: nats-ca
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - secret:
+                  name: rta-nats-admin
+                  items:
+                    - key: tls.crt
+                      path: tls.crt
+                    - key: tls.key
+                      path: tls.key
+        - name: nats-auth
           secret:
-            secretName: nats-ca
+            secretName: rta-nats-admin
             items:
-              - key: ca.crt
-                path: ca.crt
+              - key: user.creds
+                path: user.creds

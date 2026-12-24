@@ -3,11 +3,11 @@
 #
 #   rta config check --config deploy/k8s/rta.yaml
 #
-# The NATS password is not in this file. The Deployment sets
-# RTA_NATS_PASSWORD from the rta-nats secret. rta admin init overrides
-# the user with RTA_NATS_USER=admin and the rta-nats-admin secret.
-# The pod name is RTA_AGENT_ID, so rta_state records which pod owns a
-# transfer.
+# The credentials file is not in this file's directory on a laptop.
+# The Deployment mounts rta-nats at the paths below. rta admin init
+# mounts rta-nats-admin at the same paths, so both processes share
+# this file. The pod name is RTA_AGENT_ID, so rta_state records which
+# pod owns a transfer.
 
 nats:
   # The chart Service in this namespace. noAdvertise is set, so clients
@@ -15,14 +15,21 @@ nats:
   # RTA_NATS_SERVERS=tls://nats:4222
   servers:
     - tls://nats:4222
-  # RTA_NATS_USER=rta
-  user: rta
+  # User JWT and NKey seed. Rucio's nats-py client uses the same file
+  # as user_credentials.
+  # RTA_NATS_CREDS_FILE=/etc/rta/nats-auth/user.creds
+  creds_file: /etc/rta/nats-auth/user.creds
   tls:
     # RTA_NATS_TLS_ENABLED=true
     enabled: true
     # CA bundle from the nats-ca secret. Not the IGTF directory below.
     # RTA_NATS_TLS_CA_FILE=/etc/rta/nats-tls/ca.crt
     ca_file: /etc/rta/nats-tls/ca.crt
+    # Client certificate presented to NATS. The server requires mTLS.
+    # RTA_NATS_TLS_CERT_FILE=/etc/rta/nats-tls/tls.crt
+    cert_file: /etc/rta/nats-tls/tls.crt
+    # RTA_NATS_TLS_KEY_FILE=/etc/rta/nats-tls/tls.key
+    key_file: /etc/rta/nats-tls/tls.key
     insecure_skip_verify: false
 
 agent:

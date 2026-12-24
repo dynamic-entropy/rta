@@ -152,8 +152,8 @@ must be at least `jetstream.jobs.max_age` plus `jetstream.cancel_margin`
 file, or host map is rejected; unset the variable to keep the file.
 
 The example file targets the dev cluster in `deploy/dev/` (plaintext,
-user `rta`). Production enables `nats.tls` and injects the password or
-a creds file through the environment.
+user `rta`). Production enables `nats.tls` with a client certificate
+and mounts a `.creds` file (`nats.creds_file`).
 
 ## JetStream layout
 

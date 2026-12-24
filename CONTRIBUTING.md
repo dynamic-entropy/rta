@@ -41,8 +41,8 @@ The cluster config under `deploy/dev/` is for local development: plaintext
 on the Compose network, host ports on `127.0.0.1` only. JetStream clients
 log in as `rta` / `dev-rta-pass`. The system login is `sys` /
 `dev-sys-pass`. Both passwords are bcrypt in the config. A connection
-with no credentials is rejected. Production terminates TLS and encrypts
-JetStream at rest.
+with no credentials is rejected. Production requires NATS mTLS, a
+`.creds` file, and encrypts JetStream at rest.
 
 ## Integration tests
 
