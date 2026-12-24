@@ -32,8 +32,9 @@
 // [WithMetadataTimeout] bounds HEAD, PROPFIND, MKCOL, and DELETE so a
 // silent storage cannot hold a transfer slot for the COPY header
 // timeout. COPY itself still goes through [Client.Do] and is not given
-// that deadline. A HEAD that asks for Want-Digest keeps the caller's
-// context, because the server may hash the file before it answers.
+// that deadline. A HEAD that asks for Want-Digest uses
+// [WithChecksumTimeout], because the server may hash the file before
+// it answers.
 //
 // [Client.MkcolParents] creates only parent collections that are missing.
 // [Client.Stat] uses HEAD, and PROPFIND Depth:0 when HEAD is not allowed.

@@ -518,6 +518,29 @@ func TestCreateParentOnlyWhenMissing(t *testing.T) {
 	}
 }
 
+func TestFinalizeCreditsVerifiedSizeWhenMarkersStopShort(t *testing.T) {
+	body := bytes.Repeat([]byte("a"), 10_000)
+	srv := fakestorage.New(t,
+		fakestorage.WithFile("/src/f", body),
+		fakestorage.WithDir("/dst"),
+		fakestorage.Copy("/dst/f",
+			fakestorage.Store("/dst/f", body),
+			fakestorage.Accepted(),
+			fakestorage.Markers(0, fakestorage.Marker{Bytes: 9_800, Remote: "tcp:192.0.2.10:443"}),
+			fakestorage.Success(),
+		),
+	)
+	eng, _ := newEngine(t, quietTimeouts(), srv)
+	job := readyJob(srv.URL+"/src/f", srv.URL+"/dst/f", body, msg.ChecksumNone, "")
+	rep := mustTransfer(t, eng, job)
+	if rep.Error != nil || rep.Outcome == nil {
+		t.Fatalf("report %+v", rep)
+	}
+	if rep.Outcome.Bytes != int64(len(body)) {
+		t.Fatalf("outcome bytes %d, want verified size %d", rep.Outcome.Bytes, len(body))
+	}
+}
+
 func TestOverwriteDeletesWithoutMKCOL(t *testing.T) {
 	body := []byte("hello rta")
 	srv := fakestorage.New(t,
