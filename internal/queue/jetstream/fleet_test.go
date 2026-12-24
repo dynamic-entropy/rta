@@ -72,6 +72,45 @@ func TestKVFleetHonoursCapAndExpiry(t *testing.T) {
 	}
 }
 
+func TestKVFleetRatesExpire(t *testing.T) {
+	ns := startServer(t)
+	cfg := contractConfig(t, ns)
+	if _, err := Init(t.Context(), cfg, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Open(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = b.Close() })
+	fleet, err := b.OpenFleet(t.Context(), 0, 0, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fleet.PublishRates(t.Context(), limits.ReplicaSample{
+		Agent: "rta-a",
+		Exp:   time.Now().Add(150 * time.Millisecond),
+		Sites: map[string]limits.SiteLoad{"DST": {InBps: 2000, InActive: 1}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := fleet.FleetRates(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Sites["DST"].InBps != 2000 {
+		t.Fatalf("live %+v", got.Sites["DST"])
+	}
+	time.Sleep(200 * time.Millisecond)
+	got, err = fleet.FleetRates(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Sites["DST"].InBps != 0 {
+		t.Fatalf("expired sample still counted: %+v", got.Sites["DST"])
+	}
+}
+
 func TestKVFleetConcurrentRelease(t *testing.T) {
 	ns := startServer(t)
 	cfg := contractConfig(t, ns)

@@ -166,7 +166,10 @@ for AckWait.
 are the ceiling for the whole fleet. Two replicas with
 `per_link: 50` admit 50 transfers on that link, not 100. The
 same number applies at one replica and at `maxReplicaCount`.
-Zero stays unlimited.
+Zero stays unlimited. Per-RSE throughput caps
+(`max_in_bps`, `max_out_bps`, `max_total_bps`) are also
+fleet-wide: each replica publishes its live EWMA into
+`rta_limits`, and a crashed replica's sample expires after 5s.
 
 A fixed share `floor(global / maxReplicaCount)` would keep the
 fleet under the ceiling at the scaler maximum, and it would

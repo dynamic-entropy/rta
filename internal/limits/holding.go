@@ -30,6 +30,7 @@ type bucket struct {
 	active  [3]int
 	waiting int
 	onHost  bool
+	onSite  bool
 }
 
 func (b *bucket) idle() bool {
@@ -144,6 +145,7 @@ func (k *Keyed) dropBucket(b *bucket) {
 		return
 	}
 	k.unindex(b)
+	k.unindexSite(b)
 	delete(k.buckets, targetKey(b.target))
 }
 
@@ -273,6 +275,7 @@ func (k *Keyed) grantOne(b *bucket) bool {
 		return false
 	}
 	k.take(w.target)
+	k.noteSiteLocked(w.target, 1)
 	b.active[idx]++
 	if b.waiting > 0 {
 		b.waiting--
@@ -282,6 +285,7 @@ func (k *Keyed) grantOne(b *bucket) bool {
 	}
 	if b.waiting == 0 {
 		k.unindex(b)
+		k.unindexSite(b)
 	}
 	w.permit = &Permit{k: k, target: w.target, bucket: b, lane: idx}
 	w.granted = true

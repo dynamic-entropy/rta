@@ -63,6 +63,44 @@ type Fleet interface {
 	// Close ends watches. It does not release slots; expiry does that
 	// if the process is gone.
 	Close() error
+
+	// PublishRates stores this replica's current per-RSE throughput
+	// and active counts. The sample expires if it is not refreshed.
+	PublishRates(ctx context.Context, sample ReplicaSample) error
+
+	// FleetRates sums live replica samples. An expired replica is
+	// omitted, so a crash stops counting toward the site budget.
+	FleetRates(ctx context.Context) (FleetRates, error)
+}
+
+// RateTTL is how long a replica throughput sample stays live without
+// PublishRates. A crashed replica drops out of the fleet budget after
+// this interval.
+const RateTTL = 5 * time.Second
+
+// SiteLoad is one RSE's live throughput and active transfer counts.
+type SiteLoad struct {
+	InBps     float64 `json:"in_bps"`
+	OutBps    float64 `json:"out_bps"`
+	InActive  int     `json:"in_active"`
+	OutActive int     `json:"out_active"`
+}
+
+// ReplicaSample is one replica's contribution to the fleet budget.
+type ReplicaSample struct {
+	Agent string              `json:"agent"`
+	Exp   time.Time           `json:"exp"`
+	Sites map[string]SiteLoad `json:"sites"`
+}
+
+// FleetRates is the sum of live replica samples.
+type FleetRates struct {
+	Sites map[string]SiteLoad
+}
+
+// Live reports whether the sample is still inside its TTL.
+func (s ReplicaSample) Live(now time.Time) bool {
+	return s.Agent != "" && s.Exp.After(now)
 }
 
 // Held is one admitted transfer whose fleet lease must be refreshed.

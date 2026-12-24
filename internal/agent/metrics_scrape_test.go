@@ -321,6 +321,7 @@ var metricNames = []string{
 	"rta_tls_handshakes_total",
 	"rta_stalls_total",
 	"rta_holding_queue_jobs",
+	"rta_site_throughput_bytes_per_second",
 }
 
 func assertLabels(t *testing.T, fams map[string]*dto.MetricFamily) {
@@ -349,6 +350,7 @@ func assertLabels(t *testing.T, fams map[string]*dto.MetricFamily) {
 		"rta_tls_handshakes_total":             {"host", "resumed"},
 		"rta_stalls_total":                     {"kind"},
 		"rta_holding_queue_jobs":               {"lane"},
+		"rta_site_throughput_bytes_per_second": {"site", "direction"},
 	}
 	for name, labels := range want {
 		fam := fams[name]

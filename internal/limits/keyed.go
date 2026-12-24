@@ -85,9 +85,12 @@ type Keyed struct {
 
 	hosts map[string]int
 	links map[string]int
+	inN   map[string]int
+	outN  map[string]int
 
 	buckets  map[string]*bucket
 	hostWait map[string]map[*bucket]struct{}
+	siteWait map[string]map[*bucket]struct{}
 	live     int
 	alloc    *lanes.Allocator
 
@@ -98,6 +101,12 @@ type Keyed struct {
 	fleetSeq    atomic.Uint64
 	fleetNotify chan struct{}
 	pending     int
+
+	lim       config.Limits
+	sitesOn   bool
+	rates     RateSource
+	fleetSnap FleetRates
+	selfSnap  ReplicaSample
 }
 
 // Waiter is one job in the holding queue.
@@ -133,6 +142,9 @@ func New(lim config.Limits) (*Keyed, error) {
 	if lim.HoldingQueue < 1 {
 		return nil, errors.New("limits: holding_queue must be greater than or equal to 1")
 	}
+	if lim.MaxInBps < 0 || lim.MaxOutBps < 0 || lim.MaxTotalBps < 0 {
+		return nil, errors.New("limits: throughput caps must be greater than or equal to 0")
+	}
 	alloc, err := lanes.New(1, lanes.DefaultWeights())
 	if err != nil {
 		return nil, err
@@ -141,12 +153,18 @@ func New(lim config.Limits) (*Keyed, error) {
 		hostN:       lim.PerHost,
 		linkN:       lim.PerLink,
 		holdN:       lim.HoldingQueue,
+		lim:         lim,
+		sitesOn:     lim.RateLimited(),
 		hosts:       make(map[string]int),
 		links:       make(map[string]int),
+		inN:         make(map[string]int),
+		outN:        make(map[string]int),
 		buckets:     make(map[string]*bucket),
 		hostWait:    make(map[string]map[*bucket]struct{}),
+		siteWait:    make(map[string]map[*bucket]struct{}),
 		alloc:       alloc,
 		fleetNotify: make(chan struct{}),
+		fleetSnap:   FleetRates{Sites: make(map[string]SiteLoad)},
 	}, nil
 }
 
@@ -162,7 +180,7 @@ func (k *Keyed) SetFleet(f Fleet, agent string) {
 }
 
 func (k *Keyed) fleetMode() bool {
-	return k != nil && k.fleet != nil && (k.hostN > 0 || k.linkN > 0)
+	return k != nil && k.fleet != nil && (k.hostN > 0 || k.linkN > 0 || k.sitesOn)
 }
 
 // SetScheduler installs the lane weights used to drain a full link.
@@ -233,6 +251,9 @@ func (k *Keyed) BeginID(ctx context.Context, id string, target Target, lease Lea
 		return nil, nil, errors.New("limits: nil context")
 	}
 	target = normalize(target)
+	if k.sitesOn {
+		_ = k.RefreshRates(ctx)
+	}
 	if k.fleetMode() {
 		return k.beginFleet(ctx, id, target, lease)
 	}
@@ -242,6 +263,7 @@ func (k *Keyed) BeginID(ctx context.Context, id string, target Target, lease Lea
 	lane := lanes.Index(target.Lane)
 	if k.fits(target) {
 		k.take(target)
+		k.noteSiteLocked(target, 1)
 		b.active[lane]++
 		return &Permit{k: k, target: target, bucket: b, lane: lane}, nil, nil
 	}
@@ -259,6 +281,7 @@ func (k *Keyed) BeginID(ctx context.Context, id string, target Target, lease Lea
 	b.waiting++
 	k.live++
 	k.index(b)
+	k.indexSite(b)
 	return nil, w, nil
 }
 
@@ -268,6 +291,33 @@ func (k *Keyed) beginFleet(ctx context.Context, id string, target Target, lease 
 	}
 	if k.agent == "" {
 		return nil, nil, errors.New("limits: fleet agent id is empty")
+	}
+	k.mu.Lock()
+	siteOK := k.siteFitsLocked(target)
+	k.mu.Unlock()
+	if !siteOK {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		b := k.bucket(target)
+		lane := lanes.Index(target.Lane)
+		if k.live >= k.holdN {
+			k.dropBucket(b)
+			return nil, nil, ErrFull
+		}
+		w := &Waiter{
+			target: target,
+			lease:  lease,
+			ready:  make(chan struct{}),
+			bucket: b,
+			id:     id,
+			fleet:  true,
+		}
+		b.q[lane].push(w)
+		b.waiting++
+		k.live++
+		k.index(b)
+		k.indexSite(b)
+		return nil, w, nil
 	}
 	var err error
 	for range 8 {
@@ -284,6 +334,7 @@ func (k *Keyed) beginFleet(ctx context.Context, id string, target Target, lease 
 		b := k.bucket(target)
 		lane := lanes.Index(target.Lane)
 		k.take(target)
+		k.noteSiteLocked(target, 1)
 		b.active[lane]++
 		return &Permit{k: k, target: target, bucket: b, lane: lane, id: id}, nil, nil
 	}
@@ -310,6 +361,7 @@ func (k *Keyed) beginFleet(ctx context.Context, id string, target Target, lease 
 	b.waiting++
 	k.live++
 	k.index(b)
+	k.indexSite(b)
 	return nil, w, nil
 }
 
@@ -480,6 +532,7 @@ func (k *Keyed) release(ctx context.Context, id string, target Target, b *bucket
 		b.active[lane]--
 	}
 	k.give(target)
+	k.noteSiteLocked(target, -1)
 	if k.fleetMode() {
 		k.nudgeLocked()
 		k.dropBucket(b)
@@ -489,6 +542,7 @@ func (k *Keyed) release(ctx context.Context, id string, target Target, b *bucket
 		k.grantWhile(b)
 	}
 	k.grantHosts(target.Hosts, b)
+	k.grantSitesLocked()
 	k.dropBucket(b)
 }
 
@@ -580,6 +634,9 @@ func (k *Keyed) waitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
 	tick := time.NewTicker(200 * time.Millisecond)
 	defer tick.Stop()
 	for {
+		if k.sitesOn {
+			_ = k.RefreshRates(ctx)
+		}
 		k.mu.Lock()
 		notify := k.fleetNotify
 		dropped := w.dropped
@@ -625,6 +682,12 @@ func (k *Keyed) waitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
 }
 
 func (k *Keyed) tryWaitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
+	k.mu.Lock()
+	siteOK := k.siteFitsLocked(w.target)
+	k.mu.Unlock()
+	if !siteOK {
+		return nil, nil
+	}
 	attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 	err := k.fleet.TryAcquire(attempt, w.id, k.agent, w.target)
 	cancel()
@@ -653,6 +716,7 @@ func (k *Keyed) tryWaitFleet(ctx context.Context, w *Waiter) (*Permit, error) {
 	b := w.bucket
 	lane := lanes.Index(w.target.Lane)
 	k.take(w.target)
+	k.noteSiteLocked(w.target, 1)
 	if b != nil {
 		b.active[lane]++
 	}
@@ -676,7 +740,7 @@ func (k *Keyed) fits(t Target) bool {
 			return false
 		}
 	}
-	return true
+	return k.siteFitsLocked(t)
 }
 
 func (k *Keyed) take(t Target) {
@@ -724,6 +788,7 @@ func (k *Keyed) remove(w *Waiter) {
 		}
 		if w.bucket.waiting == 0 {
 			k.unindex(w.bucket)
+			k.unindexSite(w.bucket)
 		}
 	}
 	if k.live > 0 {
@@ -771,5 +836,5 @@ func normalize(t Target) Target {
 		hosts = append(hosts, h)
 	}
 	slices.Sort(hosts)
-	return Target{Hosts: hosts, Link: t.Link, Lane: t.Lane}
+	return Target{Hosts: hosts, Link: t.Link, SrcRSE: t.SrcRSE, DstRSE: t.DstRSE, Lane: t.Lane}
 }

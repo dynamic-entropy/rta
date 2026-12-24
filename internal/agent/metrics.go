@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/dynamic-entropy/rta/internal/lanes"
+	"github.com/dynamic-entropy/rta/internal/limits"
 	"github.com/dynamic-entropy/rta/internal/metrics"
 	"github.com/dynamic-entropy/rta/internal/msg"
 	"github.com/dynamic-entropy/rta/internal/queue"
@@ -74,6 +75,49 @@ func (s *Supervisor) syncActivity() {
 	active, holding, links := s.activityLocked()
 	s.mu.Unlock()
 	s.met.Sync(gen, active, holding, links)
+	if s.limits != nil {
+		held := s.limits.Throttled()
+		next := make(map[string]float64, len(held))
+		for site, n := range held {
+			next[site] = float64(n)
+		}
+		s.met.SetSiteThrottled(next)
+	}
+}
+
+type setRates struct {
+	set *metrics.Set
+}
+
+func (s *Supervisor) pollRates(ctx context.Context) {
+	if s == nil || s.limits == nil {
+		return
+	}
+	tick := time.NewTicker(200 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			call, cancel := context.WithTimeout(ctx, 2*time.Second)
+			_ = s.limits.RefreshRates(call)
+			cancel()
+			s.syncActivity()
+		}
+	}
+}
+
+func (s setRates) LinkRates() []limits.LinkRate {
+	if s.set == nil {
+		return nil
+	}
+	raw := s.set.LinkRates()
+	out := make([]limits.LinkRate, len(raw))
+	for i, r := range raw {
+		out[i] = limits.LinkRate{Src: r.Src, Dst: r.Dst, Bps: r.Bps}
+	}
+	return out
 }
 
 func (s *Supervisor) publishActivity(changed bool) {

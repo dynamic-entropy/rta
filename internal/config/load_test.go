@@ -38,6 +38,28 @@ func TestParsePartialKeepsDefaults(t *testing.T) {
 	}
 }
 
+func TestParseSiteThroughputLimits(t *testing.T) {
+	body := "nats:\n  servers: [nats://127.0.0.1:4222]\nlimits:\n  max_in_bps: 1000\n  max_out_bps: 2000\n  max_total_bps: 3000\n  sites:\n    \"*\":\n      max_in_bps: 4000\n    SITE_A:\n      max_out_bps: 5000\n"
+	cfg, err := Parse([]byte(body), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Limits.MaxInBps != 1000 || cfg.Limits.MaxOutBps != 2000 || cfg.Limits.MaxTotalBps != 3000 {
+		t.Fatalf("defaults %+v", cfg.Limits)
+	}
+	star := cfg.Limits.Site("OTHER")
+	if star.MaxInBps != 4000 || star.MaxOutBps != 0 || star.MaxTotalBps != 0 {
+		t.Fatalf("wildcard %+v", star)
+	}
+	site := cfg.Limits.Site("SITE_A")
+	if site.MaxInBps != 0 || site.MaxOutBps != 5000 || site.MaxTotalBps != 0 {
+		t.Fatalf("override %+v", site)
+	}
+	if !cfg.Limits.RateLimited() || !cfg.Limits.Shared() {
+		t.Fatal("expected shared throughput caps")
+	}
+}
+
 func TestParseExplicitZero(t *testing.T) {
 	cfg, err := Parse([]byte("nats:\n  servers: [nats://127.0.0.1:4222]\ntimeouts:\n  sec_per_mib: 0\n"), nil)
 	if err != nil {

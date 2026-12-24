@@ -37,6 +37,10 @@ import (
 type Target struct {
 	Hosts []string
 	Link  string
+	// SrcRSE and DstRSE are the Rucio endpoint names. Throughput caps
+	// key on these, not on the host authority.
+	SrcRSE string
+	DstRSE string
 	// Lane is the job's priority lane. An empty lane is normal, which
 	// keeps a queue of lane-less waiters in arrival order.
 	Lane msg.Lane
@@ -68,7 +72,13 @@ func TargetFromJob(job *msg.TransferJob) (Target, error) {
 	if dst != src {
 		hosts = append(hosts, dst)
 	}
-	return Target{Hosts: hosts, Link: src + " -> " + dst, Lane: job.Lane}, nil
+	return Target{
+		Hosts:  hosts,
+		Link:   src + " -> " + dst,
+		SrcRSE: job.Sources[0].RSE,
+		DstRSE: job.Destination.RSE,
+		Lane:   job.Lane,
+	}, nil
 }
 
 // authority is the per-host key: lowercase host, default port 443,

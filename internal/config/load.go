@@ -201,7 +201,7 @@ func checkNode(n *yaml.Node, path string, depth int) error {
 				return &FieldError{Field: path, Text: "must not be a list"}
 			}
 		case yaml.MappingNode:
-			if kind != kindStruct && kind != kindStringMap {
+			if kind != kindStruct && kind != kindStringMap && kind != kindStructMap {
 				return &FieldError{Field: path, Text: "must not be a mapping"}
 			}
 		default:
@@ -235,6 +235,9 @@ func checkMapping(n *yaml.Node, path string, depth int) error {
 	if kind, ok := lookupKind(path); ok && kind == kindStringMap {
 		return checkStringMap(n, path)
 	}
+	if kind, ok := lookupKind(path); ok && kind == kindStructMap {
+		return checkStructMap(n, path)
+	}
 	seen := make(map[string]int, len(n.Content)/2)
 	var errs []error
 	for i := 0; i < len(n.Content); i += 2 {
@@ -260,6 +263,64 @@ func checkMapping(n *yaml.Node, path string, depth int) error {
 			continue
 		}
 		errs = add(errs, checkNode(v, child, depth+1))
+	}
+	return errors.Join(errs...)
+}
+
+func checkStructMap(n *yaml.Node, path string) error {
+	seen := make(map[string]int, len(n.Content)/2)
+	var errs []error
+	for i := 0; i < len(n.Content); i += 2 {
+		name, ok := mappingKey(n.Content[i])
+		if !ok {
+			errs = add(errs, fmt.Errorf("parse config: %s: mapping keys must be strings", emptyPath(path)))
+			continue
+		}
+		child := joinPath(path, name)
+		if line, exists := seen[name]; exists {
+			errs = add(errs, fmt.Errorf("parse config: %s: duplicate key (first at line %d)", child, line))
+			continue
+		}
+		seen[name] = n.Content[i].Line
+		v := n.Content[i+1]
+		if v.Kind != yaml.MappingNode {
+			errs = add(errs, &FieldError{Field: child, Text: "must be a mapping"})
+			continue
+		}
+		errs = add(errs, checkSiteLimit(v, child))
+	}
+	return errors.Join(errs...)
+}
+
+func checkSiteLimit(n *yaml.Node, path string) error {
+	if len(n.Content)%2 != 0 {
+		return fmt.Errorf("parse config: %s: malformed mapping", emptyPath(path))
+	}
+	seen := make(map[string]int, len(n.Content)/2)
+	var errs []error
+	for i := 0; i < len(n.Content); i += 2 {
+		name, ok := mappingKey(n.Content[i])
+		if !ok {
+			errs = add(errs, fmt.Errorf("parse config: %s: mapping keys must be strings", emptyPath(path)))
+			continue
+		}
+		child := joinPath(path, name)
+		if line, exists := seen[name]; exists {
+			errs = add(errs, fmt.Errorf("parse config: %s: duplicate key (first at line %d)", child, line))
+			continue
+		}
+		seen[name] = n.Content[i].Line
+		switch name {
+		case "max_in_bps", "max_out_bps", "max_total_bps":
+			v := n.Content[i+1]
+			if v.Kind != yaml.ScalarNode {
+				errs = add(errs, &FieldError{Field: child, Text: "must be an integer"})
+				continue
+			}
+			errs = add(errs, checkIntScalar(v, child))
+		default:
+			errs = add(errs, &FieldError{Field: child, Text: "unknown field"})
+		}
 	}
 	return errors.Join(errs...)
 }
@@ -296,7 +357,7 @@ func checkTypedScalar(n *yaml.Node, path string, kind fieldKind) error {
 			return &FieldError{Field: path, Text: err.Error()}
 		}
 		return nil
-	case kindInt:
+	case kindInt, kindInt64:
 		return checkIntScalar(n, path)
 	case kindBool:
 		return checkBoolScalar(n, path)
@@ -366,6 +427,8 @@ const (
 	kindStringSlice
 	kindDurationSlice
 	kindStringMap
+	kindStructMap
+	kindInt64
 )
 
 var (
@@ -412,6 +475,8 @@ func kindOf(t reflect.Type) fieldKind {
 		return kindBool
 	case reflect.Int:
 		return kindInt
+	case reflect.Int64:
+		return kindInt64
 	case reflect.Struct:
 		return kindStruct
 	case reflect.Slice:
@@ -420,6 +485,9 @@ func kindOf(t reflect.Type) fieldKind {
 		}
 		return kindStringSlice
 	case reflect.Map:
+		if t.Elem().Kind() == reflect.Struct {
+			return kindStructMap
+		}
 		return kindStringMap
 	default:
 		return kindString
@@ -474,7 +542,37 @@ func normalize(cfg *Config) error {
 			cfg.NATS.Servers[i] = s
 		}
 	}
-	return normalizeHosts(cfg)
+	if err := normalizeHosts(cfg); err != nil {
+		return err
+	}
+	return normalizeSites(cfg)
+}
+
+func normalizeSites(cfg *Config) error {
+	if len(cfg.Limits.Sites) == 0 {
+		if cfg.Limits.Sites == nil {
+			cfg.Limits.Sites = map[string]SiteLimit{}
+		}
+		return nil
+	}
+	keys := make([]string, 0, len(cfg.Limits.Sites))
+	for k := range cfg.Limits.Sites {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	trimmed := make(map[string]SiteLimit, len(keys))
+	for _, k := range keys {
+		nk := strings.TrimSpace(k)
+		if nk == "" {
+			return &FieldError{Field: "limits.sites", Text: "RSE must not be empty"}
+		}
+		if _, ok := trimmed[nk]; ok {
+			return &FieldError{Field: "limits.sites", Text: "duplicate RSE " + strconv.Quote(nk)}
+		}
+		trimmed[nk] = cfg.Limits.Sites[k]
+	}
+	cfg.Limits.Sites = trimmed
+	return nil
 }
 
 func normalizeHosts(cfg *Config) error {

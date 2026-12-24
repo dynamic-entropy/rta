@@ -293,6 +293,9 @@ func New(cfg config.Config, broker queue.Broker, exec Executor, opts ...Option) 
 	if s.fleet != nil {
 		lim.SetFleet(s.fleet, s.agentID)
 	}
+	if s.met != nil {
+		lim.SetRates(setRates{s.met})
+	}
 	s.limits = lim
 	buf := s.maxActive
 	if hq := cfg.Limits.HoldingQueue; hq > 0 && buf <= math.MaxInt-hq {
@@ -385,6 +388,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	s.wg.Go(func() { s.watchFleet(watchCtx) })
 	if s.met != nil {
 		s.wg.Go(func() { s.pollQueues(watchCtx) })
+		s.wg.Go(func() { s.pollRates(watchCtx) })
 	}
 	ticker := s.clk.NewTicker(s.heartbeat)
 	defer ticker.Stop()

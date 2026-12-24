@@ -56,6 +56,8 @@ const (
 	maxSessionCache    = 100_000
 	maxServers         = 16
 	maxPrefHosts       = 256
+	maxSiteLimits      = 4096
+	maxThroughputBps   = 1 << 50 // 1 PiB/s, well above any WAN
 	maxDeliverLimit    = 100
 	maxRetries         = 100
 	maxBackoffEntries  = 16
@@ -212,6 +214,11 @@ type Lanes struct {
 //
 // Caps are fleet-wide. Two processes with PerLink 32 admit 32
 // transfers on that link. The shared leases live in rta_limits.
+//
+// Throughput caps are also fleet-wide. Zero, including an omitted
+// field, means unlimited. MaxInBps, MaxOutBps, and MaxTotalBps are
+// the default for every RSE. Sites overrides one RSE. The key "*"
+// replaces those defaults for every RSE that has no entry of its own.
 type Limits struct {
 	// PerHost is the fleet cap on transfers to one endpoint authority.
 	// Zero means unlimited. The default is 0.
@@ -224,6 +231,62 @@ type Limits struct {
 	// the same as MaxActive, so one saturated link can hold one wave
 	// of work.
 	HoldingQueue int `yaml:"holding_queue"`
+	// MaxInBps is the default incoming bytes/sec cap for a destination
+	// RSE. Zero means unlimited.
+	MaxInBps int64 `yaml:"max_in_bps"`
+	// MaxOutBps is the default outgoing bytes/sec cap for a source RSE.
+	// Zero means unlimited.
+	MaxOutBps int64 `yaml:"max_out_bps"`
+	// MaxTotalBps is the default combined incoming plus outgoing
+	// bytes/sec cap for an RSE. Zero means unlimited.
+	MaxTotalBps int64 `yaml:"max_total_bps"`
+	// Sites overrides the default throughput caps for one RSE.
+	Sites map[string]SiteLimit `yaml:"sites"`
+}
+
+// SiteLimit is one RSE's optional throughput caps. A listed RSE uses
+// these values in place of the defaults. Zero means unlimited on that
+// axis for this RSE.
+type SiteLimit struct {
+	// MaxInBps is the incoming bytes/sec cap. Zero means unlimited.
+	MaxInBps int64 `yaml:"max_in_bps" json:"max_in_bps"`
+	// MaxOutBps is the outgoing bytes/sec cap. Zero means unlimited.
+	MaxOutBps int64 `yaml:"max_out_bps" json:"max_out_bps"`
+	// MaxTotalBps is the combined incoming plus outgoing bytes/sec
+	// cap. Zero means unlimited.
+	MaxTotalBps int64 `yaml:"max_total_bps" json:"max_total_bps"`
+}
+
+// Site returns the throughput caps that apply to rse.
+func (l Limits) Site(rse string) SiteLimit {
+	def := SiteLimit{MaxInBps: l.MaxInBps, MaxOutBps: l.MaxOutBps, MaxTotalBps: l.MaxTotalBps}
+	if star, ok := l.Sites["*"]; ok {
+		def = star
+	}
+	if rse != "" && rse != "*" {
+		if site, ok := l.Sites[rse]; ok {
+			return site
+		}
+	}
+	return def
+}
+
+// RateLimited reports that at least one throughput cap is set.
+func (l Limits) RateLimited() bool {
+	if l.MaxInBps > 0 || l.MaxOutBps > 0 || l.MaxTotalBps > 0 {
+		return true
+	}
+	for _, site := range l.Sites {
+		if site.MaxInBps > 0 || site.MaxOutBps > 0 || site.MaxTotalBps > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// Shared reports that a cap is enforced across replicas.
+func (l Limits) Shared() bool {
+	return l.PerHost > 0 || l.PerLink > 0 || l.RateLimited()
 }
 
 // Timeouts are the whole-transfer deadline and the stall detectors.
@@ -389,6 +452,7 @@ func Defaults() Config {
 		},
 		Limits: Limits{
 			HoldingQueue: 2000,
+			Sites:        map[string]SiteLimit{},
 		},
 		Timeouts: Timeouts{
 			Base:       Duration(600 * time.Second),
@@ -455,6 +519,7 @@ func (c Config) Clone() Config {
 		out.JetStream.Consumer.BackOff = append([]Duration(nil), c.JetStream.Consumer.BackOff...)
 	}
 	out.HTTP.IPPreferenceHosts = maps.Clone(c.HTTP.IPPreferenceHosts)
+	out.Limits.Sites = maps.Clone(c.Limits.Sites)
 	return out
 }
 

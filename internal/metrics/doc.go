@@ -22,7 +22,8 @@
 // metrics.enabled is set, and it serves nothing but /metrics.
 //
 // Link series use src_rse and dst_rse. AggregateLinks blanks src_rse
-// so a large source fan-in keeps one series per destination. Labels
-// are RSE names, lanes, hosts, and short result classes. A bearer
+// so a large source fan-in keeps one series per destination. Site
+// throughput uses site and direction (in, out, total). Labels are
+// RSE names, lanes, hosts, and short result classes. A bearer
 // token, a transfer id, or a full object URL is never a label.
 package metrics
