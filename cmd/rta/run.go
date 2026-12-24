@@ -102,8 +102,10 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	defer func() { _ = broker.Close() }()
 
 	var set *metrics.Set
-	if cfg.Metrics.Enabled {
+	if bool(cfg.Metrics.Enabled) || cfg.Limits.RateLimited() {
 		set = metrics.New(metrics.Options{AggregateLinks: bool(cfg.Metrics.AggregateLinks)})
+	}
+	if cfg.Metrics.Enabled {
 		srv, err := metrics.Listen(ctx, cfg.Metrics.Listen, set)
 		if err != nil {
 			return err
@@ -147,7 +149,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		return err
 	}
 	opts := []agent.Option{agent.WithLogger(log), agent.WithMetrics(set)}
-	if cfg.Limits.PerHost > 0 || cfg.Limits.PerLink > 0 {
+	if cfg.Limits.Shared() {
 		fleet, err := broker.OpenFleet(ctx, cfg.Limits.PerHost, cfg.Limits.PerLink, time.Duration(cfg.JetStream.Consumer.AckWait))
 		if err != nil {
 			return err

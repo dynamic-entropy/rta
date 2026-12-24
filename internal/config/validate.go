@@ -278,7 +278,65 @@ func (c *Config) validateLimits() []error {
 		errs = add(errs, rangeField("limits.per_link", c.Limits.PerLink, 0, hi))
 	}
 	errs = add(errs, rangeField("limits.holding_queue", c.Limits.HoldingQueue, 1, maxHoldingQueue))
+	errs = add(errs, bpsField("limits.max_in_bps", c.Limits.MaxInBps))
+	errs = add(errs, bpsField("limits.max_out_bps", c.Limits.MaxOutBps))
+	errs = add(errs, bpsField("limits.max_total_bps", c.Limits.MaxTotalBps))
+	errs = append(errs, validateSites(c.Limits.Sites)...)
 	return errs
+}
+
+func bpsField(field string, n int64) error {
+	if n < 0 || n > maxThroughputBps {
+		return &FieldError{
+			Field: field,
+			Text:  "must be between 0 and " + strconv.FormatInt(maxThroughputBps, 10),
+		}
+	}
+	return nil
+}
+
+func validateSites(sites map[string]SiteLimit) []error {
+	if len(sites) > maxSiteLimits {
+		return []error{&FieldError{
+			Field: "limits.sites",
+			Text:  "must have at most " + strconv.Itoa(maxSiteLimits) + " entries, got " + strconv.Itoa(len(sites)),
+		}}
+	}
+	keys := make([]string, 0, len(sites))
+	for k := range sites {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var errs []error
+	for _, k := range keys {
+		if k != "*" && !validRSE(k) {
+			errs = add(errs, &FieldError{
+				Field: "limits.sites",
+				Text:  "invalid RSE " + quoteShort(k),
+			})
+			continue
+		}
+		site := sites[k]
+		prefix := "limits.sites." + k
+		errs = add(errs, bpsField(prefix+".max_in_bps", site.MaxInBps))
+		errs = add(errs, bpsField(prefix+".max_out_bps", site.MaxOutBps))
+		errs = add(errs, bpsField(prefix+".max_total_bps", site.MaxTotalBps))
+	}
+	return errs
+}
+
+func validRSE(s string) bool {
+	if s == "" || len(s) > maxStringLen {
+		return false
+	}
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (c *Config) validateTimeouts() []error {

@@ -223,6 +223,11 @@ with `rta admin init --apply`.
 
 `limits.per_host` and `limits.per_link` are fleet-wide. Two
 pods with `per_link: 32` admit 32 transfers on that link.
+`limits.max_in_bps`, `limits.max_out_bps`, and
+`limits.max_total_bps` are the same kind of fleet-wide budget,
+measured from live performance-marker EWMA and keyed by RSE.
+A job over a site cap waits in the holding queue; in-flight
+transfers are not interrupted.
 Slots live in `rta_limits` and expire after AckWait if a
 replica dies without releasing them. After upgrading, run
 `rta admin init --apply` so the bucket exists, and roll the

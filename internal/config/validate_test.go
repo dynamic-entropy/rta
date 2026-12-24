@@ -103,6 +103,10 @@ func TestValidateRejects(t *testing.T) {
 		{name: "per host over active", edit: func(c *Config) { c.Limits.PerHost = 2001 }, want: "limits.per_host: must be between 0 and 2000"},
 		{name: "per link negative", edit: func(c *Config) { c.Limits.PerLink = -1 }, want: "limits.per_link:"},
 		{name: "holding zero", edit: func(c *Config) { c.Limits.HoldingQueue = 0 }, want: "limits.holding_queue:"},
+		{name: "max in negative", edit: func(c *Config) { c.Limits.MaxInBps = -1 }, want: "limits.max_in_bps:"},
+		{name: "site rse invalid", edit: func(c *Config) {
+			c.Limits.Sites = map[string]SiteLimit{"SITE.A": {MaxInBps: 1}}
+		}, want: "limits.sites:"},
 		{name: "base zero", edit: func(c *Config) { c.Timeouts.Base = 0 }, want: "timeouts.base:"},
 		{name: "sec per mib negative", edit: func(c *Config) { c.Timeouts.SecPerMiB = -1 }, want: "timeouts.sec_per_mib: must be between 0 and 3600"},
 		{name: "sec per mib high", edit: func(c *Config) { c.Timeouts.SecPerMiB = 3601 }, want: "timeouts.sec_per_mib:"},

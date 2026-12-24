@@ -217,6 +217,10 @@ func envSample(path string, typ reflect.Type) (string, any) {
 		return "45s,90s", []Duration{Duration(45 * time.Second), Duration(90 * time.Second)}
 	case "http.ip_preference_hosts":
 		return "se.example=v6", map[string]string{"se.example": IPv6}
+	case "limits.sites":
+		return `{"SITE_A":{"max_in_bps":1000,"max_out_bps":2000,"max_total_bps":3000}}`, map[string]SiteLimit{
+			"SITE_A": {MaxInBps: 1000, MaxOutBps: 2000, MaxTotalBps: 3000},
+		}
 	case "http.ip_preference":
 		return IPv6, IPv6
 	case "metrics.listen":
@@ -232,6 +236,8 @@ func envSample(path string, typ reflect.Type) (string, any) {
 		return "true", Bool(true)
 	case reflect.Int:
 		return "4", 4
+	case reflect.Int64:
+		return "4", int64(4)
 	case reflect.String:
 		return "override", "override"
 	default:

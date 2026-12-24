@@ -127,6 +127,7 @@ bare number of seconds. The shortest accepted duration is 1s.
 | `agent.heartbeat_interval` | 30s |
 | `agent.drain_timeout` | 10m |
 | `limits.per_host`, `limits.per_link` | 0, unlimited; a positive cap is fleet-wide |
+| `limits.max_in_bps`, `limits.max_out_bps`, `limits.max_total_bps` | 0, unlimited; per-RSE overrides live under `limits.sites` |
 | `limits.holding_queue` | 2000 |
 | `timeouts.base` + `timeouts.sec_per_mib` | 600s + 2s per MiB |
 | `timeouts.marker_idle`, `timeouts.no_progress` | 300s, 600s |

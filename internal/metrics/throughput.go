@@ -93,6 +93,7 @@ type rateCollector struct {
 	set      *Set
 	linkDesc *prometheus.Desc
 	sumDesc  *prometheus.Desc
+	siteDesc *prometheus.Desc
 }
 
 func newRateCollector(s *Set) *rateCollector {
@@ -110,17 +111,27 @@ func newRateCollector(s *Set) *rateCollector {
 			nil,
 			nil,
 		),
+		siteDesc: prometheus.NewDesc(
+			"rta_site_throughput_bytes_per_second",
+			"EWMA of performance-marker throughput for one RSE.",
+			[]string{"site", "direction"},
+			nil,
+		),
 	}
 }
 
 func (c *rateCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.linkDesc
 	ch <- c.sumDesc
+	ch <- c.siteDesc
 }
 
 func (c *rateCollector) Collect(ch chan<- prometheus.Metric) {
 	now := c.set.now()
 	var sum float64
+	in := make(map[string]float64)
+	out := make(map[string]float64)
+	linkSum := make(map[linkKey]float64)
 	c.set.linkMu.Lock()
 	for _, st := range c.set.links {
 		v, ok := st.rate(now)
@@ -128,10 +139,63 @@ func (c *rateCollector) Collect(ch chan<- prometheus.Metric) {
 			continue
 		}
 		sum += v
-		ch <- prometheus.MustNewConstMetric(c.linkDesc, prometheus.GaugeValue, v, st.src, st.dst)
+		src, dst := c.set.pair(st.src, st.dst)
+		if c.set.aggregate {
+			linkSum[linkKey{src, dst}] += v
+		} else {
+			ch <- prometheus.MustNewConstMetric(c.linkDesc, prometheus.GaugeValue, v, src, dst)
+		}
+		if st.src != "" {
+			out[st.src] += v
+		}
+		if st.dst != "" {
+			in[st.dst] += v
+		}
+	}
+	for k, v := range linkSum {
+		ch <- prometheus.MustNewConstMetric(c.linkDesc, prometheus.GaugeValue, v, k.src, k.dst)
 	}
 	c.set.linkMu.Unlock()
 	ch <- prometheus.MustNewConstMetric(c.sumDesc, prometheus.GaugeValue, sum)
+	sites := make(map[string]struct{}, len(in)+len(out))
+	for site := range in {
+		sites[site] = struct{}{}
+	}
+	for site := range out {
+		sites[site] = struct{}{}
+	}
+	for site := range sites {
+		ch <- prometheus.MustNewConstMetric(c.siteDesc, prometheus.GaugeValue, in[site], site, "in")
+		ch <- prometheus.MustNewConstMetric(c.siteDesc, prometheus.GaugeValue, out[site], site, "out")
+		ch <- prometheus.MustNewConstMetric(c.siteDesc, prometheus.GaugeValue, in[site]+out[site], site, "total")
+	}
+}
+
+// LinkRate is one source/destination EWMA used by admission control.
+type LinkRate struct {
+	Src string
+	Dst string
+	Bps float64
+}
+
+// LinkRates returns the current per-link EWMA. Admission control
+// aggregates these into per-RSE incoming, outgoing, and combined rates.
+func (s *Set) LinkRates() []LinkRate {
+	if s == nil {
+		return nil
+	}
+	now := s.now()
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	out := make([]LinkRate, 0, len(s.links))
+	for _, st := range s.links {
+		v, ok := st.rate(now)
+		if !ok {
+			continue
+		}
+		out = append(out, LinkRate{Src: st.src, Dst: st.dst, Bps: v})
+	}
+	return out
 }
 
 // Gather returns the current exposition families.

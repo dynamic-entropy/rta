@@ -199,6 +199,18 @@ func TestThroughputTracksMarkerRate(t *testing.T) {
 	if math.Abs(total-link) > 1 {
 		t.Fatalf("total %v link %v", total, link)
 	}
+	in := gaugeValue(t, set, "rta_site_throughput_bytes_per_second", map[string]string{
+		"site": "SITE_B", "direction": "in",
+	})
+	out := gaugeValue(t, set, "rta_site_throughput_bytes_per_second", map[string]string{
+		"site": "SITE_A", "direction": "out",
+	})
+	combined := gaugeValue(t, set, "rta_site_throughput_bytes_per_second", map[string]string{
+		"site": "SITE_B", "direction": "total",
+	})
+	if math.Abs(in-link) > 1 || math.Abs(out-link) > 1 || math.Abs(combined-link) > 1 {
+		t.Fatalf("site in %v out %v total %v, want link %v", in, out, combined, link)
+	}
 	if got := counterValue(t, set, "rta_bytes_transferred_total"); got != float64(last) {
 		t.Fatalf("bytes %v want %d", got, last)
 	}

@@ -37,8 +37,11 @@ func TestDefaultsMatchDesign(t *testing.T) {
 	if cfg.Agent.ID != "" || cfg.Agent.LivenessFile != "" {
 		t.Fatalf("id %q liveness %q", cfg.Agent.ID, cfg.Agent.LivenessFile)
 	}
-	if cfg.Limits != (Limits{HoldingQueue: 2000}) {
+	if cfg.Limits.PerHost != 0 || cfg.Limits.PerLink != 0 || cfg.Limits.HoldingQueue != 2000 {
 		t.Fatalf("limits: %+v", cfg.Limits)
+	}
+	if cfg.Limits.MaxInBps != 0 || cfg.Limits.MaxOutBps != 0 || cfg.Limits.MaxTotalBps != 0 || len(cfg.Limits.Sites) != 0 {
+		t.Fatalf("throughput limits: %+v", cfg.Limits)
 	}
 	if cfg.Timeouts.Base != Duration(600*time.Second) || cfg.Timeouts.SecPerMiB != 2 {
 		t.Fatalf("transfer formula: %+v", cfg.Timeouts)
@@ -110,12 +113,16 @@ func TestDefaultsDoNotShareBacking(t *testing.T) {
 	a := Defaults()
 	a.JetStream.Consumer.BackOff[0] = 0
 	a.HTTP.IPPreferenceHosts["se.example"] = IPv4
+	a.Limits.Sites["SITE_A"] = SiteLimit{MaxInBps: 1}
 	b := Defaults()
 	if b.JetStream.Consumer.BackOff[0] == 0 {
 		t.Fatal("backoff slice is shared")
 	}
 	if _, ok := b.HTTP.IPPreferenceHosts["se.example"]; ok {
 		t.Fatal("host map is shared")
+	}
+	if _, ok := b.Limits.Sites["SITE_A"]; ok {
+		t.Fatal("site map is shared")
 	}
 }
 
@@ -213,10 +220,12 @@ func TestNilConfig(t *testing.T) {
 func TestCloneDoesNotShareBacking(t *testing.T) {
 	orig := validConfig()
 	orig.HTTP.IPPreferenceHosts = map[string]string{"se.example": IPv4}
+	orig.Limits.Sites = map[string]SiteLimit{"SITE_A": {MaxInBps: 9}}
 	cloned := orig.Clone()
 	cloned.NATS.Servers[0] = "nats://other:4222"
 	cloned.JetStream.Consumer.BackOff[0] = 0
 	cloned.HTTP.IPPreferenceHosts["se.example"] = IPv6
+	cloned.Limits.Sites["SITE_A"] = SiteLimit{MaxInBps: 1}
 	if orig.NATS.Servers[0] != "nats://127.0.0.1:4222" {
 		t.Fatalf("servers shared: %v", orig.NATS.Servers)
 	}
@@ -225,6 +234,9 @@ func TestCloneDoesNotShareBacking(t *testing.T) {
 	}
 	if orig.HTTP.IPPreferenceHosts["se.example"] != IPv4 {
 		t.Fatal("host map shared")
+	}
+	if orig.Limits.Sites["SITE_A"].MaxInBps != 9 {
+		t.Fatal("site map shared")
 	}
 }
 

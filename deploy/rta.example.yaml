@@ -85,6 +85,20 @@ limits:
   # so one saturated link can hold one wave of work.
   # RTA_LIMITS_HOLDING_QUEUE=2000
   holding_queue: 2000
+  # Per-RSE throughput admission caps, in bytes/sec. 0 is unlimited.
+  # These defaults apply to every RSE. sites overrides one RSE.
+  # The key "*" replaces the defaults for every RSE with no entry.
+  # A positive cap is fleet-wide: replicas share one budget per site
+  # through the rta_limits KV bucket. Admission holds new jobs; it
+  # does not shape packets or interrupt transfers already in flight.
+  # RTA_LIMITS_MAX_IN_BPS=0
+  max_in_bps: 0
+  # RTA_LIMITS_MAX_OUT_BPS=0
+  max_out_bps: 0
+  # RTA_LIMITS_MAX_TOTAL_BPS=0
+  max_total_bps: 0
+  # RTA_LIMITS_SITES={"SITE_A_DATADISK":{"max_in_bps":1250000000}}
+  sites: {}
 
 timeouts:
   # Whole-transfer deadline is base + sec_per_mib * floor(size/MiB).

@@ -85,12 +85,14 @@ type Set struct {
 	tlsHands     *prometheus.CounterVec
 	stalls       *prometheus.CounterVec
 	holding      *prometheus.GaugeVec
+	siteThrottle *prometheus.GaugeVec
 
 	throughput *rateCollector
 
 	actMu    sync.Mutex
 	actGen   uint64
 	actLinks map[linkKey]struct{}
+	actSites map[string]struct{}
 
 	linkMu sync.Mutex
 	links  map[linkKey]*linkState
@@ -130,6 +132,7 @@ func New(opt Options) *Set {
 		now:       now,
 		links:     make(map[linkKey]*linkState),
 		actLinks:  make(map[linkKey]struct{}),
+		actSites:  make(map[string]struct{}),
 	}
 	s.transfers = gaugeVec("rta_transfers_active", "Transfers holding a slot, by lane.", "lane")
 	s.linkActive = gaugeVec("rta_link_transfers_active", "Transfers in progress on one source and destination.", "src_rse", "dst_rse")
@@ -177,6 +180,7 @@ func New(opt Options) *Set {
 	s.tlsHands = counterVec("rta_tls_handshakes_total", "Completed TLS handshakes to storage.", "host", "resumed")
 	s.stalls = counterVec("rta_stalls_total", "COPY stall detections.", "kind")
 	s.holding = gaugeVec("rta_holding_queue_jobs", "Jobs waiting for a full link.", "lane")
+	s.siteThrottle = gaugeVec("rta_site_throttled_jobs", "Jobs waiting on a site throughput cap.", "site")
 
 	s.throughput = newRateCollector(s)
 	s.reg.MustRegister(
@@ -186,7 +190,7 @@ func New(opt Options) *Set {
 		s.queuePending, s.queueAck, s.queueWait, s.leaseExt, s.leaseLost,
 		s.cancelRecv, s.cancelApply, s.tokenTotal, s.tokenSeconds,
 		s.connsOpen, s.connsIdle, s.connReused, s.tlsHands, s.stalls, s.holding,
-		s.throughput,
+		s.siteThrottle, s.throughput,
 	)
 	for _, lane := range laneNames {
 		s.transfers.WithLabelValues(lane).Set(0)
@@ -260,6 +264,31 @@ func (s *Set) Sync(gen uint64, active, holding [3]float64, links []LinkN) {
 		s.linkActive.DeleteLabelValues(k.src, k.dst)
 	}
 	s.actLinks = next
+}
+
+// SetSiteThrottled publishes how many holding-queue jobs are waiting
+// on each site's throughput cap. Sites missing from next leave the scrape.
+func (s *Set) SetSiteThrottled(next map[string]float64) {
+	if s == nil {
+		return
+	}
+	s.actMu.Lock()
+	defer s.actMu.Unlock()
+	seen := make(map[string]struct{}, len(next))
+	for site, n := range next {
+		if site == "" {
+			continue
+		}
+		seen[site] = struct{}{}
+		s.siteThrottle.WithLabelValues(site).Set(n)
+	}
+	for site := range s.actSites {
+		if _, ok := seen[site]; ok {
+			continue
+		}
+		s.siteThrottle.DeleteLabelValues(site)
+	}
+	s.actSites = seen
 }
 
 // SetQueue records one consumer-info sample.
@@ -477,9 +506,9 @@ func (c *cursor) advance(cum int64, at time.Time) (delta, dt float64, rate bool)
 }
 
 func (s *Set) series(src, dst, lane string) (prometheus.Counter, *linkState) {
-	src, dst = s.pair(src, dst)
 	lane = laneName(lane)
 	k := linkKey{src, dst}
+	labelSrc, labelDst := s.pair(src, dst)
 	s.linkMu.Lock()
 	defer s.linkMu.Unlock()
 	st := s.links[k]
@@ -489,7 +518,7 @@ func (s *Set) series(src, dst, lane string) (prometheus.Counter, *linkState) {
 	}
 	c := st.bytes[lane]
 	if c == nil {
-		c = s.bytes.WithLabelValues(src, dst, lane)
+		c = s.bytes.WithLabelValues(labelSrc, labelDst, lane)
 		st.bytes[lane] = c
 	}
 	return c, st

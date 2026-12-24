@@ -31,6 +31,7 @@ type MemoryFleet struct {
 	now   func() time.Time
 	hosts map[string]Slot
 	links map[string]Slot
+	rates map[string]ReplicaSample
 
 	watchMu sync.Mutex
 	watches []chan struct{}
@@ -50,6 +51,7 @@ func NewMemoryFleet(hostN, linkN int, lease time.Duration) *MemoryFleet {
 		now:   time.Now,
 		hosts: make(map[string]Slot),
 		links: make(map[string]Slot),
+		rates: make(map[string]ReplicaSample),
 	}
 }
 
@@ -266,6 +268,58 @@ func (f *MemoryFleet) broadcast() {
 		default:
 		}
 	}
+}
+
+// PublishRates implements Fleet.
+func (f *MemoryFleet) PublishRates(ctx context.Context, sample ReplicaSample) error {
+	if f == nil {
+		return errors.New("limits: fleet is nil")
+	}
+	if ctx == nil {
+		return context.Canceled
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if sample.Agent == "" {
+		return ErrNotHeld
+	}
+	f.mu.Lock()
+	if sample.Exp.IsZero() {
+		sample.Exp = f.now().Add(RateTTL)
+	}
+	if sample.Sites == nil {
+		sample.Sites = map[string]SiteLoad{}
+	}
+	f.rates[sample.Agent] = sample
+	f.mu.Unlock()
+	f.broadcast()
+	return nil
+}
+
+// FleetRates implements Fleet.
+func (f *MemoryFleet) FleetRates(ctx context.Context) (FleetRates, error) {
+	if f == nil {
+		return FleetRates{}, errors.New("limits: fleet is nil")
+	}
+	if ctx == nil {
+		return FleetRates{}, context.Canceled
+	}
+	if err := ctx.Err(); err != nil {
+		return FleetRates{}, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	now := f.now()
+	samples := make([]ReplicaSample, 0, len(f.rates))
+	for agent, sample := range f.rates {
+		if !sample.Live(now) {
+			delete(f.rates, agent)
+			continue
+		}
+		samples = append(samples, sample)
+	}
+	return SumRates(samples, now), nil
 }
 
 func (f *MemoryFleet) dropWatch(ch chan struct{}) {

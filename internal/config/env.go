@@ -15,6 +15,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"sort"
 	"strconv"
@@ -49,6 +50,10 @@ var envSetters = map[string]func(*Config, string) error{
 	"RTA_LIMITS_PER_HOST":                    setInt(func(c *Config) *int { return &c.Limits.PerHost }),
 	"RTA_LIMITS_PER_LINK":                    setInt(func(c *Config) *int { return &c.Limits.PerLink }),
 	"RTA_LIMITS_HOLDING_QUEUE":               setInt(func(c *Config) *int { return &c.Limits.HoldingQueue }),
+	"RTA_LIMITS_MAX_IN_BPS":                  setInt64(func(c *Config) *int64 { return &c.Limits.MaxInBps }),
+	"RTA_LIMITS_MAX_OUT_BPS":                 setInt64(func(c *Config) *int64 { return &c.Limits.MaxOutBps }),
+	"RTA_LIMITS_MAX_TOTAL_BPS":               setInt64(func(c *Config) *int64 { return &c.Limits.MaxTotalBps }),
+	"RTA_LIMITS_SITES":                       setSites,
 	"RTA_TIMEOUTS_BASE":                      setDuration(func(c *Config) *Duration { return &c.Timeouts.Base }),
 	"RTA_TIMEOUTS_SEC_PER_MIB":               setInt(func(c *Config) *int { return &c.Timeouts.SecPerMiB }),
 	"RTA_TIMEOUTS_MARKER_IDLE":               setDuration(func(c *Config) *Duration { return &c.Timeouts.MarkerIdle }),
@@ -158,6 +163,17 @@ func setInt(sel func(*Config) *int) func(*Config, string) error {
 	}
 }
 
+func setInt64(sel func(*Config) *int64) func(*Config, string) error {
+	return func(c *Config, v string) error {
+		n, err := parseInt64Value(v)
+		if err != nil {
+			return err
+		}
+		*sel(c) = n
+		return nil
+	}
+}
+
 func setDuration(sel func(*Config) *Duration) func(*Config, string) error {
 	return func(c *Config, v string) error {
 		d, err := parseDuration(v)
@@ -223,6 +239,21 @@ func splitComma(v string) ([]string, error) {
 	return out, nil
 }
 
+func setSites(c *Config, v string) error {
+	if strings.TrimSpace(v) == "" {
+		return errors.New(emptyOverrideText)
+	}
+	var sites map[string]SiteLimit
+	if err := json.Unmarshal([]byte(v), &sites); err != nil {
+		return errors.New("must be a JSON object of RSE throughput caps")
+	}
+	if sites == nil {
+		sites = map[string]SiteLimit{}
+	}
+	c.Limits.Sites = sites
+	return nil
+}
+
 func parseHosts(v string) (map[string]string, error) {
 	parts, err := splitComma(v)
 	if err != nil {
@@ -274,4 +305,19 @@ func parseIntValue(v string) (int, error) {
 		return 0, errors.New("integer overflows")
 	}
 	return int(n), nil
+}
+
+func parseInt64Value(v string) (int64, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0, errors.New("must not be empty")
+	}
+	if v[0] == '+' || (len(v) > 1 && v[0] == '0') {
+		return 0, errors.New("must be a base-10 integer without a leading zero")
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return 0, errors.New("must be an integer")
+	}
+	return n, nil
 }
