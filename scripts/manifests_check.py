@@ -132,19 +132,17 @@ def check_helm(documents, expect_tag, fail):
         fail.add("helm: nats.conf missing from the rendered ConfigMap")
         return ""
     for needle in (
-        '"system_account": "SYS"',
-        "$NATS_AUTH_RUCIO",
-        "$NATS_AUTH_RTA",
-        "$NATS_AUTH_ADMIN",
-        "$NATS_AUTH_SYS",
+        "$NATS_OPERATOR_JWT",
+        "$NATS_SYS_ACCOUNT",
+        "$NATS_SYS_ACCOUNT_JWT",
+        "$NATS_RTA_ACCOUNT",
+        "$NATS_RTA_ACCOUNT_JWT",
         "$NATS_JS_KEY",
-        "rta.v1.jobs.>",
-        "$KV.rta_cancel.>",
-        "$KV.rta_state.>",
-        "$KV.rta_limits.>",
-        "allow_responses",
+        '"resolver": "MEMORY"',
+        "resolver_preload",
         "chacha",
         "handshake_first",
+        '"verify": true',
     ):
         if needle not in conf:
             fail.add("helm: nats.conf missing %s" % needle)
@@ -178,12 +176,22 @@ def agent_config(documents, fail):
     nats = cfg.get("nats") or {}
     if "password" in nats:
         fail.add("kustomize: rta.yaml must not embed nats.password")
+    if "user" in nats:
+        fail.add("kustomize: rta.yaml must not embed nats.user")
+    if nats.get("creds_file") != "/etc/rta/nats-auth/user.creds":
+        fail.add("kustomize: nats.creds_file %s" % nats.get("creds_file"))
     servers = nats.get("servers") or []
     if not servers or not all(str(s).startswith("tls://") for s in servers):
         fail.add("kustomize: nats.servers must be tls:// URLs, got %s" % servers)
     tls = nats.get("tls") or {}
     if tls.get("enabled") is not True:
         fail.add("kustomize: nats.tls.enabled is not true")
+    if tls.get("ca_file") != "/etc/rta/nats-tls/ca.crt":
+        fail.add("kustomize: nats.tls.ca_file %s" % tls.get("ca_file"))
+    if tls.get("cert_file") != "/etc/rta/nats-tls/tls.crt":
+        fail.add("kustomize: nats.tls.cert_file %s" % tls.get("cert_file"))
+    if tls.get("key_file") != "/etc/rta/nats-tls/tls.key":
+        fail.add("kustomize: nats.tls.key_file %s" % tls.get("key_file"))
     agent = cfg.get("agent") or {}
     if agent.get("drain_timeout") != "10m":
         fail.add("kustomize: drain_timeout %s, want 10m" % agent.get("drain_timeout"))
@@ -236,6 +244,11 @@ def check_base(documents, fail):
     command = ((probe.get("exec") or {}).get("command") or [])
     if not any("liveness.sh" in part for part in command):
         fail.add("base: liveness probe does not run liveness.sh")
+    mounts = [m.get("mountPath") for m in ctr.get("volumeMounts") or []]
+    if "/etc/rta/nats-auth" not in mounts or "/etc/rta/nats-tls" not in mounts:
+        fail.add("base: NATS creds or TLS mounts missing")
+    if "RTA_NATS_PASSWORD" in envs or "RTA_NATS_USER" in envs:
+        fail.add("base: password auth env is still set")
     if by_kind(documents, "Service"):
         fail.add("base: Service is only in the metrics overlay")
     if by_kind(documents, "ServiceMonitor"):
@@ -322,8 +335,9 @@ def check_metrics(documents, fail):
         fail.add("metrics: RTA_METRICS_ENABLED %s" % envs.get("RTA_METRICS_ENABLED"))
     if envs.get("RTA_METRICS_LISTEN") != "0.0.0.0:9464":
         fail.add("metrics: RTA_METRICS_LISTEN %s" % envs.get("RTA_METRICS_LISTEN"))
-    if "RTA_NATS_PASSWORD" not in envs:
-        fail.add("metrics: patch dropped RTA_NATS_PASSWORD")
+    mounts = [m.get("mountPath") for m in ctr.get("volumeMounts") or []]
+    if "/etc/rta/nats-auth" not in mounts or "/etc/rta/nats-tls" not in mounts:
+        fail.add("metrics: patch dropped NATS credential mounts")
     services = by_kind(documents, "Service", "rta-metrics")
     if len(services) != 1:
         fail.add("metrics: Service rta-metrics missing")
@@ -343,9 +357,12 @@ def check_admin(documents, base_image, fail):
     image = ctr.get("image")
     if image != base_image:
         fail.add("admin: image %s does not match the Deployment %s" % (image, base_image))
+    mounts = [m.get("mountPath") for m in ctr.get("volumeMounts") or []]
+    if "/etc/rta/nats-auth" not in mounts or "/etc/rta/nats-tls" not in mounts:
+        fail.add("admin: NATS creds or TLS mounts missing")
     envs = env_map(ctr)
-    if envs.get("RTA_NATS_USER") != "admin":
-        fail.add("admin: RTA_NATS_USER %s" % envs.get("RTA_NATS_USER"))
+    if "RTA_NATS_USER" in envs or "RTA_NATS_PASSWORD" in envs:
+        fail.add("admin: password auth env is still set")
 
 
 def rewrite_conf(conf, cert_dir):

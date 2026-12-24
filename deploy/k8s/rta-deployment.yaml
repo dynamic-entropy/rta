@@ -68,17 +68,15 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
-            - name: RTA_NATS_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: rta-nats
-                  key: password
           volumeMounts:
             - name: config
               mountPath: /etc/rta
               readOnly: true
             - name: nats-tls
               mountPath: /etc/rta/nats-tls
+              readOnly: true
+            - name: nats-auth
+              mountPath: /etc/rta/nats-auth
               readOnly: true
             - name: grid-ca
               mountPath: /etc/grid-security/certificates
@@ -122,11 +120,26 @@ spec:
               - key: liveness.sh
                 path: liveness.sh
         - name: nats-tls
+          projected:
+            sources:
+              - secret:
+                  name: nats-ca
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - secret:
+                  name: rta-nats
+                  items:
+                    - key: tls.crt
+                      path: tls.crt
+                    - key: tls.key
+                      path: tls.key
+        - name: nats-auth
           secret:
-            secretName: nats-ca
+            secretName: rta-nats
             items:
-              - key: ca.crt
-                path: ca.crt
+              - key: user.creds
+                path: user.creds
         - name: grid-ca
           configMap:
             name: rta-grid-ca

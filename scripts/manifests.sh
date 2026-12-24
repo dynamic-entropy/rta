@@ -63,13 +63,9 @@ python3 scripts/manifests_check.py \
   --nats-conf "$tmp/nats.conf" \
   --expect-nats-tag "$NATS_TAG"
 
-# Placeholders are enough for the parser. Production stores bcrypt hashes
-# and a random JetStream key in the nats-auth secret.
-export NATS_JS_KEY=ci-jetstream-key
-export NATS_AUTH_RUCIO=ci-rucio
-export NATS_AUTH_RTA=ci-rta
-export NATS_AUTH_ADMIN=ci-admin
-export NATS_AUTH_SYS=ci-sys
+# Throwaway operator JWTs so nats-server -t can parse operator mode.
+# Production stores the real JWTs and a random JetStream key in nats-auth.
+eval "$(go run scripts/nats_ci_jwts.go)"
 # The chart leaves server_name for the pod to fill in.
 export SERVER_NAME=nats-0
 "$NATS_SERVER" -t -c "$tmp/nats.conf"
@@ -96,9 +92,8 @@ schema='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/
   -schema-location "$schema" \
   deploy/k8s/rta-admin-job.yaml
 
-RTA_NATS_PASSWORD=dummy ./bin/rta config check --config deploy/k8s/rta.yaml
-RTA_NATS_PASSWORD=dummy \
-  RTA_METRICS_ENABLED=true \
+./bin/rta config check --config deploy/k8s/rta.yaml
+RTA_METRICS_ENABLED=true \
   RTA_METRICS_LISTEN=0.0.0.0:9464 \
   ./bin/rta config check --config deploy/k8s/rta.yaml
 

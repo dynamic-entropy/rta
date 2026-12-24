@@ -13,7 +13,7 @@
 # password and token are kept exactly as written. Other scalars are
 # trimmed. This file is a development example: NATS is plaintext and
 # the password is the published dev login from deploy/dev/nats.conf.
-# Production sets nats.tls.enabled and injects the password or a creds
+# Production sets nats.tls.enabled, a client certificate, and a creds
 # file through the environment.
 
 # RTA_CONFIG is the path of this file when --config is not passed.

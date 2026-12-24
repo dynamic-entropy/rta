@@ -19,7 +19,8 @@ pod name.
 
 `rucio`, `rta`, and `admin` are users of the JetStream account `RTA`.
 `sys` is the system account and cannot read or write streams. The
-lists are in `deploy/k8s/nats-values.yaml`.
+subject lists are in `deploy/k8s/README.md` and are issued into each
+user JWT. Clients connect with mTLS and a `.creds` file.
 
 | User | Use |
 | --- | --- |
@@ -43,7 +44,7 @@ minutes, work-queue retention; lane consumers `rta-high`, `rta-normal`,
 `RTA_RESULTS` max age 7 days; KV `rta_cancel`, `rta_state`, and `rta_limits`.
 
 Edit `--vo` in `deploy/k8s/rta-admin-job.yaml` first. Repeat the flag
-for every VO. The Job connects as `admin`.
+for every VO. The Job connects with the `admin` `.creds` file.
 
 ```bash
 kubectl apply -f deploy/k8s/rta-admin-job.yaml
@@ -61,9 +62,10 @@ From a workstation, port-forward and override the in-cluster URL:
 ```bash
 kubectl -n rta port-forward svc/nats 4222:4222
 RTA_NATS_SERVERS=tls://127.0.0.1:4222 \
-RTA_NATS_USER=admin \
-RTA_NATS_PASSWORD='<admin plaintext>' \
+RTA_NATS_CREDS_FILE=./admin.creds \
 RTA_NATS_TLS_CA_FILE=./ca.crt \
+RTA_NATS_TLS_CERT_FILE=./admin-client.crt \
+RTA_NATS_TLS_KEY_FILE=./admin-client.key \
   rta admin init --config deploy/k8s/rta.yaml --vo atlas
 ```
 
@@ -243,37 +245,36 @@ messages per second (5 × 2000 / 30 s).
 
 ## Rotate credentials
 
-Server passwords are bcrypt hashes in `nats-auth`. Client passwords
-are the plaintext in `rta-nats`, `rta-nats-admin`, and the nats-box
-values. Rotate one user at a time.
+User identity is the JWT and NKey seed in each `.creds` file.
+`nats-auth` holds the operator JWT and the account JWTs. Rotate one
+user at a time.
 
-1. `nats server passwd` for a new hash. Keep the old hash until the
-   new one is loaded.
-2. NATS has one password per user. Overlap by adding a temporary user
-   (`rta-next`) with the same permissions, point a canary agent at it
-   with `RTA_NATS_USER` and `RTA_NATS_PASSWORD`, then on success
-   replace the original hash and roll the rest. Removing the temporary
-   user is the last edit.
-3. Apply the server secret, then reload. The chart runs a config
-   reloader; a Secret change is picked up when the mounted env and
-   config change. If the pods do not reload, restart the StatefulSet
-   with `kubectl -n rta rollout restart statefulset/nats`.
-   Restarting one NATS pod is a quorum event. Wait until
-   `server report jetstream` shows 3 peers and a leader before
-   restarting the next.
-4. Roll the agents after their secret is updated. An open connection
-   keeps the old login until it reconnects. A rejected reconnect
-   crashes the process, which is noisy but does not purge the queue.
+1. `nsc add user` for a replacement (`rta-next`) with the same
+   subject list, then `nsc generate creds`. Point a canary agent at
+   the new file with `RTA_NATS_CREDS_FILE`.
+2. On success, issue a new `.creds` for the original user name, or
+   keep the replacement and retire the old JWT by expiry or
+   revocation. MEMORY resolver preload does not store user JWTs;
+   revoking a user needs an updated account JWT in `nats-auth` and a
+   reload.
+3. Apply the client secret, then roll the pods that mount it. An open
+   connection keeps the old login until it reconnects. A rejected
+   reconnect crashes the process, which is noisy but does not purge
+   the queue.
+4. If the operator JWT or an account JWT changes, update `nats-auth`
+   and let the chart reloader restart NATS. Restarting one NATS pod
+   is a quorum event. Wait until `server report jetstream` shows 3
+   peers and a leader before restarting the next.
 
-Route password: change `config.cluster.routeURLs.password` in the
-untracked values file and `helm upgrade`. Routes reconnect. Same
-rule: one pod at a time if the upgrade rolls the StatefulSet, and
-confirm the meta leader between pods.
+Cluster routes use the `nats-cluster-tls` certificates. Rotate those
+the same way as the client-port certificate below.
 
 ### TLS certificates
 
-Client and cluster certificates are the `nats-client-tls` and
-`nats-cluster-tls` secrets. The CA is `nats-ca`.
+Server certificates are the `nats-client-tls` and `nats-cluster-tls`
+secrets. Application client certificates live in `rta-nats`,
+`rta-nats-admin`, `nats-box-sys`, and `rucio-nats`. The CA is
+`nats-ca`. NATS requires those client certificates.
 
 Server certificate, same CA: replace the secret and let the reloader
 send SIGHUP to `nats-server`. Clients that already trust the CA
@@ -310,7 +311,8 @@ ConfigMap needs a rollout.
 | --- | --- | --- |
 | Pod `CrashLoopBackOff`, log `http.ca_path` | Grid directory missing or not hashed | Fix `rta-grid-ca`, then the next start loads it. SIGHUP cannot fix a process that already exited |
 | `liveness file missing` or `liveness age` | Supervisor loop has not rewritten the file. During startup, NATS is down or the consumers do not exist. After start, the loop is stuck | `kubectl logs`. `msg=fetch` is a NATS or permission error. Create the layout with `admin init` if the consumers are missing |
-| `Permissions Violation` | The user is outside its subject list | Agents must be `rta`. Init must be `admin`. A purge needs `admin` |
+| `Permissions Violation` | The user is outside its subject list | Agents must present the `rta` `.creds` file. Init must present `admin`. A purge needs `admin` |
+| TLS handshake failure | Client certificate missing or not signed by `nats-ca` | Check the `rta-nats` or `rta-nats-admin` cert and key, and that NATS has `verify: true` |
 | `server report` has no leader, or fewer than 3 peers | Quorum lost, or route TLS is rejected | Do not delete PVCs. Check route certificate SANs and key usage. Restore the downed pod |
 | `msg="lease lost"` and `rta_lease_lost_total` climbing | Heartbeats are not sticking. Ack wait is 120s; the agent fences 30s before that | Look for a stuck process, a clock jump, or NATS refusing the ack. Another agent will receive the job |
 | `rta_queue_pending` high, `rta_transfers_active` low | Agents are not pulling, or every slot is busy | `consumer info` `num_pending` versus `num_ack_pending`. Pending with idle agents is a connect or permission failure. Ack pending with a dead pod clears after 120s |
