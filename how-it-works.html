@@ -6,7 +6,8 @@
   <title>An HTTPS transfer · rta</title>
   <meta name="description" content="The worker sends a WebDAV COPY to one storage endpoint. That active endpoint connects to its peer. Switching modes changes who opens the connection and which token belongs in each header.">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css?v=cab4b504de">
+  <link rel="stylesheet" href="style.css?v=eb12f75ff2">
+  <script defer src="navigation.js"></script>
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -15,13 +16,29 @@
       <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
       <nav aria-label="Documentation">
         <a href="index.html">Overview</a>
-        <a href="architecture.html">Architecture</a>
-        <a href="how-it-works.html" aria-current="page">Transfer flow</a>
-        <a href="recovery.html">Recovery</a>
-        <a href="operations.html">Operations</a>
-        <a href="performance.html">Performance</a>
-        <a href="scalability.html">Scalability</a>
-        <a href="getting-started.html">Get started</a>
+        <details name="sections" class="current">
+          <summary>Design</summary>
+          <div class="links">
+            <a href="architecture.html">Architecture</a>
+            <a href="how-it-works.html" aria-current="page">Transfer flow</a>
+            <a href="recovery.html">Recovery</a>
+          </div>
+        </details>
+        <details name="sections">
+          <summary>Guides</summary>
+          <div class="links">
+            <a href="getting-started.html">Get started</a>
+            <a href="operations.html">Operations</a>
+          </div>
+        </details>
+        <details name="sections">
+          <summary>Benchmarks</summary>
+          <div class="links">
+            <a href="performance.html">Storage validation</a>
+            <a href="scalability.html">Single worker</a>
+            <a href="replicas.html">Multiple replicas</a>
+          </div>
+        </details>
       </nav>
       <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
     </div>
