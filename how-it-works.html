@@ -6,7 +6,7 @@
   <title>An HTTPS transfer · rta</title>
   <meta name="description" content="The worker sends a WebDAV COPY to one storage endpoint. That active endpoint connects to its peer. Switching modes changes who opens the connection and which token belongs in each header.">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=cab4b504de">
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -50,7 +50,7 @@
 <input type="radio" name="mode" id="push"><label for="push">Push</label>
 <div class="pull">
 <figure>
-  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="pull.svg" alt="B opens a GET against A and reads the response body."></div>
+  <a class="diagram" href="pull.svg"><img src="pull.svg" alt="B opens a GET against A and reads the response body."></a>
   <figcaption>B opens a GET against A and reads the response body. <a href="pull.svg">Open diagram ↗</a></figcaption>
 </figure>
 <p>Selected request headers for a COPY sent to site B. The active endpoint uses the second bearer for its request to site A.</p>
@@ -63,7 +63,7 @@ Credential: none
 X-No-Delegate: true</code></pre>
 </div><div class="push">
 <figure>
-  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="push.svg" alt="A opens a PUT against B and sends the file in the request body."></div>
+  <a class="diagram" href="push.svg"><img src="push.svg" alt="A opens a PUT against B and sends the file in the request body."></a>
   <figcaption>A opens a PUT against B and sends the file in the request body. <a href="push.svg">Open diagram ↗</a></figcaption>
 </figure>
 <p>Selected request headers for a COPY sent to site A. The active endpoint uses the second bearer for its request to site B.</p>

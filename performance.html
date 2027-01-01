@@ -6,7 +6,7 @@
   <title>Performance and validation · rta</title>
   <meta name="description" content="On 24 December 2026, one rta worker completed two rounds of Rucio replication across XRootD and dCache. All 308 valid copies matched their source Adler-32 checksums. Four deliberately missing sources exercised the failure path.">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=cab4b504de">
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -52,7 +52,7 @@
 <h2>Mixed testbed</h2>
 <p>The testbed used six AlmaLinux 9.9 virtual machines. One ran the control services. Five provided storage behind three Rucio storage elements. The dCache manager and WebDAV door shared a machine with the largest of the three pools.</p>
 <figure>
-  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="testbed.svg" alt="Blue arrows show control traffic. Green arrows show the tested routes between storage systems. Rates are per-host egress limits during the shaped phase."></div>
+  <a class="diagram" href="testbed.svg"><img src="testbed.svg" alt="Blue arrows show control traffic. Green arrows show the tested routes between storage systems. Rates are per-host egress limits during the shaped phase."></a>
   <figcaption>Blue arrows show control traffic. Green arrows show the tested routes between storage systems. Rates are per-host egress limits during the shaped phase. <a href="testbed.svg">Open diagram ↗</a></figcaption>
 </figure>
 <p>Rucio submitted replication rules round-robin across all six directions. The harness weighted XRootD A, XRootD B and dCache 1:2:4 by their combined vCPU counts. All successful copies used pull mode and completed on the first attempt.</p>

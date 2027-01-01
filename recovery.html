@@ -6,7 +6,7 @@
   <title>Recovery and cancellation · rta</title>
   <meta name="description" content="A worker may disappear during COPY, after publishing a result, or before its final acknowledgement. JetStream can deliver the job again. The new worker checks the transfer record before touching storage.">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=cab4b504de">
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -45,7 +45,7 @@
 <section id="claim">
 <h2>Deciding who owns a job</h2>
 <figure>
-  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="claim.svg" alt="The supervisor checks the owner and attempt after acquiring a permit. CAS means compare and swap against the revision it read."></div>
+  <a class="diagram" href="claim.svg"><img src="claim.svg" alt="The supervisor checks the owner and attempt after acquiring a permit. CAS means compare and swap against the revision it read."></a>
   <figcaption>The supervisor checks the owner and attempt after acquiring a permit. CAS means compare and swap against the revision it read. <a href="claim.svg">Open diagram ↗</a></figcaption>
 </figure>
 <p>A missing key, stale owner or terminal record from a different attempt allows a new claim. If two workers race to claim an expired record, only one can write the expected revision. The other rereads the key. A terminal record for this attempt lets the worker acknowledge the delivery without repeating the copy or publishing a second result.</p>

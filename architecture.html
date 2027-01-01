@@ -6,7 +6,7 @@
   <title>Architecture · rta</title>
   <meta name="description" content="One process runs a supervisor, an executor and shared clients. Replicas compete for deliveries on the same three consumers. JetStream stores the work and ownership records that survive a worker restart.">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=cab4b504de">
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -47,7 +47,7 @@
 <p>See the <a href="transfer.svg">system map</a> for the boundaries between Rucio, NATS, rta and storage.</p>
 <p><code>rta run</code> opens the broker against an existing layout. It creates one HTTP client, a TPC engine, a token client and an executor, then passes the executor and broker to the supervisor. The HTTP client maintains connection pools per endpoint.</p>
 <figure>
-  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="worker.svg" alt="A single delivery moves down the left column. The right column shows the dependency at each step."></div>
+  <a class="diagram" href="worker.svg"><img src="worker.svg" alt="A single delivery moves down the left column. The right column shows the dependency at each step."></a>
   <figcaption>A single delivery moves down the left column. The right column shows the dependency at each step. <a href="worker.svg">Open diagram ↗</a></figcaption>
 </figure>
 <p>The fetch loop chooses a lane using cached pending counts. Each job gets a goroutine and a cancellable context. One heartbeat loop covers both waiting and running jobs. A separate watcher handles cancellation across all jobs.</p>

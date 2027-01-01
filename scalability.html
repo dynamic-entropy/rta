@@ -6,7 +6,7 @@
   <title>Scalability benchmarks · rta</title>
   <meta name="description" content="CPU, memory, pickup latency and result throughput for one rta worker with 100 to 20,000 simulated transfers.">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=cab4b504de">
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -27,6 +27,7 @@
     </div>
   </header>
   <main class="wrap" id="content">
+    <div class="studies" role="group" aria-label="Simulated benchmarks"><a href="scalability.html" aria-current="page">Single worker</a><a href="replicas.html">Multiple replicas</a></div>
     <div class="intro">
       <div class="tag">Simulated storage &nbsp; / &nbsp; Single worker</div>
       <h1>Scalability benchmarks</h1>
@@ -41,7 +42,7 @@
 <figure>
 <h2>Worker CPU · cores</h2>
 <div class="legend"><span>Median</span><span>Maximum</span></div>
-<svg viewBox="0 0 450 246" role="img" aria-label="Worker CPU · cores in cores by concurrent transfers. Exact values follow in the data table.">
+<svg viewBox="-18 -4 482 258" role="img" aria-label="Worker CPU in cores by concurrent transfers. Exact values follow in the data table.">
 <path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0.0</text>
 <path d="M60 156.0H440" stroke="#d4dfef"/><text x="52" y="161.0" text-anchor="end">0.1</text>
 <path d="M60 122.0H440" stroke="#d4dfef"/><text x="52" y="127.0" text-anchor="end">0.2</text>
@@ -73,7 +74,7 @@
 <figure>
 <h2>Worker memory · MiB</h2>
 <div class="legend"><span>Median RSS</span><span>Median Go heap</span></div>
-<svg viewBox="0 0 450 246" role="img" aria-label="Worker memory · MiB in MiB by concurrent transfers. Exact values follow in the data table.">
+<svg viewBox="-18 -4 482 258" role="img" aria-label="Worker memory in MiB by concurrent transfers. Exact values follow in the data table.">
 <path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0</text>
 <path d="M60 156.0H440" stroke="#d4dfef"/><text x="52" y="161.0" text-anchor="end">400</text>
 <path d="M60 122.0H440" stroke="#d4dfef"/><text x="52" y="127.0" text-anchor="end">800</text>
@@ -105,7 +106,7 @@
 <figure>
 <h2>Pickup latency · seconds</h2>
 <div class="legend"><span>p50</span><span>p99</span></div>
-<svg viewBox="0 0 450 246" role="img" aria-label="Pickup latency · seconds in seconds by concurrent transfers. Exact values follow in the data table.">
+<svg viewBox="-18 -4 482 258" role="img" aria-label="Pickup latency in seconds by concurrent transfers. Exact values follow in the data table.">
 <path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0</text>
 <path d="M60 147.5H440" stroke="#d4dfef"/><text x="52" y="152.5" text-anchor="end">4</text>
 <path d="M60 105.0H440" stroke="#d4dfef"/><text x="52" y="110.0" text-anchor="end">8</text>
@@ -136,7 +137,7 @@
 <figure>
 <h2>Result throughput · results/s</h2>
 <div class="legend"><span>Batch drain rate</span></div>
-<svg viewBox="0 0 450 246" role="img" aria-label="Result throughput · results/s in results per second by concurrent transfers. Exact values follow in the data table.">
+<svg viewBox="-18 -4 482 258" role="img" aria-label="Result throughput in results per second by concurrent transfers. Exact values follow in the data table.">
 <path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0</text>
 <path d="M60 147.5H440" stroke="#d4dfef"/><text x="52" y="152.5" text-anchor="end">3,000</text>
 <path d="M60 105.0H440" stroke="#d4dfef"/><text x="52" y="110.0" text-anchor="end">6,000</text>
@@ -168,7 +169,7 @@
       <p>In a separate 153-second soak at 20,000 active transfers, RSS increased by 89.8 MiB between the first and last minute. File descriptors stayed at 20,010 and goroutines at 80,021. The harness stopped at its configured ceiling, so the worker’s saturation point remains unknown.</p>
       <p>The default remains 2,000 active transfers per replica. Repeat the test on your target hardware before changing that limit.</p>
       <div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/README.md">Run the harness</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/results/results.json">Recorded samples</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/REPORT.md#soak">Soak results</a></div>
-      <a class="next" href="getting-started.html">Next &nbsp; / &nbsp; Get started →</a>
+      <a class="next" href="replicas.html">Next &nbsp; / &nbsp; Multiple replicas →</a>
     </article>
   </main>
   <footer class="wrap">Single-worker study · Simulated storage · 23 December 2026</footer>

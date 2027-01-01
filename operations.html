@@ -6,7 +6,7 @@
   <title>Operating a fleet · rta</title>
   <meta name="description" content="Start with the queue, then check admission and storage. A rising backlog can mean all slots are busy, a site is saturated, or workers are waiting for responses after the file has arrived.">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=cab4b504de">
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -77,6 +77,7 @@ sum by (state, error_class) (rate(rta_transfers_finished_total[5m]))</code></pre
 </section>
 <section id="scale">
 <h2>Scaling evidence</h2>
+<p>See <a href="replicas.html#scale-up">multi-replica benchmarks</a> for measured scale-up, drain and shared limit behavior.</p>
 <p>The optional KEDA overlay reads each lane’s pending plus unacknowledged deliveries from JetStream. It uses a threshold of 2,000 per trigger, polls every 15 seconds and allows two to five replicas. Keep the consumer’s <code>max_ack_pending</code> consistent with fleet capacity. Five replicas at 2,000 slots reach the default 10,000 outstanding deliveries if one lane takes all slots.</p>
 <p>The <a href="scalability.html">simulated scalability benchmarks</a> show CPU, memory, pickup latency and result throughput. The repository’s single-worker study used four CPUs, simulated storage, five-second markers and <code>strict_copy</code>. It raised the concurrency ceiling and measured the following points.</p>
 <table><thead><tr><th>Concurrent copies</th><th>Worker RSS</th><th>Pickup p99</th></tr></thead>

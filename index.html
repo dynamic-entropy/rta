@@ -6,7 +6,7 @@
   <title>Rucio Transfer Agent · rta</title>
   <meta name="description" content="rta is a Go worker for token-authenticated, disk-to-disk transfers. Rucio selects the replicas and supplies credentials. The worker directs an HTTPS third-party copy (TPC) and reports the outcome through NATS JetStream. Only the storage endpoints handle file bytes.">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=cab4b504de">
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -33,7 +33,7 @@
       <p>rta is a Go worker for token-authenticated, disk-to-disk transfers. Rucio selects the replicas and supplies credentials. The worker directs an HTTPS third-party copy (TPC) and reports the outcome through NATS JetStream. Only the storage endpoints handle file bytes.</p>
     </div>
     <figure>
-  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="transfer.svg" alt="System map for a pull. Blue arrows show job, result and COPY traffic. Dashed arrows show token requests and replies. Green shows the file path."></div>
+  <a class="diagram" href="transfer.svg"><img src="transfer.svg" alt="System map for a pull. Blue arrows show job, result and COPY traffic. Dashed arrows show token requests and replies. Green shows the file path."></a>
   <figcaption>System map for a pull. Blue arrows show job, result and COPY traffic. Dashed arrows show token requests and replies. Green shows the file path. <a href="transfer.svg">Open diagram ↗</a></figcaption>
 </figure>
     <div class="layout">
@@ -70,7 +70,7 @@
 <li><a href="recovery.html">Recovery</a> traces a duplicate delivery, a lost lease and cancellation during COPY.</li>
 <li><a href="operations.html">Operations</a> explains how to distinguish a busy site from a worker backlog.</li>
 <li><a href="performance.html">Performance and validation</a> shows measured XRootD and dCache results across six transfer routes.</li>
-<li><a href="scalability.html">Scalability benchmarks</a> track one worker from 100 to 20,000 concurrent simulated transfers.</li>
+<li><a href="scalability.html">Scalability benchmarks</a> track up to 20,000 simulated transfers. <a href="replicas.html">Compare one to four replicas</a> at a fixed workload.</li>
 </ul>
 </section>
 

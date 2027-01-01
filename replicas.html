@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multi-replica benchmarks · rta</title>
+  <meta name="description" content="Throughput and pickup latency with one to four rta workers, plus scale-up, drain and shared limit tests.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css?v=cab4b504de">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="how-it-works.html">Transfer flow</a>
+        <a href="recovery.html">Recovery</a>
+        <a href="operations.html">Operations</a>
+        <a href="performance.html">Performance</a>
+        <a href="scalability.html" aria-current="true">Scalability</a>
+        <a href="getting-started.html">Get started</a>
+      </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <div class="studies" role="group" aria-label="Simulated benchmarks"><a href="scalability.html">Single worker</a><a href="replicas.html" aria-current="page">Multiple replicas</a></div>
+    <div class="intro">
+      <div class="tag">Simulated storage &nbsp; / &nbsp; Replica comparison</div>
+      <h1>Scaling across replicas</h1>
+      <p>Two replicas delivered the highest median throughput at 5,828 results per second. Pickup p50 continued to fall through four replicas. All workers shared one host with JetStream and simulated storage.</p>
+    </div>
+    <div class="refs bench-links">
+      <a href="#method">Fixed workload · 16 trials</a>
+      <a href="#scale-up">SCALE.md · Scale-up and drain</a>
+      <a href="replica-trials.csv" download>Trial data ↓ CSV</a>
+    </div>
+    <div class="bench-grid">
+<figure>
+<h2>Batch throughput · results/s</h2>
+<div class="legend"><span>Median rate</span></div>
+<svg viewBox="-18 -4 482 258" role="img" aria-label="Batch throughput in results per second by replica count. Exact values follow in the data table.">
+<path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0</text>
+<path d="M60 147.5H440" stroke="#d4dfef"/><text x="52" y="152.5" text-anchor="end">1,500</text>
+<path d="M60 105.0H440" stroke="#d4dfef"/><text x="52" y="110.0" text-anchor="end">3,000</text>
+<path d="M60 62.5H440" stroke="#d4dfef"/><text x="52" y="67.5" text-anchor="end">4,500</text>
+<path d="M60 20.0H440" stroke="#d4dfef"/><text x="52" y="25.0" text-anchor="end">6,000</text>
+<text x="107" y="211">1</text>
+<rect x="89" y="50.3875" width="36" height="139.6125" fill="#2857d8"><title>Workers: 1 · Median rate · 4927.5 results per second</title></rect>
+<text x="202" y="211">2</text>
+<rect x="184" y="24.8677" width="36" height="165.1323" fill="#2857d8"><title>Workers: 2 · Median rate · 5828.2 results per second</title></rect>
+<text x="297" y="211">3</text>
+<rect x="279" y="35.3255" width="36" height="154.6745" fill="#2857d8"><title>Workers: 3 · Median rate · 5459.1 results per second</title></rect>
+<text x="392" y="211">4</text>
+<rect x="374" y="44.8625" width="36" height="145.1375" fill="#2857d8"><title>Workers: 4 · Median rate · 5122.5 results per second</title></rect>
+<text x="250" y="239">Worker replicas</text></svg>
+<figcaption>Median throughput rose 18% from one worker to two. The two-worker trials ranged from 5,442 to 5,990 results/s. The three-worker range overlapped at 5,280 to 5,628 results/s.
+<details><summary>View data in results per second</summary>
+<table><thead><tr><th>Replicas</th><th>Median rate</th></tr></thead>
+<tbody><tr><th scope="row">1</th><td>4927.5</td></tr><tr><th scope="row">2</th><td>5828.2</td></tr><tr><th scope="row">3</th><td>5459.1</td></tr><tr><th scope="row">4</th><td>5122.5</td></tr></tbody></table>
+</details></figcaption>
+</figure>
+<figure>
+<h2>Pickup latency · ms</h2>
+<div class="legend"><span>p50</span><span>p99</span></div>
+<svg viewBox="-18 -4 482 258" role="img" aria-label="Pickup latency in milliseconds by replica count. Exact values follow in the data table.">
+<path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0</text>
+<path d="M60 161.66666666666666H440" stroke="#d4dfef"/><text x="52" y="166.66666666666666" text-anchor="end">100</text>
+<path d="M60 133.33333333333334H440" stroke="#d4dfef"/><text x="52" y="138.33333333333334" text-anchor="end">200</text>
+<path d="M60 105.0H440" stroke="#d4dfef"/><text x="52" y="110.0" text-anchor="end">300</text>
+<path d="M60 76.66666666666667H440" stroke="#d4dfef"/><text x="52" y="81.66666666666667" text-anchor="end">400</text>
+<path d="M60 48.33333333333334H440" stroke="#d4dfef"/><text x="52" y="53.33333333333334" text-anchor="end">500</text>
+<path d="M60 20.0H440" stroke="#d4dfef"/><text x="52" y="25.0" text-anchor="end">600</text>
+<text x="107" y="211">1</text>
+<rect x="85" y="111.8567" width="21" height="78.1433" fill="#2857d8"><title>Workers: 1 · p50 · 275.8 milliseconds</title></rect>
+<rect x="108" y="49.6083" width="21" height="140.3917" fill="#07816e"><title>Workers: 1 · p99 · 495.5 milliseconds</title></rect>
+<text x="202" y="211">2</text>
+<rect x="180" y="116.7017" width="21" height="73.2983" fill="#2857d8"><title>Workers: 2 · p50 · 258.7 milliseconds</title></rect>
+<rect x="203" y="49.6933" width="21" height="140.3067" fill="#07816e"><title>Workers: 2 · p99 · 495.2 milliseconds</title></rect>
+<text x="297" y="211">3</text>
+<rect x="275" y="132.4267" width="21" height="57.5733" fill="#2857d8"><title>Workers: 3 · p50 · 203.2 milliseconds</title></rect>
+<rect x="298" y="50.0050" width="21" height="139.9950" fill="#07816e"><title>Workers: 3 · p99 · 494.1 milliseconds</title></rect>
+<text x="392" y="211">4</text>
+<rect x="370" y="141.7200" width="21" height="48.2800" fill="#2857d8"><title>Workers: 4 · p50 · 170.4 milliseconds</title></rect>
+<rect x="393" y="50.2033" width="21" height="139.7967" fill="#07816e"><title>Workers: 4 · p99 · 493.4 milliseconds</title></rect>
+<text x="250" y="239">Worker replicas</text></svg>
+<figcaption>The median p50 fell from 275.8 to 170.4 ms. All four p99 estimates lie in the same 100–500 ms histogram bucket. Their small differences have limited precision.
+<details><summary>View data in milliseconds</summary>
+<table><thead><tr><th>Replicas</th><th>p50</th><th>p99</th></tr></thead>
+<tbody><tr><th scope="row">1</th><td>275.8</td><td>495.5</td></tr><tr><th scope="row">2</th><td>258.7</td><td>495.2</td></tr><tr><th scope="row">3</th><td>203.2</td><td>494.1</td></tr><tr><th scope="row">4</th><td>170.4</td><td>493.4</td></tr></tbody></table>
+</details></figcaption>
+</figure>
+    </div>
+    <article class="bench-notes">
+      <section id="method">
+        <h2>Comparing one to four workers</h2>
+        <p>The original study measured scale-up time, drain and shared limits. This separate experiment varied replica count while keeping the batch at 2,000 normal-lane jobs. Each worker had 200 active slots. Four trials per configuration used a balanced order so each replica count ran once in each position. All 32,000 jobs returned DONE, with no duplicate results observed.</p>
+        <p>Each bar shows the median of four trial measurements. Throughput divides the job count by elapsed time from the start of publication to receipt of the final result. Pickup measures the delay from job creation to fetch, estimated from the combined workers’ queue-wait histogram. The two latency bars summarize the per-trial percentiles.</p>
+        <p>The harness started fresh workers for each trial and waited one second before publishing. The TLS storage simulator returned one progress marker followed by success. Batches lasted 0.33–0.44 seconds. These short trials measure a burst on a shared machine. They cannot establish an optimal production replica count.</p>
+        <details><summary>Reproduce the comparison</summary>
+          <p>Use a disposable checkout of rta <code>f0bc61a</code> and the <a href="replica-study.patch.txt" download>benchmark patch</a>. It replaces the harness’s scale scenarios with the 16-trial comparison. The worker code is unchanged. The run used Go 1.27.5 on Linux ARM64 with four available CPUs, three local JetStream processes and one storage simulator.</p>
+          <pre><code>git apply replica-study.patch.txt
+go run ./test/load scale --jobs 2000 --per-active 200 &gt; trials.csv</code></pre>
+          <p>The CSV stores seconds. The chart converts pickup values to milliseconds. The single-worker concurrency study times only the result drain after storage release, so its rates use a different clock.</p>
+        </details>
+      </section>
+      <section id="scale-up">
+        <div class="tag">Recorded study &nbsp; / &nbsp; SCALE.md</div>
+        <h2>Adding a second worker under load</h2>
+        <p>The original Linux AMD64 study held 400 simulated transfers open. The first worker filled its 200 slots, leaving 200 jobs pending. From the start of the second worker’s launch, it took 204 ms to observe its first active job and 205 ms to see all 400 slots occupied. The two workers each held 200 transfers.</p>
+        <p>Across the batch, pickup p50 was 270 ms and p99 was 495 ms. Those percentiles describe individual jobs across both workers. The study recorded a single scale-up event and did not measure throughput separately at each worker count.</p>
+        <h3>What happened on SIGTERM</h3>
+        <p>Both scenarios began with 200 active transfers per worker. In the first, the simulator released the transfers immediately. In the second, it held them through the 15-second drain deadline. Both finished 400/400 with zero failures, lost results or duplicates.</p>
+        <table><thead><tr><th>Drain</th><th>Exit time</th><th>Handed off</th><th>Results/s</th></tr></thead><tbody>
+<tr><td>Finish</td><td>0.049 s</td><td>0</td><td>8,126.6</td></tr>
+<tr><td>Deadline</td><td>15.016 s</td><td>200</td><td>7.7</td></tr>
+</tbody></table>
+        <p>Exit time measures the departing process. The rate covers the entire batch from SIGTERM through completion, including any wait for handoff. The test signaled local processes directly. It did not exercise Kubernetes or KEDA.</p>
+      </section>
+      <section id="caps">
+        <h2>Shared limits with two replicas</h2>
+        <p>With a shared link limit of 50, one worker held 49 transfers and the other held one. The fleet reached 50 in 226 ms. Pickup p50 was 212 ms and p99 was 494 ms. After release the batch drained at 495.2 results/s.</p>
+        <p>The larger tests below used the revised fleet limiter, two workers and twice as many jobs as the cap. Storage held the workload for 40 seconds to exercise a heartbeat. Pickup percentiles were sampled before release. Throughput covers release through the last completion.</p>
+        <table><thead><tr><th>Fleet cap</th><th>Jobs</th><th>Pickup p99</th><th>Results/s</th></tr></thead><tbody>
+<tr><td>Link · 1,000</td><td>2,000</td><td>0.496 s</td><td>4,736.5</td></tr>
+<tr><td>Link · 2,000</td><td>4,000</td><td>0.991 s</td><td>6,122.0</td></tr>
+<tr><td>Host · 1,000</td><td>2,000</td><td>0.496 s</td><td>4,636.2</td></tr>
+<tr><td>Host · 2,000</td><td>4,000</td><td>0.991 s</td><td>6,368.4</td></tr>
+</tbody></table>
+        <p>Before the limiter fix, both 2,000-cap tests lost results. The revised implementation batched updates to shared keys and reached each configured limit. Both 2,000-cap runs completed all 4,000 jobs.</p>
+        <div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/SCALE.md">SCALE.md</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/results/scale.json">Scale and drain data</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/results/capcost-fleet-after.json">Limiter data</a></div>
+      </section>
+      <a class="next" href="getting-started.html">Next &nbsp; / &nbsp; Get started →</a>
+    </article>
+  </main>
+  <footer class="wrap">Multi-replica benchmarks · Simulated storage</footer>
+</body>
+</html>

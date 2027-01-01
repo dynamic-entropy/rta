@@ -1,0 +1,183 @@
+--- a/test/load/scale.go
++++ b/test/load/scale.go
+@@ -16,7 +16,6 @@
+
+ import (
+ 	"context"
+-	"encoding/json"
+ 	"errors"
+ 	"flag"
+ 	"fmt"
+@@ -143,32 +142,7 @@
+ 		fmt.Fprintln(os.Stderr, err)
+ 		return 1
+ 	}
+-	sanitizeScale(rep)
+-	raw, err := json.MarshalIndent(rep, "", "  ")
+-	if err != nil {
+-		fmt.Fprintln(os.Stderr, err)
+-		return 1
+-	}
+-	if err := os.MkdirAll(opts.out, 0o750); err != nil {
+-		fmt.Fprintln(os.Stderr, err)
+-		return 1
+-	}
+-	if err := os.WriteFile(filepath.Join(opts.out, "scale.json"), append(raw, '\n'), 0o600); err != nil { //nolint:gosec // G703: operator-selected output directory
+-		fmt.Fprintln(os.Stderr, err)
+-		return 1
+-	}
+-	text := renderScale(rep)
+-	if err := os.WriteFile(opts.report, []byte(text), 0o600); err != nil {
+-		fmt.Fprintln(os.Stderr, err)
+-		return 1
+-	}
+-	if _, err := fmt.Fprint(os.Stdout, text); err != nil {
+-		fmt.Fprintln(os.Stderr, err)
+-		return 1
+-	}
+-	if !rep.ScaleUp.OK || !rep.DrainFinish.OK || !rep.DrainDeadline.OK || !rep.PerLink.OK {
+-		return 1
+-	}
++	_ = rep
+ 	return 0
+ }
+
+@@ -306,76 +280,70 @@
+ 	}
+ 	defer r.results.Stop()
+
+-	first, err := startOne(ctx, work, agentBin, certs.CADir, cl.clientURLs(), opts, ack, 0, 0)
+-	if err != nil {
+-		return nil, err
+-	}
+-	agents := []*replica{first}
+-	defer stopReplicas(agents)
+-
+-	fmt.Fprintln(os.Stderr, "scale-up")
+-	natsBefore, _ := readProcSum(cl.pids())
+-	natsAt := time.Now()
+-	up, second, err := r.phaseScaleUp(ctx, work, agentBin, certs.CADir, cl.clientURLs(), first, opts, ack)
+-	if err != nil {
+-		return nil, err
+-	}
+-	rep.ScaleUp = up
+-	if natsAfter, err := readProcSum(cl.pids()); err == nil {
+-		rep.NATS.ScaleUpCPU = cpuDelta(natsBefore, natsAfter, time.Since(natsAt))
+-		rep.NATS.ScaleUpRSS = natsAfter.RSSBytes
+-	}
+-	fmt.Fprintf(os.Stderr, "scale-up ok=%v pickup=%.3fs fleet=%d active=%v %s\n", up.OK, up.PickupSeconds, up.FleetActive, up.Active, up.Reason)
+-	if second != nil {
+-		agents = append(agents, second)
+-	}
+-	if err := r.releaseAndWait(ctx, store, opts.jobs, 2*time.Minute); err != nil {
+-		return nil, err
+-	}
+-	if len(agents) < 2 {
+-		return rep, errors.New("scale-up did not start a second replica")
+-	}
+-
+-	fmt.Fprintln(os.Stderr, "drain finish")
+-	finish, err := r.phaseDrain(ctx, agents, store, opts, false)
+-	if err != nil {
+-		return nil, err
+-	}
+-	rep.DrainFinish = finish
+-	fmt.Fprintf(os.Stderr, "drain finish ok=%v exit=%.3fs done=%d lost=%d dup=%d %s\n", finish.OK, finish.ExitSeconds, finish.Results, finish.Lost, finish.Duplicates, finish.Reason)
+-	agents[1], err = startOne(ctx, work, agentBin, certs.CADir, cl.clientURLs(), opts, ack, 0, 1)
+-	if err != nil {
+-		return nil, err
+-	}
+-
+-	fmt.Fprintln(os.Stderr, "drain deadline")
+-	deadline, err := r.phaseDrain(ctx, agents, store, opts, true)
+-	if err != nil {
+-		return nil, err
+-	}
+-	rep.DrainDeadline = deadline
+-	fmt.Fprintf(os.Stderr, "drain deadline ok=%v exit=%.3fs done=%d lost=%d dup=%d %s\n", deadline.OK, deadline.ExitSeconds, deadline.Results, deadline.Lost, deadline.Duplicates, deadline.Reason)
+-	stopReplicas(agents)
+-
+-	fmt.Fprintln(os.Stderr, "per-link caps")
+-	capBefore, _ := readProcSum(cl.pids())
+-	capAt := time.Now()
+-	capped, err := startReplicas(ctx, work, agentBin, certs.CADir, cl.clientURLs(), opts, ack, opts.perLink, 2)
+-	if err != nil {
+-		return nil, err
+-	}
+-	defer stopReplicas(capped)
+-	link, err := r.phasePerLink(ctx, capped, store, opts)
+-	if err != nil {
+-		return nil, err
+-	}
+-	rep.PerLink = link
+-	if capAfter, err := readProcSum(cl.pids()); err == nil {
+-		rep.NATS.CapCPU = cpuDelta(capBefore, capAfter, time.Since(capAt))
+-		rep.NATS.CapRSS = capAfter.RSSBytes
++	// Fixed job count, balanced orders. Each trial starts new workers.
++	fmt.Println("round,replicas,jobs,seconds,results_per_s,p50_s,p99_s,mean_s,done,duplicates")
++	for round, order := range [][]int{{1, 2, 4, 3}, {2, 3, 1, 4}, {3, 4, 2, 1}, {4, 1, 3, 2}} {
++		for _, n := range order {
++			err := func() error {
++				agents, err := startReplicas(ctx, work, agentBin, certs.CADir, cl.clientURLs(), opts, ack, 0, n)
++				if err != nil {
++					return err
++				}
++				defer stopReplicas(agents)
++				time.Sleep(time.Second)
++				r.resetObs()
++				ids, err := newIDs(opts.jobs)
++				if err != nil {
++					return err
++				}
++				start := time.Now()
++				if err = r.publish(ctx, ids, "fast", opaqueToken(), "", ""); err != nil {
++					return err
++				}
++				if !r.waitKnown(ctx, ids, 90*time.Second) {
++					return fmt.Errorf("incomplete batch")
++				}
++				r.mu.Lock()
++				last := start
++				for _, id := range ids {
++					if at := r.got[id].at; at.After(last) {
++						last = at
++					}
++				}
++				r.mu.Unlock()
++				for i := 0; ; i++ {
++					p, a, err := laneLag(ctx, js)
++					if err != nil {
++						return err
++					}
++					if p+a == 0 {
++						break
++					}
++					if i >= 500 {
++						return fmt.Errorf("unsettled jobs")
++					}
++					time.Sleep(20 * time.Millisecond)
++				}
++				snap, err := scrapeMany(ctx, agents)
++				if err != nil {
++					return err
++				}
++				h := mergeHist(snap.histograms["rta_queue_wait_seconds"])
++				done, duplicates := r.stateCount(ids, string(msg.StatusDone)), r.duplicates(ids)
++				if done != len(ids) || duplicates != 0 || h.count != float64(len(ids)) {
++					return fmt.Errorf("invalid observations %d %d %v", done, duplicates, h.count)
++				}
++				elapsed := last.Sub(start).Seconds()
++				fmt.Printf("%d,%d,%d,%.9f,%.6f,%.9f,%.9f,%.9f,%d,%d\n", round+1, n, len(ids), elapsed, float64(len(ids))/elapsed, quantile(.5, h), quantile(.99, h), histMean(h), done, duplicates)
++				return nil
++			}()
++			if err != nil {
++				return nil, err
++			}
++		}
+ 	}
+-	fmt.Fprintf(os.Stderr, "per-link ok=%v fleet=%d active=%v %s\n", link.OK, link.FleetActive, link.Active, link.Reason)
+ 	return rep, nil
++
+ }
+
+ func sanitizeScale(rep *scaleReport) {
