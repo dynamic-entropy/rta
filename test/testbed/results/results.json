@@ -1,0 +1,9840 @@
+{
+ "base/hold1798842082": {
+  "run": "hold1798842082",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "count": 90,
+   "mib": 100,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=90",
+    "jobs": 90,
+    "size": 104857600,
+    "done": 90,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.83,
+    "files_per_s": 15.4,
+    "gbit_per_s": 12.958,
+    "peak_concurrent": 90,
+    "dur_p50_p95_p99_max": [
+     3.865,
+     5.612,
+     5.72,
+     5.72
+    ],
+    "wait_p50_p95_max": [
+     1.314,
+     1.316,
+     1.342
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      15,
+      4.855,
+      5.657
+     ],
+     "DCACHE1->XRD5": [
+      15,
+      2.308,
+      2.534
+     ],
+     "XRD2->DCACHE1": [
+      15,
+      3.86,
+      4.07
+     ],
+     "XRD2->XRD5": [
+      15,
+      3.882,
+      4.069
+     ],
+     "XRD5->DCACHE1": [
+      15,
+      2.709,
+      2.734
+     ],
+     "XRD5->XRD2": [
+      15,
+      5.412,
+      5.72
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 81.902,
+     "cpu": 0.319,
+     "fds": 788.0,
+     "goroutines": 1740.0,
+     "conns": 779.0,
+     "active": 90.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 90,
+     "good": 90
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "base/hold1798842401": {
+  "run": "hold1798842401",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5",
+   "timeout": 900,
+   "verify": 60,
+   "sources": 4,
+   "count": 60,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=60",
+    "jobs": 60,
+    "size": 67108864,
+    "done": 60,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 23.1,
+    "files_per_s": 2.6,
+    "gbit_per_s": 1.395,
+    "peak_concurrent": 60,
+    "dur_p50_p95_p99_max": [
+     18.171,
+     22.981,
+     22.999,
+     22.999
+    ],
+    "wait_p50_p95_max": [
+     0.109,
+     0.11,
+     0.11
+    ],
+    "by_pair_p50_max": {
+     "XRD2->XRD5": [
+      60,
+      18.171,
+      22.999
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 67.375,
+     "cpu": 0.499,
+     "fds": 182.0,
+     "goroutines": 469.0,
+     "conns": 173.0,
+     "active": 60.0,
+     "held": 0.0,
+     "gauge_bps": 3066743.207
+    },
+    "wall_s": 25.62,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 60,
+     "good": 60
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "base/hold1798842434": {
+  "run": "hold1798842434",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5",
+   "timeout": 900,
+   "verify": 60,
+   "sources": 4,
+   "count": 60,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=60",
+    "jobs": 60,
+    "size": 67108864,
+    "done": 60,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 23.06,
+    "files_per_s": 2.6,
+    "gbit_per_s": 1.397,
+    "peak_concurrent": 60,
+    "dur_p50_p95_p99_max": [
+     18.127,
+     22.909,
+     22.93,
+     22.93
+    ],
+    "wait_p50_p95_max": [
+     0.126,
+     0.132,
+     0.133
+    ],
+    "by_pair_p50_max": {
+     "XRD2->XRD5": [
+      60,
+      18.127,
+      22.93
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 35.855,
+     "cpu": 0.469,
+     "fds": 152.0,
+     "goroutines": 415.0,
+     "conns": 143.0,
+     "active": 60.0,
+     "held": 0.0,
+     "gauge_bps": 2703893.249
+    },
+    "wall_s": 24.6,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 60,
+     "good": 60
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "base/lad1798842030": {
+  "run": "lad1798842030",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "mib": 16,
+   "steps": "10,50,100,200,400",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=10",
+    "jobs": 10,
+    "size": 16777216,
+    "done": 10,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 0.22,
+    "files_per_s": 45.5,
+    "gbit_per_s": 6.106,
+    "peak_concurrent": 10,
+    "dur_p50_p95_p99_max": [
+     0.137,
+     0.219,
+     0.219,
+     0.219
+    ],
+    "wait_p50_p95_max": [
+     1.226,
+     1.357,
+     1.357
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      1,
+      0.137,
+      0.137
+     ],
+     "DCACHE1->XRD5": [
+      1,
+      0.132,
+      0.132
+     ],
+     "XRD2->DCACHE1": [
+      2,
+      0.209,
+      0.209
+     ],
+     "XRD2->XRD5": [
+      2,
+      0.095,
+      0.095
+     ],
+     "XRD5->DCACHE1": [
+      2,
+      0.219,
+      0.219
+     ],
+     "XRD5->XRD2": [
+      2,
+      0.086,
+      0.086
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 29.934,
+     "cpu": 0.1,
+     "fds": 36.0,
+     "goroutines": 78.0,
+     "conns": 27.0,
+     "active": 0.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 1.81,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 10,
+     "good": 10
+    }
+   },
+   {
+    "label": "lad n=50",
+    "jobs": 50,
+    "size": 16777216,
+    "done": 50,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 0.65,
+    "files_per_s": 76.7,
+    "gbit_per_s": 10.294,
+    "peak_concurrent": 50,
+    "dur_p50_p95_p99_max": [
+     0.382,
+     0.645,
+     0.65,
+     0.65
+    ],
+    "wait_p50_p95_max": [
+     1.248,
+     1.248,
+     1.249
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      8,
+      0.527,
+      0.536
+     ],
+     "DCACHE1->XRD5": [
+      8,
+      0.38,
+      0.486
+     ],
+     "XRD2->DCACHE1": [
+      9,
+      0.586,
+      0.649
+     ],
+     "XRD2->XRD5": [
+      9,
+      0.277,
+      0.311
+     ],
+     "XRD5->DCACHE1": [
+      8,
+      0.589,
+      0.65
+     ],
+     "XRD5->XRD2": [
+      8,
+      0.293,
+      0.333
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 31.93,
+     "cpu": 0.369,
+     "fds": 120.0,
+     "goroutines": 246.0,
+     "conns": 111.0,
+     "active": 0.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 2.81,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 50,
+     "good": 50
+    }
+   },
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.24,
+    "files_per_s": 80.3,
+    "gbit_per_s": 10.783,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.744,
+     1.236,
+     1.24,
+     1.24
+    ],
+    "wait_p50_p95_max": [
+     1.273,
+     1.303,
+     1.319
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.971,
+      1.142
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.663,
+      1.086
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      1.021,
+      1.238
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.43,
+      0.55
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.985,
+      1.24
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.513,
+      0.636
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 39.684,
+     "cpu": 0.569,
+     "fds": 244.0,
+     "goroutines": 557.0,
+     "conns": 235.0,
+     "active": 53.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 3.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.79,
+    "files_per_s": 34.5,
+    "gbit_per_s": 4.636,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.436,
+     2.51,
+     2.571,
+     5.766
+    ],
+    "wait_p50_p95_max": [
+     1.319,
+     1.368,
+     1.379
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.866,
+      2.034
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.207,
+      5.766
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      2.159,
+      2.566
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.61,
+      1.31
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      2.154,
+      2.571
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.209,
+      1.758
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 60.938,
+     "cpu": 1.067,
+     "fds": 578.0,
+     "goroutines": 1339.0,
+     "conns": 569.0,
+     "active": 178.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200
+    }
+   },
+   {
+    "label": "lad n=400",
+    "jobs": 400,
+    "size": 16777216,
+    "done": 400,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.0,
+    "files_per_s": 80.0,
+    "gbit_per_s": 10.733,
+    "peak_concurrent": 400,
+    "dur_p50_p95_p99_max": [
+     2.979,
+     4.79,
+     4.917,
+     4.973
+    ],
+    "wait_p50_p95_max": [
+     1.357,
+     1.401,
+     1.43
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      66,
+      4.693,
+      4.973
+     ],
+     "DCACHE1->XRD5": [
+      66,
+      2.041,
+      4.579
+     ],
+     "XRD2->DCACHE1": [
+      67,
+      3.336,
+      4.19
+     ],
+     "XRD2->XRD5": [
+      67,
+      1.158,
+      1.686
+     ],
+     "XRD5->DCACHE1": [
+      67,
+      3.487,
+      4.18
+     ],
+     "XRD5->XRD2": [
+      67,
+      1.978,
+      2.241
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 91.676,
+     "cpu": 1.626,
+     "fds": 926.0,
+     "goroutines": 2273.0,
+     "conns": 917.0,
+     "active": 399.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 6.83,
+    "publish_s": 0.02,
+    "verified": {
+     "checked": 200,
+     "good": 200
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "base/lad1798842068": {
+  "run": "lad1798842068",
+  "args": {
+   "cmd": "ladder",
+   "mode": "push",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "mib": 16,
+   "steps": "50,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=50",
+    "jobs": 50,
+    "size": 16777216,
+    "done": 50,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 0.79,
+    "files_per_s": 63.1,
+    "gbit_per_s": 8.466,
+    "peak_concurrent": 49,
+    "dur_p50_p95_p99_max": [
+     0.547,
+     0.675,
+     0.693,
+     0.693
+    ],
+    "wait_p50_p95_max": [
+     1.304,
+     1.305,
+     1.339
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      8,
+      0.673,
+      0.693
+     ],
+     "DCACHE1->XRD5": [
+      8,
+      0.441,
+      0.547
+     ],
+     "XRD2->DCACHE1": [
+      9,
+      0.59,
+      0.672
+     ],
+     "XRD2->XRD5": [
+      9,
+      0.296,
+      0.354
+     ],
+     "XRD5->DCACHE1": [
+      8,
+      0.543,
+      0.624
+     ],
+     "XRD5->XRD2": [
+      8,
+      0.594,
+      0.633
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 86.242,
+     "cpu": 0.13,
+     "fds": 844.0,
+     "goroutines": 1695.0,
+     "conns": 835.0,
+     "active": 0.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 2.82,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 50,
+     "good": 50
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 2.52,
+    "files_per_s": 79.5,
+    "gbit_per_s": 10.669,
+    "peak_concurrent": 199,
+    "dur_p50_p95_p99_max": [
+     1.618,
+     2.331,
+     2.372,
+     2.39
+    ],
+    "wait_p50_p95_max": [
+     1.335,
+     1.357,
+     1.358
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      2.14,
+      2.39
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.685,
+      1.782
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.556,
+      1.879
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.255,
+      1.418
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.571,
+      1.874
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.686,
+      2.13
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 88.25,
+     "cpu": 0.629,
+     "fds": 822.0,
+     "goroutines": 1990.0,
+     "conns": 813.0,
+     "active": 199.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 4.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "base/sml1798842097": {
+  "run": "sml1798842097",
+  "args": {
+   "cmd": "smallfiles",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "count": 3000,
+   "kib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "sml n=3000",
+    "jobs": 3000,
+    "size": 65536,
+    "done": 2999,
+    "failed": 1,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {
+     "TRANSFER/TRANSFER/EIO/None/True": 1
+    },
+    "span_s": 14.03,
+    "files_per_s": 213.8,
+    "gbit_per_s": 0.112,
+    "peak_concurrent": 500,
+    "dur_p50_p95_p99_max": [
+     2.61,
+     4.42,
+     4.628,
+     4.835
+    ],
+    "wait_p50_p95_max": [
+     6.608,
+     12.866,
+     13.533
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      500,
+      2.75,
+      4.044
+     ],
+     "DCACHE1->XRD5": [
+      500,
+      2.664,
+      3.945
+     ],
+     "XRD2->DCACHE1": [
+      500,
+      4.019,
+      4.835
+     ],
+     "XRD2->XRD5": [
+      500,
+      0.011,
+      1.319
+     ],
+     "XRD5->DCACHE1": [
+      499,
+      4.012,
+      4.83
+     ],
+     "XRD5->XRD2": [
+      500,
+      0.011,
+      0.681
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 100.453,
+     "cpu": 1.733,
+     "fds": 921.0,
+     "goroutines": 2445.0,
+     "conns": 895.0,
+     "active": 500.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 145.24,
+    "publish_s": 0.16,
+    "verified": {
+     "checked": 200,
+     "good": 200
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "correctness-c1798841593": {
+  "run": "c1798841593",
+  "checks": [
+   {
+    "case": "copy XRD2->XRD5 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=none",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=source",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=target",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=both",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "strict_copy",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 XRD2->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 XRD5->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 DCACHE1->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "scitag",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "deep new parents XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with space -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with plus -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with percent -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with hash -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with question -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with unicode -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "deep new parents DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with space -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with plus -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with percent -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with hash -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with question -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with unicode -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "40 jobs race MKCOL -> XRD5",
+    "ok": true,
+    "detail": "missing=0 errors={}"
+   },
+   {
+    "case": "40 jobs race MKCOL -> DCACHE1",
+    "ok": true,
+    "detail": "missing=0 errors={}"
+   },
+   {
+    "case": "overwrite=false keeps file XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EEXIST/None/False leftover=True"
+   },
+   {
+    "case": "dst_file reported XRD5",
+    "ok": true,
+    "detail": "{\"size\": 4096, \"checksum_type\": \"adler32\", \"checksum_value\": \"fca5230b\"}"
+   },
+   {
+    "case": "existing bytes untouched XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=true replaces file XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=false keeps file DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EEXIST/None/False leftover=True"
+   },
+   {
+    "case": "dst_file reported DCACHE1",
+    "ok": true,
+    "detail": "{\"size\": 4096, \"checksum_type\": \"adler32\", \"checksum_value\": \"88bbeeb2\"}"
+   },
+   {
+    "case": "existing bytes untouched DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=true replaces file DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "missing source XRD2->XRD5 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source XRD2->XRD5 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/ENOENT/404/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD2->XRD5 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD2->XRD5 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size XRD2->XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "missing source DCACHE1->XRD5 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source DCACHE1->XRD5 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/ENOENT/404/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum DCACHE1->XRD5 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum DCACHE1->XRD5 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size DCACHE1->XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "missing source XRD5->DCACHE1 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source XRD5->DCACHE1 checksum=target",
+    "ok": false,
+    "detail": "FAILED TRANSFER/TRANSFER/EIO/None/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD5->DCACHE1 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD5->DCACHE1 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size XRD5->DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "read-only destination token XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "destination token for another host XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "garbage destination token XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "forged signature XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "garbage source token -> XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "read-only destination token DCACHE1",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "destination token for another host DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "garbage destination token DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "forged signature DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "garbage source token -> DCACHE1",
+    "ok": false,
+    "detail": "FAILED TRANSFER/TRANSFER/EIO/None/True leftover=False"
+   },
+   {
+    "case": "garbage source token DCACHE1->XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "healthy jobs survive a dCache 429 block",
+    "ok": false,
+    "detail": "{('FAILED', 'DESTINATION/PREPARATION/EUNKNOWN/429/False'): 8}"
+   },
+   {
+    "case": "expired token, responder rejects",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "expired token, reply still short",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "expired token, responder silent",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "silent responder gives up after retries",
+    "ok": true,
+    "detail": "15.3s"
+   },
+   {
+    "case": "30 jobs with expired tokens refresh and finish",
+    "ok": true,
+    "detail": "done=30 token requests=2"
+   },
+   {
+    "case": "second source used when first is missing",
+    "ok": false,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False"
+   },
+   {
+    "case": "second source used when first is unauthorised",
+    "ok": false,
+    "detail": "FAILED SOURCE/PREPARATION/EACCES/403/False"
+   },
+   {
+    "case": "cancel before pickup",
+    "ok": true,
+    "detail": "CANCELED None/None/None/None/None leftover=False"
+   },
+   {
+    "case": "cancel after 0.05s XRD2->XRD5",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s XRD2->XRD5",
+    "ok": true,
+    "detail": "DONE left=(104857600, 'af4b781b')"
+   },
+   {
+    "case": "cancel after 0.3s XRD2->XRD5",
+    "ok": true,
+    "detail": "DONE left=(104857600, 'af4b781b')"
+   },
+   {
+    "case": "cancel after 0.05s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.05s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "DONE left=(104857600, 'af4b781b')"
+   },
+   {
+    "case": "same message id runs once",
+    "ok": true,
+    "detail": "results=1"
+   },
+   {
+    "case": "job past expires_at is not copied",
+    "ok": false,
+    "detail": "DONE None/None/None/None/None"
+   },
+   {
+    "case": "valid job after malformed ones",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "malformed jobs leave the queue",
+    "ok": false,
+    "detail": "pending=0 ack=2"
+   },
+   {
+    "case": "lane high",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "lane low",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD2->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD2->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD5->XRD2",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD5->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes DCACHE1->XRD2",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes DCACHE1->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "no transfer reported twice",
+    "ok": true,
+    "detail": "{}"
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "correctness-c1798842982": {
+  "run": "c1798842982",
+  "checks": [
+   {
+    "case": "copy XRD2->XRD5 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=none",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=source",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=target",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=both",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "strict_copy",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 XRD2->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 XRD5->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 DCACHE1->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "scitag",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "deep new parents XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with space -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with plus -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with percent -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with hash -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with question -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with unicode -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "deep new parents DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with space -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with plus -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with percent -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with hash -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with question -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with unicode -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "40 jobs race MKCOL -> XRD5",
+    "ok": true,
+    "detail": "missing=0 errors={}"
+   },
+   {
+    "case": "40 jobs race MKCOL -> DCACHE1",
+    "ok": true,
+    "detail": "missing=0 errors={}"
+   },
+   {
+    "case": "overwrite=false keeps file XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EEXIST/None/False leftover=True"
+   },
+   {
+    "case": "dst_file reported XRD5",
+    "ok": true,
+    "detail": "{\"size\": 4096, \"checksum_type\": \"adler32\", \"checksum_value\": \"3fc9d8cd\"}"
+   },
+   {
+    "case": "existing bytes untouched XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=true replaces file XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=false keeps file DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EEXIST/None/False leftover=True"
+   },
+   {
+    "case": "dst_file reported DCACHE1",
+    "ok": true,
+    "detail": "{\"size\": 4096, \"checksum_type\": \"adler32\", \"checksum_value\": \"8f4a07f1\"}"
+   },
+   {
+    "case": "existing bytes untouched DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=true replaces file DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "missing source XRD2->XRD5 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source XRD2->XRD5 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/ENOENT/404/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD2->XRD5 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD2->XRD5 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size XRD2->XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "missing source DCACHE1->XRD5 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source DCACHE1->XRD5 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/ENOENT/404/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum DCACHE1->XRD5 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum DCACHE1->XRD5 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size DCACHE1->XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "missing source XRD5->DCACHE1 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source XRD5->DCACHE1 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EIO/None/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD5->DCACHE1 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD5->DCACHE1 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size XRD5->DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "read-only destination token XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "destination token for another host XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "garbage destination token XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "forged signature XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "garbage source token -> XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "read-only destination token DCACHE1",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "destination token for another host DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "garbage destination token DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "forged signature DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "garbage source token -> DCACHE1",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EIO/None/True leftover=False"
+   },
+   {
+    "case": "garbage source token DCACHE1->XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "healthy jobs survive a dCache 429 block",
+    "ok": true,
+    "detail": "{('FAILED', 'DESTINATION/PREPARATION/EAGAIN/429/True'): 8}"
+   },
+   {
+    "case": "expired token, responder rejects",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "expired token, reply still short",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "expired token, responder silent",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "silent responder gives up after retries",
+    "ok": true,
+    "detail": "15.2s"
+   },
+   {
+    "case": "30 jobs with expired tokens refresh and finish",
+    "ok": true,
+    "detail": "done=30 token requests=2"
+   },
+   {
+    "case": "second source used when first is missing",
+    "ok": true,
+    "detail": "DONE None/None/None/None/None"
+   },
+   {
+    "case": "refused token does not move to the next source",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "cancel before pickup",
+    "ok": true,
+    "detail": "CANCELED None/None/None/None/None leftover=False"
+   },
+   {
+    "case": "cancel after 0.05s XRD2->XRD5",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s XRD2->XRD5",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s XRD2->XRD5",
+    "ok": true,
+    "detail": "DONE left=(104857600, 'e90a7932')"
+   },
+   {
+    "case": "cancel after 0.05s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.05s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "DONE left=(104857600, 'e90a7932')"
+   },
+   {
+    "case": "same message id runs once",
+    "ok": true,
+    "detail": "results=1"
+   },
+   {
+    "case": "job past expires_at is not copied",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/ETIMEDOUT/None/True"
+   },
+   {
+    "case": "valid job after malformed ones",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "malformed jobs leave the queue",
+    "ok": true,
+    "detail": "pending=0 ack=0"
+   },
+   {
+    "case": "lane high",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "lane low",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD2->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD2->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD5->XRD2",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD5->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes DCACHE1->XRD2",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes DCACHE1->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "no transfer reported twice",
+    "ok": true,
+    "detail": "{}"
+   }
+  ],
+  "rta": "fix2"
+ },
+ "correctness-c1798846003": {
+  "run": "c1798846003",
+  "checks": [
+   {
+    "case": "copy XRD2->XRD5 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=none",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=source",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=target",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=both",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "strict_copy",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 XRD2->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 XRD5->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 DCACHE1->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "scitag",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "deep new parents XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with space -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with plus -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with percent -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with hash -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with question -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with unicode -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "deep new parents DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with space -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with plus -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with percent -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with hash -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with question -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with unicode -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "40 jobs race MKCOL -> XRD5",
+    "ok": true,
+    "detail": "missing=0 errors={}"
+   },
+   {
+    "case": "40 jobs race MKCOL -> DCACHE1",
+    "ok": true,
+    "detail": "missing=0 errors={}"
+   },
+   {
+    "case": "overwrite=false keeps file XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EEXIST/None/False leftover=True"
+   },
+   {
+    "case": "dst_file reported XRD5",
+    "ok": true,
+    "detail": "{\"size\": 4096, \"checksum_type\": \"adler32\", \"checksum_value\": \"080009f1\"}"
+   },
+   {
+    "case": "existing bytes untouched XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=true replaces file XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=false keeps file DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EEXIST/None/False leftover=True"
+   },
+   {
+    "case": "dst_file reported DCACHE1",
+    "ok": true,
+    "detail": "{\"size\": 4096, \"checksum_type\": \"adler32\", \"checksum_value\": \"f5e5e47d\"}"
+   },
+   {
+    "case": "existing bytes untouched DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=true replaces file DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "missing source XRD2->XRD5 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source XRD2->XRD5 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/ENOENT/404/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD2->XRD5 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD2->XRD5 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size XRD2->XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "missing source DCACHE1->XRD5 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source DCACHE1->XRD5 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/ENOENT/404/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum DCACHE1->XRD5 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum DCACHE1->XRD5 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size DCACHE1->XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "missing source XRD5->DCACHE1 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source XRD5->DCACHE1 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EIO/None/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD5->DCACHE1 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD5->DCACHE1 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size XRD5->DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "read-only destination token XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "destination token for another host XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "garbage destination token XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "forged signature XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "garbage source token -> XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "read-only destination token DCACHE1",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "destination token for another host DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "garbage destination token DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "forged signature DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "garbage source token -> DCACHE1",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EIO/None/True leftover=False"
+   },
+   {
+    "case": "garbage source token DCACHE1->XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "healthy jobs survive a dCache 429 block",
+    "ok": true,
+    "detail": "{('FAILED', 'DESTINATION/PREPARATION/EAGAIN/429/True'): 8}"
+   },
+   {
+    "case": "expired token, responder rejects",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "expired token, reply still short",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "expired token, responder silent",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "silent responder gives up after retries",
+    "ok": true,
+    "detail": "17.2s"
+   },
+   {
+    "case": "30 jobs with expired tokens refresh and finish",
+    "ok": true,
+    "detail": "done=30 token requests=2"
+   },
+   {
+    "case": "second source used when first is missing",
+    "ok": true,
+    "detail": "DONE None/None/None/None/None"
+   },
+   {
+    "case": "refused token does not move to the next source",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "cancel before pickup",
+    "ok": true,
+    "detail": "CANCELED None/None/None/None/None leftover=False"
+   },
+   {
+    "case": "cancel after 0.05s XRD2->XRD5",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s XRD2->XRD5",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s XRD2->XRD5",
+    "ok": true,
+    "detail": "DONE left=(104857600, '749aea33')"
+   },
+   {
+    "case": "cancel after 0.05s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.05s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "DONE left=(104857600, '749aea33')"
+   },
+   {
+    "case": "same message id runs once",
+    "ok": true,
+    "detail": "results=1"
+   },
+   {
+    "case": "job past expires_at is not copied",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/ETIMEDOUT/None/True"
+   },
+   {
+    "case": "valid job after malformed ones",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "malformed jobs leave the queue",
+    "ok": true,
+    "detail": "pending=0 ack=0"
+   },
+   {
+    "case": "lane high",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "lane low",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD2->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD2->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD5->XRD2",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD5->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes DCACHE1->XRD2",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes DCACHE1->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "no transfer reported twice",
+    "ok": true,
+    "detail": "{}"
+   }
+  ],
+  "rta": "fix3"
+ },
+ "drill-dcache-pool/hold1798844559": {
+  "run": "hold1798844559",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>DCACHE1",
+   "timeout": 420,
+   "verify": 200,
+   "sources": 4,
+   "overwrite": true,
+   "count": 30,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=30",
+    "jobs": 30,
+    "size": 67108864,
+    "done": 25,
+    "failed": 5,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {
+     "TRANSFER/TRANSFER/EIO/None/True": 5
+    },
+    "span_s": 18.09,
+    "files_per_s": 1.4,
+    "gbit_per_s": 0.742,
+    "peak_concurrent": 25,
+    "dur_p50_p95_p99_max": [
+     18.031,
+     18.083,
+     18.085,
+     18.085
+    ],
+    "wait_p50_p95_max": [
+     0.091,
+     0.092,
+     0.092
+    ],
+    "by_pair_p50_max": {
+     "XRD2->DCACHE1": [
+      25,
+      18.031,
+      18.085
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 30.457,
+     "cpu": 0.18,
+     "fds": 127.0,
+     "goroutines": 321.0,
+     "conns": 118.0,
+     "active": 30.0,
+     "held": 0.0,
+     "gauge_bps": 190400340.168
+    },
+    "wall_s": 20.6,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 30,
+     "good": 30,
+     "not_done": 5,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "drill-nats/hold1798844461": {
+  "run": "hold1798844461",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5,XRD2>DCACHE1",
+   "timeout": 420,
+   "verify": 200,
+   "sources": 4,
+   "overwrite": true,
+   "count": 30,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=30",
+    "jobs": 30,
+    "size": 67108864,
+    "done": 30,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 17.94,
+    "files_per_s": 1.7,
+    "gbit_per_s": 0.898,
+    "peak_concurrent": 30,
+    "dur_p50_p95_p99_max": [
+     17.782,
+     17.842,
+     17.842,
+     17.842
+    ],
+    "wait_p50_p95_max": [
+     0.103,
+     0.106,
+     0.135
+    ],
+    "by_pair_p50_max": {
+     "XRD2->DCACHE1": [
+      15,
+      17.782,
+      17.815
+     ],
+     "XRD2->XRD5": [
+      15,
+      17.744,
+      17.842
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 29.789,
+     "cpu": 0.219,
+     "fds": 101.0,
+     "goroutines": 268.0,
+     "conns": 92.0,
+     "active": 30.0,
+     "held": 0.0,
+     "gauge_bps": 114615910.4
+    },
+    "wall_s": 23.48,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 30,
+     "good": 30,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "drill-sigkill-ow/hold1798844310": {
+  "run": "hold1798844310",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5,XRD2>DCACHE1",
+   "timeout": 420,
+   "verify": 200,
+   "sources": 4,
+   "overwrite": true,
+   "count": 30,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=30",
+    "jobs": 30,
+    "size": 67108864,
+    "done": 30,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 30,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 22.97,
+    "files_per_s": 1.3,
+    "gbit_per_s": 0.701,
+    "peak_concurrent": 30,
+    "dur_p50_p95_p99_max": [
+     17.63,
+     17.664,
+     17.665,
+     17.665
+    ],
+    "wait_p50_p95_max": [
+     122.95,
+     125.34,
+     125.66
+    ],
+    "by_pair_p50_max": {
+     "XRD2->DCACHE1": [
+      15,
+      17.633,
+      17.665
+     ],
+     "XRD2->XRD5": [
+      15,
+      17.629,
+      17.664
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 28.613,
+     "cpu": 0.249,
+     "fds": 107.0,
+     "goroutines": 280.0,
+     "conns": 98.0,
+     "active": 30.0,
+     "held": 0.0,
+     "gauge_bps": 159626191.713
+    },
+    "wall_s": 145.79,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 30,
+     "good": 30,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "drill-sigkill/hold1798844133": {
+  "run": "hold1798844133",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5,XRD2>DCACHE1",
+   "timeout": 420,
+   "verify": 200,
+   "sources": 4,
+   "count": 30,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=30",
+    "jobs": 30,
+    "size": 67108864,
+    "done": 15,
+    "failed": 15,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 30,
+    "wrong_bytes": 0,
+    "errors": {
+     "DESTINATION/PREPARATION/EEXIST/None/False": 15
+    },
+    "span_s": 22.79,
+    "files_per_s": 0.7,
+    "gbit_per_s": 0.353,
+    "peak_concurrent": 15,
+    "dur_p50_p95_p99_max": [
+     17.636,
+     17.645,
+     17.645,
+     17.645
+    ],
+    "wait_p50_p95_max": [
+     122.866,
+     125.441,
+     125.441
+    ],
+    "by_pair_p50_max": {
+     "XRD2->DCACHE1": [
+      15,
+      17.636,
+      17.645
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 29.016,
+     "cpu": 0.289,
+     "fds": 96.0,
+     "goroutines": 256.0,
+     "conns": 87.0,
+     "active": 30.0,
+     "held": 0.0,
+     "gauge_bps": 108180035.439
+    },
+    "wall_s": 145.81,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 30,
+     "good": 15,
+     "not_done": 15,
+     "bad": [
+      [
+       "hold1798844133-n30-000000",
+       "FAILED",
+       "(55574528, '98b0629a')"
+      ],
+      [
+       "hold1798844133-n30-000002",
+       "FAILED",
+       "(55574528, '3238f2ba')"
+      ],
+      [
+       "hold1798844133-n30-000004",
+       "FAILED",
+       "(55574528, '3ad118e6')"
+      ],
+      [
+       "hold1798844133-n30-000006",
+       "FAILED",
+       "(55574528, '229c03c4')"
+      ],
+      [
+       "hold1798844133-n30-000008",
+       "FAILED",
+       "(55574528, '98b0629a')"
+      ],
+      [
+       "hold1798844133-n30-000010",
+       "FAILED",
+       "(55574528, '3238f2ba')"
+      ],
+      [
+       "hold1798844133-n30-000012",
+       "FAILED",
+       "(55574528, '3ad118e6')"
+      ],
+      [
+       "hold1798844133-n30-000014",
+       "FAILED",
+       "(55574528, '229c03c4')"
+      ],
+      [
+       "hold1798844133-n30-000016",
+       "FAILED",
+       "(55574528, '98b0629a')"
+      ],
+      [
+       "hold1798844133-n30-000018",
+       "FAILED",
+       "(55574528, '3238f2ba')"
+      ]
+     ]
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "drill-sigterm/hold1798844106": {
+  "run": "hold1798844106",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5,XRD2>DCACHE1",
+   "timeout": 420,
+   "verify": 200,
+   "sources": 4,
+   "count": 30,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=30",
+    "jobs": 30,
+    "size": 67108864,
+    "done": 30,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 17.98,
+    "files_per_s": 1.7,
+    "gbit_per_s": 0.896,
+    "peak_concurrent": 30,
+    "dur_p50_p95_p99_max": [
+     17.778,
+     17.878,
+     17.88,
+     17.88
+    ],
+    "wait_p50_p95_max": [
+     0.1,
+     0.104,
+     0.138
+    ],
+    "by_pair_p50_max": {
+     "XRD2->DCACHE1": [
+      15,
+      17.869,
+      17.88
+     ],
+     "XRD2->XRD5": [
+      15,
+      17.761,
+      17.828
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 106.129,
+     "cpu": 0.159,
+     "fds": 1155.0,
+     "goroutines": 2377.0,
+     "conns": 1146.0,
+     "active": 30.0,
+     "held": 0.0,
+     "gauge_bps": 114615910.4
+    },
+    "wall_s": 20.48,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 30,
+     "good": 30,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "drill-src-xrootd/hold1798844525": {
+  "run": "hold1798844525",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5,XRD2>DCACHE1",
+   "timeout": 420,
+   "verify": 200,
+   "sources": 4,
+   "overwrite": true,
+   "count": 30,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=30",
+    "jobs": 30,
+    "size": 67108864,
+    "done": 0,
+    "failed": 30,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {
+     "TRANSFER/TRANSFER/EIO/None/True": 30
+    },
+    "span_s": 0,
+    "files_per_s": null,
+    "gbit_per_s": null,
+    "peak_concurrent": 0,
+    "dur_p50_p95_p99_max": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "wait_p50_p95_max": [
+     null,
+     null,
+     null
+    ],
+    "by_pair_p50_max": {},
+    "rta_peak": {
+     "rss_mib": 29.547,
+     "cpu": 0.19,
+     "fds": 96.0,
+     "goroutines": 259.0,
+     "conns": 87.0,
+     "active": 30.0,
+     "held": 0.0,
+     "gauge_bps": 108162549.587
+    },
+    "wall_s": 9.43,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 30,
+     "good": 30,
+     "not_done": 30,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "fix1/hold1798842666": {
+  "run": "hold1798842666",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5",
+   "timeout": 900,
+   "verify": 60,
+   "sources": 4,
+   "count": 60,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=60",
+    "jobs": 60,
+    "size": 67108864,
+    "done": 60,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 23.11,
+    "files_per_s": 2.6,
+    "gbit_per_s": 1.394,
+    "peak_concurrent": 60,
+    "dur_p50_p95_p99_max": [
+     18.234,
+     23.091,
+     23.107,
+     23.107
+    ],
+    "wait_p50_p95_max": [
+     0.05,
+     0.051,
+     0.051
+    ],
+    "by_pair_p50_max": {
+     "XRD2->XRD5": [
+      60,
+      18.234,
+      23.107
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 41.012,
+     "cpu": 0.359,
+     "fds": 234.0,
+     "goroutines": 593.0,
+     "conns": 225.0,
+     "active": 60.0,
+     "held": 0.0,
+     "gauge_bps": 346080474.534
+    },
+    "wall_s": 25.61,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 60,
+     "good": 60
+    }
+   }
+  ],
+  "rta": "fix1"
+ },
+ "fix1/hold1798842699": {
+  "run": "hold1798842699",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5",
+   "timeout": 900,
+   "verify": 60,
+   "sources": 4,
+   "count": 60,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=60",
+    "jobs": 60,
+    "size": 67108864,
+    "done": 60,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 19.14,
+    "files_per_s": 3.1,
+    "gbit_per_s": 1.683,
+    "peak_concurrent": 60,
+    "dur_p50_p95_p99_max": [
+     17.65,
+     17.688,
+     17.722,
+     17.722
+    ],
+    "wait_p50_p95_max": [
+     0.921,
+     1.461,
+     1.518
+    ],
+    "by_pair_p50_max": {
+     "XRD2->XRD5": [
+      60,
+      17.65,
+      17.722
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 30.121,
+     "cpu": 0.898,
+     "fds": 75.0,
+     "goroutines": 272.0,
+     "conns": 66.0,
+     "active": 60.0,
+     "held": 46.0,
+     "gauge_bps": 412016875.749
+    },
+    "wall_s": 21.6,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 60,
+     "good": 60
+    }
+   }
+  ],
+  "rta": "fix1"
+ },
+ "fix2/hold1798842826": {
+  "run": "hold1798842826",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5",
+   "timeout": 900,
+   "verify": 60,
+   "sources": 4,
+   "count": 60,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=60",
+    "jobs": 60,
+    "size": 67108864,
+    "done": 60,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 23.15,
+    "files_per_s": 2.6,
+    "gbit_per_s": 1.391,
+    "peak_concurrent": 60,
+    "dur_p50_p95_p99_max": [
+     18.262,
+     23.113,
+     23.147,
+     23.147
+    ],
+    "wait_p50_p95_max": [
+     0.102,
+     0.103,
+     0.103
+    ],
+    "by_pair_p50_max": {
+     "XRD2->XRD5": [
+      60,
+      18.262,
+      23.147
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 39.211,
+     "cpu": 0.339,
+     "fds": 201.0,
+     "goroutines": 527.0,
+     "conns": 192.0,
+     "active": 60.0,
+     "held": 0.0,
+     "gauge_bps": 341355371.122
+    },
+    "wall_s": 25.61,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 60,
+     "good": 60
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "fix2/hold1798842859": {
+  "run": "hold1798842859",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5",
+   "timeout": 900,
+   "verify": 60,
+   "sources": 4,
+   "count": 60,
+   "mib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=60",
+    "jobs": 60,
+    "size": 67108864,
+    "done": 60,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 105.05,
+    "files_per_s": 0.6,
+    "gbit_per_s": 0.307,
+    "peak_concurrent": 13,
+    "dur_p50_p95_p99_max": [
+     17.677,
+     17.746,
+     17.765,
+     17.765
+    ],
+    "wait_p50_p95_max": [
+     45.127,
+     86.963,
+     87.434
+    ],
+    "by_pair_p50_max": {
+     "XRD2->XRD5": [
+      60,
+      17.677,
+      17.765
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 29.152,
+     "cpu": 0.808,
+     "fds": 46.0,
+     "goroutines": 207.0,
+     "conns": 37.0,
+     "active": 13.0,
+     "held": 59.0,
+     "gauge_bps": 86896157.353
+    },
+    "wall_s": 106.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 60,
+     "good": 60
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "fix2/hold1798843250": {
+  "run": "hold1798843250",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "count": 90,
+   "mib": 100,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=90",
+    "jobs": 90,
+    "size": 104857600,
+    "done": 90,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.91,
+    "files_per_s": 15.2,
+    "gbit_per_s": 12.766,
+    "peak_concurrent": 90,
+    "dur_p50_p95_p99_max": [
+     3.755,
+     5.698,
+     5.807,
+     5.807
+    ],
+    "wait_p50_p95_max": [
+     0.112,
+     0.113,
+     0.142
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      15,
+      4.829,
+      5.807
+     ],
+     "DCACHE1->XRD5": [
+      15,
+      2.45,
+      2.676
+     ],
+     "XRD2->DCACHE1": [
+      15,
+      3.695,
+      4.33
+     ],
+     "XRD2->XRD5": [
+      15,
+      3.755,
+      4.367
+     ],
+     "XRD5->DCACHE1": [
+      15,
+      2.657,
+      2.811
+     ],
+     "XRD5->XRD2": [
+      15,
+      5.128,
+      5.723
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 84.566,
+     "cpu": 0.309,
+     "fds": 743.0,
+     "goroutines": 1649.0,
+     "conns": 734.0,
+     "active": 90.0,
+     "held": 0.0,
+     "gauge_bps": 2165261182.521
+    },
+    "wall_s": 8.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 90,
+     "good": 90
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "fix2/lad1798843191": {
+  "run": "lad1798843191",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "mib": 16,
+   "steps": "10,50,100,200,400",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=10",
+    "jobs": 10,
+    "size": 16777216,
+    "done": 10,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 0.17,
+    "files_per_s": 59.6,
+    "gbit_per_s": 8.003,
+    "peak_concurrent": 10,
+    "dur_p50_p95_p99_max": [
+     0.128,
+     0.168,
+     0.168,
+     0.168
+    ],
+    "wait_p50_p95_max": [
+     0.08,
+     0.215,
+     0.215
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      1,
+      0.127,
+      0.127
+     ],
+     "DCACHE1->XRD5": [
+      1,
+      0.091,
+      0.091
+     ],
+     "XRD2->DCACHE1": [
+      2,
+      0.167,
+      0.167
+     ],
+     "XRD2->XRD5": [
+      2,
+      0.128,
+      0.128
+     ],
+     "XRD5->DCACHE1": [
+      2,
+      0.168,
+      0.168
+     ],
+     "XRD5->XRD2": [
+      2,
+      0.122,
+      0.122
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 34.383,
+     "cpu": 0.03,
+     "fds": 74.0,
+     "goroutines": 154.0,
+     "conns": 65.0,
+     "active": 0.0,
+     "held": 0.0,
+     "gauge_bps": 167772160.0
+    },
+    "wall_s": 2.42,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 10,
+     "good": 10
+    }
+   },
+   {
+    "label": "lad n=50",
+    "jobs": 50,
+    "size": 16777216,
+    "done": 50,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 0.56,
+    "files_per_s": 89.4,
+    "gbit_per_s": 12.002,
+    "peak_concurrent": 50,
+    "dur_p50_p95_p99_max": [
+     0.425,
+     0.551,
+     0.558,
+     0.558
+    ],
+    "wait_p50_p95_max": [
+     0.077,
+     0.078,
+     0.078
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      8,
+      0.547,
+      0.558
+     ],
+     "DCACHE1->XRD5": [
+      8,
+      0.288,
+      0.333
+     ],
+     "XRD2->DCACHE1": [
+      9,
+      0.449,
+      0.508
+     ],
+     "XRD2->XRD5": [
+      9,
+      0.218,
+      0.471
+     ],
+     "XRD5->DCACHE1": [
+      8,
+      0.425,
+      0.474
+     ],
+     "XRD5->XRD2": [
+      8,
+      0.455,
+      0.532
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 34.797,
+     "cpu": 0.359,
+     "fds": 149.0,
+     "goroutines": 304.0,
+     "conns": 140.0,
+     "active": 0.0,
+     "held": 0.0,
+     "gauge_bps": 838860800.0
+    },
+    "wall_s": 2.81,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 50,
+     "good": 50
+    }
+   },
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.46,
+    "files_per_s": 18.3,
+    "gbit_per_s": 2.457,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.812,
+     1.002,
+     5.441,
+     5.441
+    ],
+    "wait_p50_p95_max": [
+     0.077,
+     0.095,
+     0.095
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.916,
+      0.968
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.544,
+      5.441
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.919,
+      1.024
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.414,
+      0.511
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.914,
+      1.018
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.723,
+      0.984
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 39.895,
+     "cpu": 0.489,
+     "fds": 227.0,
+     "goroutines": 558.0,
+     "conns": 218.0,
+     "active": 59.0,
+     "held": 0.0,
+     "gauge_bps": 972269649.587
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 6.16,
+    "files_per_s": 32.5,
+    "gbit_per_s": 4.36,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.288,
+     2.118,
+     5.367,
+     6.106
+    ],
+    "wait_p50_p95_max": [
+     0.114,
+     0.133,
+     0.135
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.942,
+      2.179
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.206,
+      6.106
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.288,
+      1.593
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.796,
+      5.367
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.193,
+      1.505
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.995,
+      2.179
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 65.492,
+     "cpu": 1.227,
+     "fds": 608.0,
+     "goroutines": 1477.0,
+     "conns": 599.0,
+     "active": 180.0,
+     "held": 0.0,
+     "gauge_bps": 1695028325.486
+    },
+    "wall_s": 7.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200
+    }
+   },
+   {
+    "label": "lad n=400",
+    "jobs": 400,
+    "size": 16777216,
+    "done": 400,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 6.82,
+    "files_per_s": 58.6,
+    "gbit_per_s": 7.867,
+    "peak_concurrent": 400,
+    "dur_p50_p95_p99_max": [
+     2.991,
+     4.704,
+     4.923,
+     6.809
+    ],
+    "wait_p50_p95_max": [
+     0.142,
+     0.257,
+     0.284
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      66,
+      4.618,
+      6.809
+     ],
+     "DCACHE1->XRD5": [
+      66,
+      2.499,
+      6.294
+     ],
+     "XRD2->DCACHE1": [
+      67,
+      3.381,
+      3.867
+     ],
+     "XRD2->XRD5": [
+      67,
+      2.457,
+      3.309
+     ],
+     "XRD5->DCACHE1": [
+      67,
+      2.621,
+      3.198
+     ],
+     "XRD5->XRD2": [
+      67,
+      4.243,
+      4.642
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 93.227,
+     "cpu": 1.557,
+     "fds": 902.0,
+     "goroutines": 2284.0,
+     "conns": 893.0,
+     "active": 387.0,
+     "held": 0.0,
+     "gauge_bps": 1642711461.109
+    },
+    "wall_s": 8.83,
+    "publish_s": 0.02,
+    "verified": {
+     "checked": 200,
+     "good": 200
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "fix2/lad1798843235": {
+  "run": "lad1798843235",
+  "args": {
+   "cmd": "ladder",
+   "mode": "push",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "mib": 16,
+   "steps": "50,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=50",
+    "jobs": 50,
+    "size": 16777216,
+    "done": 50,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 0.69,
+    "files_per_s": 72.4,
+    "gbit_per_s": 9.721,
+    "peak_concurrent": 49,
+    "dur_p50_p95_p99_max": [
+     0.44,
+     0.579,
+     0.591,
+     0.591
+    ],
+    "wait_p50_p95_max": [
+     0.103,
+     0.104,
+     0.138
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      8,
+      0.57,
+      0.591
+     ],
+     "DCACHE1->XRD5": [
+      8,
+      0.439,
+      0.453
+     ],
+     "XRD2->DCACHE1": [
+      9,
+      0.464,
+      0.488
+     ],
+     "XRD2->XRD5": [
+      9,
+      0.27,
+      0.331
+     ],
+     "XRD5->DCACHE1": [
+      8,
+      0.389,
+      0.452
+     ],
+     "XRD5->XRD2": [
+      8,
+      0.456,
+      0.483
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 91.82,
+     "cpu": 0.11,
+     "fds": 847.0,
+     "goroutines": 1700.0,
+     "conns": 838.0,
+     "active": 42.0,
+     "held": 0.0,
+     "gauge_bps": 704643072.0
+    },
+    "wall_s": 2.42,
+    "publish_s": 0.0,
+    "verified": {
+     "checked": 50,
+     "good": 50
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 2.48,
+    "files_per_s": 80.6,
+    "gbit_per_s": 10.815,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.466,
+     2.413,
+     2.441,
+     2.48
+    ],
+    "wait_p50_p95_max": [
+     0.145,
+     0.153,
+     0.153
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      2.358,
+      2.48
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.731,
+      1.819
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.382,
+      1.505
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.171,
+      1.352
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.394,
+      1.55
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.752,
+      2.158
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 86.012,
+     "cpu": 0.528,
+     "fds": 802.0,
+     "goroutines": 1888.0,
+     "conns": 793.0,
+     "active": 200.0,
+     "held": 0.0,
+     "gauge_bps": 1597576486.653
+    },
+    "wall_s": 4.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "fix2/sml1798843265": {
+  "run": "sml1798843265",
+  "args": {
+   "cmd": "smallfiles",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "count": 3000,
+   "kib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "sml n=3000",
+    "jobs": 3000,
+    "size": 65536,
+    "done": 2998,
+    "failed": 2,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {
+     "TRANSFER/TRANSFER/EIO/None/True": 2
+    },
+    "span_s": 12.75,
+    "files_per_s": 235.1,
+    "gbit_per_s": 0.123,
+    "peak_concurrent": 500,
+    "dur_p50_p95_p99_max": [
+     2.275,
+     4.165,
+     4.699,
+     5.342
+    ],
+    "wait_p50_p95_max": [
+     5.303,
+     10.803,
+     11.297
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      500,
+      2.387,
+      3.238
+     ],
+     "DCACHE1->XRD5": [
+      500,
+      2.341,
+      3.199
+     ],
+     "XRD2->DCACHE1": [
+      498,
+      3.764,
+      5.342
+     ],
+     "XRD2->XRD5": [
+      500,
+      0.011,
+      0.598
+     ],
+     "XRD5->DCACHE1": [
+      500,
+      3.735,
+      5.317
+     ],
+     "XRD5->XRD2": [
+      500,
+      0.012,
+      0.677
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 104.711,
+     "cpu": 1.426,
+     "fds": 1046.0,
+     "goroutines": 2713.0,
+     "conns": 1037.0,
+     "active": 500.0,
+     "held": 0.0,
+     "gauge_bps": 167269336.139
+    },
+    "wall_s": 143.86,
+    "publish_s": 0.14,
+    "verified": {
+     "checked": 200,
+     "good": 199
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "fix3/sml1798846212": {
+  "run": "sml1798846212",
+  "args": {
+   "cmd": "smallfiles",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "overwrite": true,
+   "count": 1500,
+   "kib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "sml n=1500",
+    "jobs": 1500,
+    "size": 65536,
+    "done": 1500,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 3.36,
+    "files_per_s": 446.3,
+    "gbit_per_s": 0.234,
+    "peak_concurrent": 500,
+    "dur_p50_p95_p99_max": [
+     0.65,
+     1.401,
+     1.612,
+     1.948
+    ],
+    "wait_p50_p95_max": [
+     0.962,
+     2.273,
+     2.396
+    ],
+    "by_pair_p50_max": {
+     "XRD2->XRD5": [
+      1500,
+      0.65,
+      1.948
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 165.633,
+     "cpu": 2.596,
+     "fds": 3027.0,
+     "goroutines": 4412.0,
+     "conns": 1223.0,
+     "active": 500.0,
+     "held": 0.0,
+     "gauge_bps": 43140531.27
+    },
+    "wall_s": 5.6,
+    "publish_s": 0.08,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix3"
+ },
+ "fix3/sml1798846225": {
+  "run": "sml1798846225",
+  "args": {
+   "cmd": "smallfiles",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5",
+   "timeout": 900,
+   "verify": 200,
+   "sources": 4,
+   "overwrite": true,
+   "count": 1500,
+   "kib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "sml n=1500",
+    "jobs": 1500,
+    "size": 65536,
+    "done": 1500,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 42.59,
+    "files_per_s": 35.2,
+    "gbit_per_s": 0.018,
+    "peak_concurrent": 4,
+    "dur_p50_p95_p99_max": [
+     0.014,
+     0.019,
+     0.023,
+     0.055
+    ],
+    "wait_p50_p95_max": [
+     22.101,
+     41.418,
+     42.672
+    ],
+    "by_pair_p50_max": {
+     "XRD2->XRD5": [
+      1500,
+      0.014,
+      0.055
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 56.914,
+     "cpu": 0.837,
+     "fds": 22.0,
+     "goroutines": 684.0,
+     "conns": 13.0,
+     "active": 16.0,
+     "held": 353.0,
+     "gauge_bps": 3932160.0
+    },
+    "wall_s": 47.67,
+    "publish_s": 0.09,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix3"
+ },
+ "scale/hold1798844639": {
+  "run": "hold1798844639",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5,XRD2>DCACHE1,XRD5>DCACHE1,XRD5>XRD2",
+   "timeout": 400,
+   "verify": 1000,
+   "sources": 4,
+   "overwrite": true,
+   "count": 1000,
+   "mib": 8,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=1000",
+    "jobs": 1000,
+    "size": 8388608,
+    "done": 1000,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 284.58,
+    "files_per_s": 3.5,
+    "gbit_per_s": 0.236,
+    "peak_concurrent": 1000,
+    "dur_p50_p95_p99_max": [
+     72.877,
+     214.521,
+     283.885,
+     284.429
+    ],
+    "wait_p50_p95_max": [
+     0.621,
+     0.822,
+     0.93
+    ],
+    "by_pair_p50_max": {
+     "XRD2->DCACHE1": [
+      250,
+      143.665,
+      284.429
+     ],
+     "XRD2->XRD5": [
+      250,
+      71.361,
+      72.004
+     ],
+     "XRD5->DCACHE1": [
+      250,
+      143.88,
+      284.34
+     ],
+     "XRD5->XRD2": [
+      250,
+      71.177,
+      72.063
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 178.156,
+     "cpu": 2.573,
+     "fds": 1961.0,
+     "goroutines": 5924.0,
+     "conns": 1952.0,
+     "active": 1000.0,
+     "held": 0.0,
+     "gauge_bps": 126743771.841
+    },
+    "wall_s": 287.21,
+    "publish_s": 0.05,
+    "verified": {
+     "checked": 1000,
+     "good": 1000,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "scale/hold1798844967": {
+  "run": "hold1798844967",
+  "args": {
+   "cmd": "hold",
+   "mode": "pull",
+   "pairs": "XRD2>XRD5,XRD5>XRD2",
+   "timeout": 400,
+   "verify": 2000,
+   "sources": 4,
+   "overwrite": true,
+   "count": 2000,
+   "mib": 8,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "hold n=2000",
+    "jobs": 2000,
+    "size": 8388608,
+    "done": 0,
+    "failed": 2000,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {
+     "TRANSFER/TRANSFER/EIO/None/True": 1296,
+     "TRANSFER/TRANSFER/ECONNRESET/None/True": 444,
+     "TRANSFER/TRANSFER/EIO/500/True": 150,
+     "TRANSFER/TRANSFER/ECONNREFUSED/None/True": 1,
+     "DESTINATION/PREPARATION/ECONNRESET/None/True": 96,
+     "TRANSFER/TRANSFER/EUNKNOWN/None/True": 13
+    },
+    "span_s": 0,
+    "files_per_s": null,
+    "gbit_per_s": null,
+    "peak_concurrent": 0,
+    "dur_p50_p95_p99_max": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "wait_p50_p95_max": [
+     null,
+     null,
+     null
+    ],
+    "by_pair_p50_max": {},
+    "rta_peak": {
+     "rss_mib": 350.84,
+     "cpu": 3.692,
+     "fds": 5523.0,
+     "goroutines": 10346.0,
+     "conns": 2899.0,
+     "active": 1990.0,
+     "held": 0.0,
+     "gauge_bps": 70624870.4
+    },
+    "wall_s": 20.82,
+    "publish_s": 0.09,
+    "verified": {
+     "checked": 2000,
+     "good": 1497,
+     "not_done": 2000,
+     "bad": [
+      [
+       "hold1798844967-n2000-000001",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000003",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000005",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000007",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000009",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000011",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000013",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000015",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000017",
+       "FAILED",
+       "(0, '00000001')"
+      ],
+      [
+       "hold1798844967-n2000-000018",
+       "FAILED",
+       "(0, '00000001')"
+      ]
+     ]
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "small2/sml1798844029": {
+  "run": "sml1798844029",
+  "args": {
+   "cmd": "smallfiles",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 3000,
+   "sources": 4,
+   "count": 3000,
+   "kib": 64,
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "sml n=3000",
+    "jobs": 3000,
+    "size": 65536,
+    "done": 3000,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 13.45,
+    "files_per_s": 223.1,
+    "gbit_per_s": 0.117,
+    "peak_concurrent": 499,
+    "dur_p50_p95_p99_max": [
+     2.047,
+     6.37,
+     6.936,
+     7.338
+    ],
+    "wait_p50_p95_max": [
+     6.88,
+     11.291,
+     12.06
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      500,
+      2.075,
+      3.072
+     ],
+     "DCACHE1->XRD5": [
+      500,
+      2.06,
+      3.064
+     ],
+     "XRD2->DCACHE1": [
+      500,
+      3.331,
+      7.296
+     ],
+     "XRD2->XRD5": [
+      500,
+      0.015,
+      0.458
+     ],
+     "XRD5->DCACHE1": [
+      500,
+      3.335,
+      7.338
+     ],
+     "XRD5->XRD2": [
+      500,
+      0.018,
+      0.677
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 114.965,
+     "cpu": 1.701,
+     "fds": 1198.0,
+     "goroutines": 3063.0,
+     "conns": 1189.0,
+     "active": 500.0,
+     "held": 0.0,
+     "gauge_bps": 24152438.817
+    },
+    "wall_s": 15.47,
+    "publish_s": 0.15,
+    "verified": {
+     "checked": 3000,
+     "good": 3000,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix2"
+ },
+ "repeat/rta-f0bc61a79d61/lad1798846393": {
+  "run": "lad1798846393",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.18,
+    "files_per_s": 85.0,
+    "gbit_per_s": 11.413,
+    "peak_concurrent": 99,
+    "dur_p50_p95_p99_max": [
+     0.78,
+     1.039,
+     1.069,
+     1.069
+    ],
+    "wait_p50_p95_max": [
+     0.127,
+     0.138,
+     0.15
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.986,
+      1.069
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.662,
+      1.007
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.773,
+      0.985
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.468,
+      0.602
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.808,
+      0.967
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.786,
+      1.041
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 37.387,
+     "cpu": 0.668,
+     "fds": 229.0,
+     "goroutines": 537.0,
+     "conns": 220.0,
+     "active": 97.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 3.41,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.43,
+    "files_per_s": 70.6,
+    "gbit_per_s": 9.475,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.705,
+     1.187,
+     1.302,
+     1.327
+    ],
+    "wait_p50_p95_max": [
+     0.111,
+     0.126,
+     0.133
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      1.032,
+      1.327
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.603,
+      1.216
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.771,
+      1.029
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.555,
+      0.668
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.756,
+      0.902
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.705,
+      0.805
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 41.312,
+     "cpu": 0.429,
+     "fds": 256.0,
+     "goroutines": 612.0,
+     "conns": 247.0,
+     "active": 52.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 3.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.74,
+    "files_per_s": 34.9,
+    "gbit_per_s": 4.68,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.365,
+     1.839,
+     5.694,
+     5.706
+    ],
+    "wait_p50_p95_max": [
+     0.112,
+     0.151,
+     0.151
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.744,
+      5.706
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.365,
+      1.752
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.417,
+      1.498
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.035,
+      1.191
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.285,
+      1.5
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.553,
+      1.854
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 59.969,
+     "cpu": 0.976,
+     "fds": 483.0,
+     "goroutines": 1234.0,
+     "conns": 474.0,
+     "active": 194.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 8.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "repeat/rta-f0bc61a79d61/lad1798846453": {
+  "run": "lad1798846453",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.15,
+    "files_per_s": 19.4,
+    "gbit_per_s": 2.604,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.887,
+     1.061,
+     5.137,
+     5.137
+    ],
+    "wait_p50_p95_max": [
+     0.067,
+     0.074,
+     0.196
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      1.025,
+      1.065
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.751,
+      1.427
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.96,
+      5.137
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.786,
+      5.08
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.897,
+      1.044
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.862,
+      1.059
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 39.5,
+     "cpu": 0.678,
+     "fds": 280.0,
+     "goroutines": 644.0,
+     "conns": 271.0,
+     "active": 100.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 8.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.06,
+    "files_per_s": 94.9,
+    "gbit_per_s": 12.733,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.73,
+     0.925,
+     0.959,
+     0.963
+    ],
+    "wait_p50_p95_max": [
+     0.109,
+     0.134,
+     0.135
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.904,
+      0.954
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.564,
+      0.617
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.871,
+      0.959
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.424,
+      0.549
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.861,
+      0.925
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.694,
+      0.963
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 39.5,
+     "cpu": 0.309,
+     "fds": 278.0,
+     "goroutines": 562.0,
+     "conns": 269.0,
+     "active": 56.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 3.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.62,
+    "files_per_s": 35.6,
+    "gbit_per_s": 4.776,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.328,
+     1.995,
+     5.517,
+     5.542
+    ],
+    "wait_p50_p95_max": [
+     0.099,
+     0.138,
+     0.163
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.965,
+      2.357
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.208,
+      5.542
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.486,
+      1.603
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.134,
+      1.368
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.289,
+      1.38
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.847,
+      1.992
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 56.539,
+     "cpu": 1.028,
+     "fds": 489.0,
+     "goroutines": 1278.0,
+     "conns": 480.0,
+     "active": 192.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 7.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "repeat/rta-f0bc61a79d61/lad1798846517": {
+  "run": "lad1798846517",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.5,
+    "files_per_s": 18.2,
+    "gbit_per_s": 2.439,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.85,
+     5.075,
+     5.492,
+     5.492
+    ],
+    "wait_p50_p95_max": [
+     0.026,
+     0.039,
+     0.164
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      1.016,
+      1.055
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.613,
+      5.312
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.982,
+      5.492
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.474,
+      0.659
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.874,
+      5.109
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.817,
+      5.075
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 37.902,
+     "cpu": 0.628,
+     "fds": 210.0,
+     "goroutines": 519.0,
+     "conns": 202.0,
+     "active": 96.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 8.42,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.46,
+    "files_per_s": 69.3,
+    "gbit_per_s": 9.304,
+    "peak_concurrent": 101,
+    "dur_p50_p95_p99_max": [
+     0.66,
+     0.964,
+     1.198,
+     1.437
+    ],
+    "wait_p50_p95_max": [
+     0.041,
+     0.058,
+     0.058
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.91,
+      0.964
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.612,
+      1.437
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.623,
+      0.739
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.634,
+      0.72
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.601,
+      0.744
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.919,
+      1.198
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 42.102,
+     "cpu": 0.449,
+     "fds": 249.0,
+     "goroutines": 553.0,
+     "conns": 240.0,
+     "active": 32.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 3.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 6.32,
+    "files_per_s": 31.6,
+    "gbit_per_s": 4.247,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.534,
+     1.965,
+     2.033,
+     6.317
+    ],
+    "wait_p50_p95_max": [
+     0.11,
+     0.164,
+     0.166
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.784,
+      6.317
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.197,
+      1.668
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.56,
+      1.63
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.897,
+      1.301
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.559,
+      1.666
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.894,
+      2.033
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 58.059,
+     "cpu": 1.027,
+     "fds": 528.0,
+     "goroutines": 1310.0,
+     "conns": 519.0,
+     "active": 196.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 8.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "repeat/rta-f0bc61a79d61/lad1798846582": {
+  "run": "lad1798846582",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.15,
+    "files_per_s": 19.4,
+    "gbit_per_s": 2.608,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.873,
+     1.049,
+     5.106,
+     5.106
+    ],
+    "wait_p50_p95_max": [
+     0.041,
+     0.08,
+     0.175
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.947,
+      0.986
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.609,
+      1.436
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.918,
+      1.049
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.429,
+      5.058
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.991,
+      5.106
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.775,
+      1.018
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 37.102,
+     "cpu": 0.599,
+     "fds": 224.0,
+     "goroutines": 534.0,
+     "conns": 215.0,
+     "active": 98.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 7.42,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.41,
+    "files_per_s": 18.7,
+    "gbit_per_s": 2.508,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.757,
+     1.017,
+     1.052,
+     5.303
+    ],
+    "wait_p50_p95_max": [
+     0.113,
+     0.129,
+     0.13
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.963,
+      1.043
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.717,
+      5.303
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.852,
+      0.882
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.696,
+      0.757
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.724,
+      0.878
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.893,
+      1.052
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 45.953,
+     "cpu": 0.469,
+     "fds": 293.0,
+     "goroutines": 725.0,
+     "conns": 284.0,
+     "active": 78.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 7.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 2.17,
+    "files_per_s": 92.1,
+    "gbit_per_s": 12.359,
+    "peak_concurrent": 199,
+    "dur_p50_p95_p99_max": [
+     1.498,
+     1.998,
+     2.054,
+     2.067
+    ],
+    "wait_p50_p95_max": [
+     0.143,
+     0.177,
+     0.179
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.868,
+      2.067
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.195,
+      1.562
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.588,
+      1.8
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.09,
+      1.357
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.463,
+      1.769
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.954,
+      2.049
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 54.176,
+     "cpu": 0.877,
+     "fds": 441.0,
+     "goroutines": 1138.0,
+     "conns": 432.0,
+     "active": 196.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 4.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "repeat/rta-f0bc61a79d61/lad1798846643": {
+  "run": "lad1798846643",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.14,
+    "files_per_s": 19.5,
+    "gbit_per_s": 2.613,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.975,
+     1.346,
+     5.107,
+     5.107
+    ],
+    "wait_p50_p95_max": [
+     0.049,
+     0.07,
+     0.179
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      1.061,
+      1.161
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.685,
+      0.904
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      1.125,
+      5.107
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.625,
+      5.075
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      1.324,
+      1.346
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.75,
+      0.975
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 39.203,
+     "cpu": 0.708,
+     "fds": 257.0,
+     "goroutines": 611.0,
+     "conns": 248.0,
+     "active": 100.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 7.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 99,
+    "failed": 2,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {
+     "DESTINATION/PREPARATION/EUNKNOWN/None/True": 2
+    },
+    "span_s": 5.29,
+    "files_per_s": 18.7,
+    "gbit_per_s": 2.513,
+    "peak_concurrent": 99,
+    "dur_p50_p95_p99_max": [
+     0.837,
+     0.973,
+     5.275,
+     5.275
+    ],
+    "wait_p50_p95_max": [
+     0.103,
+     0.107,
+     0.108
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      15,
+      0.911,
+      0.976
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.552,
+      5.275
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.848,
+      0.94
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.422,
+      0.539
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.848,
+      0.931
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.843,
+      0.983
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 38.168,
+     "cpu": 0.319,
+     "fds": 255.0,
+     "goroutines": 526.0,
+     "conns": 246.0,
+     "active": 62.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 22,
+     "good": 22,
+     "not_done": 2,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.56,
+    "files_per_s": 36.0,
+    "gbit_per_s": 4.831,
+    "peak_concurrent": 199,
+    "dur_p50_p95_p99_max": [
+     1.481,
+     2.133,
+     2.164,
+     5.453
+    ],
+    "wait_p50_p95_max": [
+     0.157,
+     0.21,
+     0.212
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.937,
+      2.139
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      0.983,
+      5.453
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.54,
+      1.705
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.307,
+      1.611
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.304,
+      1.504
+     ],
+     "XRD5->XRD2": [
+      33,
+      2.013,
+      2.164
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 61.328,
+     "cpu": 1.167,
+     "fds": 557.0,
+     "goroutines": 1328.0,
+     "conns": 548.0,
+     "active": 188.0,
+     "held": 0.0,
+     "gauge_bps": 0.0
+    },
+    "wall_s": 7.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "f0bc61a79d61"
+ },
+ "repeat/rta-fix3/lad1798846421": {
+  "run": "lad1798846421",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.14,
+    "files_per_s": 19.5,
+    "gbit_per_s": 2.611,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.863,
+     1.381,
+     5.107,
+     5.107
+    ],
+    "wait_p50_p95_max": [
+     0.039,
+     0.068,
+     0.173
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.958,
+      1.046
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.613,
+      0.702
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.995,
+      5.107
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.528,
+      5.071
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      1.02,
+      5.091
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.833,
+      5.039
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 41.699,
+     "cpu": 0.718,
+     "fds": 282.0,
+     "goroutines": 664.0,
+     "conns": 273.0,
+     "active": 97.0,
+     "held": 0.0,
+     "gauge_bps": 1521188847.168
+    },
+    "wall_s": 7.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 100,
+    "failed": 1,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {
+     "DESTINATION/PREPARATION/EUNKNOWN/None/True": 1
+    },
+    "span_s": 5.28,
+    "files_per_s": 19.0,
+    "gbit_per_s": 2.544,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.723,
+     0.925,
+     5.276,
+     5.276
+    ],
+    "wait_p50_p95_max": [
+     0.105,
+     0.11,
+     0.11
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.855,
+      0.901
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.6,
+      5.276
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.76,
+      0.836
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.596,
+      0.716
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.737,
+      0.888
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.81,
+      0.931
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 41.832,
+     "cpu": 0.319,
+     "fds": 279.0,
+     "goroutines": 564.0,
+     "conns": 270.0,
+     "active": 57.0,
+     "held": 0.0,
+     "gauge_bps": 939524096.0
+    },
+    "wall_s": 7.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 21,
+     "good": 21,
+     "not_done": 1,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 2.29,
+    "files_per_s": 87.2,
+    "gbit_per_s": 11.703,
+    "peak_concurrent": 199,
+    "dur_p50_p95_p99_max": [
+     1.592,
+     2.079,
+     2.123,
+     2.19
+    ],
+    "wait_p50_p95_max": [
+     0.142,
+     0.162,
+     0.163
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.786,
+      2.19
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.079,
+      2.026
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.637,
+      2.123
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.878,
+      1.119
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.849,
+      2.122
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.653,
+      1.924
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 52.59,
+     "cpu": 0.888,
+     "fds": 438.0,
+     "goroutines": 1119.0,
+     "conns": 429.0,
+     "active": 193.0,
+     "held": 0.0,
+     "gauge_bps": 1499892200.859
+    },
+    "wall_s": 4.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix3"
+ },
+ "repeat/rta-fix3/lad1798846485": {
+  "run": "lad1798846485",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.14,
+    "files_per_s": 19.4,
+    "gbit_per_s": 2.609,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.836,
+     0.999,
+     5.106,
+     5.106
+    ],
+    "wait_p50_p95_max": [
+     0.075,
+     0.101,
+     0.201
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.925,
+      0.996
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.547,
+      0.706
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.951,
+      5.106
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.538,
+      5.074
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.97,
+      5.087
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.865,
+      5.045
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 37.883,
+     "cpu": 0.598,
+     "fds": 208.0,
+     "goroutines": 517.0,
+     "conns": 200.0,
+     "active": 99.0,
+     "held": 0.0,
+     "gauge_bps": 1577058304.0
+    },
+    "wall_s": 7.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.12,
+    "files_per_s": 90.2,
+    "gbit_per_s": 12.105,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.687,
+     0.953,
+     1.004,
+     1.005
+    ],
+    "wait_p50_p95_max": [
+     0.114,
+     0.121,
+     0.122
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.937,
+      1.004
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.665,
+      0.697
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.663,
+      0.83
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.585,
+      0.696
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.727,
+      0.808
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.656,
+      1.005
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 42.484,
+     "cpu": 0.449,
+     "fds": 260.0,
+     "goroutines": 617.0,
+     "conns": 251.0,
+     "active": 49.0,
+     "held": 0.0,
+     "gauge_bps": 872415232.0
+    },
+    "wall_s": 3.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 6.04,
+    "files_per_s": 33.1,
+    "gbit_per_s": 4.448,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.56,
+     2.049,
+     6.013,
+     6.021
+    ],
+    "wait_p50_p95_max": [
+     0.124,
+     0.154,
+     0.173
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.637,
+      6.021
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.098,
+      5.692
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.683,
+      2.069
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.784,
+      1.131
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.652,
+      2.056
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.757,
+      1.91
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 54.07,
+     "cpu": 0.778,
+     "fds": 424.0,
+     "goroutines": 1078.0,
+     "conns": 415.0,
+     "active": 190.0,
+     "held": 0.0,
+     "gauge_bps": 1653247578.544
+    },
+    "wall_s": 8.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix3"
+ },
+ "repeat/rta-fix3/lad1798846550": {
+  "run": "lad1798846550",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.38,
+    "files_per_s": 18.6,
+    "gbit_per_s": 2.493,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.872,
+     1.09,
+     5.348,
+     5.348
+    ],
+    "wait_p50_p95_max": [
+     0.044,
+     0.072,
+     0.176
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.966,
+      1.09
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.685,
+      1.074
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.882,
+      1.09
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.58,
+      5.348
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.942,
+      1.093
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.751,
+      1.023
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 36.715,
+     "cpu": 0.718,
+     "fds": 249.0,
+     "goroutines": 600.0,
+     "conns": 241.0,
+     "active": 100.0,
+     "held": 0.0,
+     "gauge_bps": 1624806864.974
+    },
+    "wall_s": 8.42,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.05,
+    "files_per_s": 95.9,
+    "gbit_per_s": 12.875,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.716,
+     0.92,
+     0.945,
+     0.949
+    ],
+    "wait_p50_p95_max": [
+     0.11,
+     0.128,
+     0.128
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.878,
+      0.945
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.608,
+      0.689
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.774,
+      0.819
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.556,
+      0.679
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.724,
+      0.911
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.719,
+      0.949
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 39.152,
+     "cpu": 0.369,
+     "fds": 246.0,
+     "goroutines": 537.0,
+     "conns": 237.0,
+     "active": 55.0,
+     "held": 0.0,
+     "gauge_bps": 922746880.0
+    },
+    "wall_s": 3.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.6,
+    "files_per_s": 35.7,
+    "gbit_per_s": 4.795,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.445,
+     1.936,
+     2.009,
+     5.585
+    ],
+    "wait_p50_p95_max": [
+     0.073,
+     0.089,
+     0.114
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.816,
+      2.009
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.148,
+      5.585
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.481,
+      1.829
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.928,
+      1.153
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.473,
+      1.814
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.629,
+      1.999
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 52.629,
+     "cpu": 0.898,
+     "fds": 433.0,
+     "goroutines": 1115.0,
+     "conns": 424.0,
+     "active": 189.0,
+     "held": 0.0,
+     "gauge_bps": 1841979063.869
+    },
+    "wall_s": 7.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix3"
+ },
+ "repeat/rta-fix3/lad1798846614": {
+  "run": "lad1798846614",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.45,
+    "files_per_s": 18.4,
+    "gbit_per_s": 2.464,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.796,
+     1.45,
+     5.41,
+     5.41
+    ],
+    "wait_p50_p95_max": [
+     0.049,
+     0.079,
+     0.177
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.912,
+      5.41
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.645,
+      5.299
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.777,
+      5.099
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.526,
+      0.691
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.847,
+      0.936
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.847,
+      0.97
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 36.695,
+     "cpu": 0.658,
+     "fds": 219.0,
+     "goroutines": 535.0,
+     "conns": 210.0,
+     "active": 96.0,
+     "held": 0.0,
+     "gauge_bps": 1505589786.926
+    },
+    "wall_s": 8.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.28,
+    "files_per_s": 79.1,
+    "gbit_per_s": 10.618,
+    "peak_concurrent": 101,
+    "dur_p50_p95_p99_max": [
+     0.768,
+     0.98,
+     1.0,
+     1.258
+    ],
+    "wait_p50_p95_max": [
+     0.044,
+     0.059,
+     0.059
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.927,
+      0.99
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.615,
+      0.769
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.771,
+      0.931
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.597,
+      0.691
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.769,
+      0.798
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.899,
+      1.258
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 43.387,
+     "cpu": 0.588,
+     "fds": 302.0,
+     "goroutines": 708.0,
+     "conns": 293.0,
+     "active": 56.0,
+     "held": 0.0,
+     "gauge_bps": 902528085.65
+    },
+    "wall_s": 3.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 2.03,
+    "files_per_s": 98.5,
+    "gbit_per_s": 13.216,
+    "peak_concurrent": 199,
+    "dur_p50_p95_p99_max": [
+     1.369,
+     1.864,
+     1.907,
+     1.918
+    ],
+    "wait_p50_p95_max": [
+     0.133,
+     0.174,
+     0.175
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.694,
+      1.811
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.041,
+      1.645
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.382,
+      1.551
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.796,
+      1.109
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.385,
+      1.54
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.824,
+      1.918
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 52.367,
+     "cpu": 0.658,
+     "fds": 418.0,
+     "goroutines": 1008.0,
+     "conns": 409.0,
+     "active": 186.0,
+     "held": 0.0,
+     "gauge_bps": 1886993507.637
+    },
+    "wall_s": 4.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix3"
+ },
+ "repeat/rta-fix3/lad1798846678": {
+  "run": "lad1798846678",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 20,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.13,
+    "files_per_s": 19.5,
+    "gbit_per_s": 2.617,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.871,
+     1.109,
+     5.08,
+     5.08
+    ],
+    "wait_p50_p95_max": [
+     0.04,
+     0.085,
+     0.173
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.941,
+      1.017
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.521,
+      1.481
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      1.053,
+      1.109
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.585,
+      5.08
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.929,
+      1.109
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.726,
+      1.312
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 40.652,
+     "cpu": 0.728,
+     "fds": 262.0,
+     "goroutines": 612.0,
+     "conns": 253.0,
+     "active": 97.0,
+     "held": 0.0,
+     "gauge_bps": 1556346099.892
+    },
+    "wall_s": 7.42,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.05,
+    "files_per_s": 95.8,
+    "gbit_per_s": 12.859,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.803,
+     0.929,
+     0.944,
+     0.95
+    ],
+    "wait_p50_p95_max": [
+     0.112,
+     0.117,
+     0.118
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.886,
+      0.95
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.568,
+      0.882
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.857,
+      0.93
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.412,
+      0.523
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.903,
+      0.926
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.576,
+      0.939
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 39.379,
+     "cpu": 0.339,
+     "fds": 258.0,
+     "goroutines": 544.0,
+     "conns": 249.0,
+     "active": 57.0,
+     "held": 0.0,
+     "gauge_bps": 956301312.0
+    },
+    "wall_s": 3.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 2.02,
+    "files_per_s": 98.8,
+    "gbit_per_s": 13.264,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.365,
+     1.928,
+     1.971,
+     1.993
+    ],
+    "wait_p50_p95_max": [
+     0.115,
+     0.121,
+     0.125
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.781,
+      1.904
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.312,
+      1.807
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.286,
+      1.713
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.96,
+      1.093
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.386,
+      1.693
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.505,
+      1.993
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 54.281,
+     "cpu": 0.947,
+     "fds": 440.0,
+     "goroutines": 1166.0,
+     "conns": 431.0,
+     "active": 194.0,
+     "held": 0.0,
+     "gauge_bps": 2007346567.857
+    },
+    "wall_s": 4.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 20,
+     "good": 20,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix3"
+ },
+ "repeat/rta-fix4/lad1798847094": {
+  "run": "lad1798847094",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 400,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.43,
+    "files_per_s": 18.4,
+    "gbit_per_s": 2.471,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.739,
+     1.087,
+     5.418,
+     5.418
+    ],
+    "wait_p50_p95_max": [
+     0.112,
+     0.12,
+     0.246
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.948,
+      0.979
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.568,
+      0.624
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      1.022,
+      1.041
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.413,
+      5.099
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.868,
+      5.418
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.7,
+      5.366
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 37.289,
+     "cpu": 0.429,
+     "fds": 207.0,
+     "goroutines": 497.0,
+     "conns": 198.0,
+     "active": 98.0,
+     "held": 0.0,
+     "gauge_bps": 1568717512.283
+    },
+    "wall_s": 8.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.3,
+    "files_per_s": 77.9,
+    "gbit_per_s": 10.46,
+    "peak_concurrent": 101,
+    "dur_p50_p95_p99_max": [
+     0.72,
+     0.972,
+     1.264,
+     1.291
+    ],
+    "wait_p50_p95_max": [
+     0.106,
+     0.131,
+     0.132
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.907,
+      0.982
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.636,
+      1.291
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.692,
+      0.764
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.66,
+      0.729
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.725,
+      0.79
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.864,
+      1.264
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 40.723,
+     "cpu": 0.459,
+     "fds": 244.0,
+     "goroutines": 597.0,
+     "conns": 235.0,
+     "active": 60.0,
+     "held": 0.0,
+     "gauge_bps": 952522565.015
+    },
+    "wall_s": 3.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 101,
+     "good": 101,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.59,
+    "files_per_s": 35.8,
+    "gbit_per_s": 4.806,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.418,
+     1.926,
+     1.975,
+     5.582
+    ],
+    "wait_p50_p95_max": [
+     0.117,
+     0.152,
+     0.167
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.733,
+      1.926
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.202,
+      5.582
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.354,
+      1.579
+     ],
+     "XRD2->XRD5": [
+      34,
+      0.906,
+      1.224
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.418,
+      1.542
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.839,
+      1.975
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 59.148,
+     "cpu": 0.928,
+     "fds": 486.0,
+     "goroutines": 1223.0,
+     "conns": 477.0,
+     "active": 191.0,
+     "held": 0.0,
+     "gauge_bps": 1874913342.362
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix4"
+ },
+ "repeat/rta-fix4/lad1798847125": {
+  "run": "lad1798847125",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 400,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.32,
+    "files_per_s": 18.8,
+    "gbit_per_s": 2.524,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.761,
+     4.737,
+     5.317,
+     5.317
+    ],
+    "wait_p50_p95_max": [
+     0.094,
+     0.098,
+     0.231
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.854,
+      5.317
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.629,
+      0.785
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.862,
+      5.089
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.534,
+      5.047
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.852,
+      4.779
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.79,
+      4.737
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 55.68,
+     "cpu": 0.259,
+     "fds": 405.0,
+     "goroutines": 901.0,
+     "conns": 396.0,
+     "active": 98.0,
+     "held": 0.0,
+     "gauge_bps": 1560281088.0
+    },
+    "wall_s": 8.42,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.44,
+    "files_per_s": 18.6,
+    "gbit_per_s": 2.491,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.77,
+     0.934,
+     1.345,
+     5.331
+    ],
+    "wait_p50_p95_max": [
+     0.111,
+     0.118,
+     0.119
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.906,
+      0.966
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.818,
+      5.331
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.77,
+      0.925
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.375,
+      0.51
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.814,
+      0.902
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.728,
+      0.892
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 55.168,
+     "cpu": 0.369,
+     "fds": 365.0,
+     "goroutines": 850.0,
+     "conns": 356.0,
+     "active": 64.0,
+     "held": 0.0,
+     "gauge_bps": 1035882396.544
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 101,
+     "good": 101,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 2.26,
+    "files_per_s": 88.3,
+    "gbit_per_s": 11.853,
+    "peak_concurrent": 197,
+    "dur_p50_p95_p99_max": [
+     1.28,
+     2.092,
+     2.109,
+     2.12
+    ],
+    "wait_p50_p95_max": [
+     0.169,
+     0.213,
+     0.25
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.896,
+      2.092
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.208,
+      1.519
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.094,
+      1.561
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.242,
+      1.413
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.026,
+      1.181
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.972,
+      2.12
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 70.637,
+     "cpu": 1.156,
+     "fds": 659.0,
+     "goroutines": 1638.0,
+     "conns": 650.0,
+     "active": 181.0,
+     "held": 0.0,
+     "gauge_bps": 1727329373.892
+    },
+    "wall_s": 4.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix4"
+ },
+ "repeat/rta-fix4/lad1798847156": {
+  "run": "lad1798847156",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 400,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.47,
+    "files_per_s": 18.3,
+    "gbit_per_s": 2.452,
+    "peak_concurrent": 99,
+    "dur_p50_p95_p99_max": [
+     0.682,
+     0.885,
+     5.371,
+     5.371
+    ],
+    "wait_p50_p95_max": [
+     0.11,
+     0.112,
+     0.142
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.841,
+      5.371
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.486,
+      1.326
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.85,
+      0.879
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.297,
+      0.59
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.692,
+      5.1
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.728,
+      0.885
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 65.078,
+     "cpu": 0.12,
+     "fds": 659.0,
+     "goroutines": 1324.0,
+     "conns": 650.0,
+     "active": 91.0,
+     "held": 0.0,
+     "gauge_bps": 1459617792.0
+    },
+    "wall_s": 8.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.28,
+    "files_per_s": 19.1,
+    "gbit_per_s": 2.568,
+    "peak_concurrent": 101,
+    "dur_p50_p95_p99_max": [
+     0.711,
+     0.934,
+     0.951,
+     5.268
+    ],
+    "wait_p50_p95_max": [
+     0.05,
+     0.058,
+     0.058
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.87,
+      0.951
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.61,
+      5.268
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.722,
+      0.785
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.472,
+      0.597
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.712,
+      0.805
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.765,
+      0.948
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 65.078,
+     "cpu": 0.379,
+     "fds": 415.0,
+     "goroutines": 895.0,
+     "conns": 406.0,
+     "active": 42.0,
+     "held": 0.0,
+     "gauge_bps": 989855744.0
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 101,
+     "good": 101,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 6.24,
+    "files_per_s": 32.0,
+    "gbit_per_s": 4.299,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.314,
+     2.032,
+     2.115,
+     6.243
+    ],
+    "wait_p50_p95_max": [
+     0.099,
+     0.125,
+     0.125
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.85,
+      6.243
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.008,
+      1.396
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.324,
+      1.49
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.244,
+      1.418
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.157,
+      1.36
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.953,
+      2.115
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 67.137,
+     "cpu": 0.947,
+     "fds": 557.0,
+     "goroutines": 1456.0,
+     "conns": 548.0,
+     "active": 183.0,
+     "held": 0.0,
+     "gauge_bps": 1697964478.222
+    },
+    "wall_s": 8.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix4"
+ },
+ "repeat/rta-fix4/lad1798847191": {
+  "run": "lad1798847191",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 400,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.1,
+    "files_per_s": 19.6,
+    "gbit_per_s": 2.634,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.701,
+     1.388,
+     5.094,
+     5.094
+    ],
+    "wait_p50_p95_max": [
+     0.088,
+     0.092,
+     0.223
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.813,
+      0.878
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.508,
+      0.611
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.729,
+      0.776
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.354,
+      5.081
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.701,
+      5.094
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.787,
+      5.06
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 67.762,
+     "cpu": 0.209,
+     "fds": 431.0,
+     "goroutines": 892.0,
+     "conns": 422.0,
+     "active": 94.0,
+     "held": 0.0,
+     "gauge_bps": 1493172224.0
+    },
+    "wall_s": 7.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.38,
+    "files_per_s": 18.8,
+    "gbit_per_s": 2.52,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.772,
+     0.973,
+     0.995,
+     5.278
+    ],
+    "wait_p50_p95_max": [
+     0.114,
+     0.13,
+     0.13
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.914,
+      0.995
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.593,
+      5.278
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.83,
+      0.861
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.511,
+      0.862
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.762,
+      0.858
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.861,
+      0.989
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 57.531,
+     "cpu": 0.399,
+     "fds": 369.0,
+     "goroutines": 870.0,
+     "conns": 360.0,
+     "active": 65.0,
+     "held": 0.0,
+     "gauge_bps": 1073741824.0
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 101,
+     "good": 101,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.47,
+    "files_per_s": 36.5,
+    "gbit_per_s": 4.905,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.4,
+     2.033,
+     2.085,
+     5.446
+    ],
+    "wait_p50_p95_max": [
+     0.118,
+     0.128,
+     0.13
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.872,
+      2.075
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.3,
+      5.446
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.473,
+      1.636
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.251,
+      1.348
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.338,
+      1.498
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.959,
+      2.085
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 63.84,
+     "cpu": 0.878,
+     "fds": 505.0,
+     "goroutines": 1342.0,
+     "conns": 496.0,
+     "active": 198.0,
+     "held": 0.0,
+     "gauge_bps": 1851182233.765
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix4"
+ },
+ "repeat/rta-fix4/lad1798847225": {
+  "run": "lad1798847225",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 400,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.3,
+    "files_per_s": 18.9,
+    "gbit_per_s": 2.533,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.654,
+     5.071,
+     5.294,
+     5.294
+    ],
+    "wait_p50_p95_max": [
+     0.062,
+     0.064,
+     0.195
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.879,
+      5.294
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.569,
+      5.273
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.699,
+      0.773
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.566,
+      5.071
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.565,
+      5.101
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.812,
+      1.336
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 63.84,
+     "cpu": 0.289,
+     "fds": 404.0,
+     "goroutines": 913.0,
+     "conns": 395.0,
+     "active": 95.0,
+     "held": 0.0,
+     "gauge_bps": 1489546974.798
+    },
+    "wall_s": 8.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 0.96,
+    "files_per_s": 104.8,
+    "gbit_per_s": 14.065,
+    "peak_concurrent": 101,
+    "dur_p50_p95_p99_max": [
+     0.706,
+     0.936,
+     0.954,
+     0.964
+    ],
+    "wait_p50_p95_max": [
+     0.062,
+     0.08,
+     0.08
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.873,
+      0.954
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.6,
+      0.661
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.743,
+      0.804
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.528,
+      0.639
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.743,
+      0.802
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.804,
+      0.964
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 58.234,
+     "cpu": 0.439,
+     "fds": 390.0,
+     "goroutines": 865.0,
+     "conns": 381.0,
+     "active": 45.0,
+     "held": 0.0,
+     "gauge_bps": 939524096.0
+    },
+    "wall_s": 3.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 101,
+     "good": 101,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.51,
+    "files_per_s": 36.3,
+    "gbit_per_s": 4.872,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.419,
+     2.017,
+     2.075,
+     5.468
+    ],
+    "wait_p50_p95_max": [
+     0.129,
+     0.144,
+     0.145
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.846,
+      2.075
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.181,
+      5.468
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.444,
+      1.597
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.118,
+      1.298
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.367,
+      1.579
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.94,
+      2.067
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 62.426,
+     "cpu": 0.718,
+     "fds": 461.0,
+     "goroutines": 1243.0,
+     "conns": 452.0,
+     "active": 192.0,
+     "held": 0.0,
+     "gauge_bps": 1734258088.549
+    },
+    "wall_s": 7.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix4"
+ },
+ "repeat/rta-fix4/lad1798847255": {
+  "run": "lad1798847255",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 400,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.0,
+    "files_per_s": 20.0,
+    "gbit_per_s": 2.684,
+    "peak_concurrent": 99,
+    "dur_p50_p95_p99_max": [
+     0.756,
+     0.989,
+     4.896,
+     4.896
+    ],
+    "wait_p50_p95_max": [
+     0.112,
+     0.114,
+     0.143
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      0.926,
+      0.989
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.656,
+      0.788
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.856,
+      0.875
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.437,
+      0.664
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.755,
+      4.896
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.881,
+      0.989
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 57.824,
+     "cpu": 0.299,
+     "fds": 389.0,
+     "goroutines": 928.0,
+     "conns": 380.0,
+     "active": 99.0,
+     "held": 0.0,
+     "gauge_bps": 1627389952.0
+    },
+    "wall_s": 7.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.32,
+    "files_per_s": 19.0,
+    "gbit_per_s": 2.546,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.742,
+     1.025,
+     1.042,
+     5.223
+    ],
+    "wait_p50_p95_max": [
+     0.108,
+     0.14,
+     0.14
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.971,
+      1.025
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.554,
+      5.223
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.793,
+      0.837
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.39,
+      0.611
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.772,
+      0.837
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.876,
+      1.042
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 52.238,
+     "cpu": 0.309,
+     "fds": 389.0,
+     "goroutines": 786.0,
+     "conns": 380.0,
+     "active": 62.0,
+     "held": 0.0,
+     "gauge_bps": 1019766361.922
+    },
+    "wall_s": 7.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 101,
+     "good": 101,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.55,
+    "files_per_s": 36.0,
+    "gbit_per_s": 4.836,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.342,
+     2.037,
+     5.501,
+     5.503
+    ],
+    "wait_p50_p95_max": [
+     0.148,
+     0.156,
+     0.162
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.864,
+      5.501
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.246,
+      1.616
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.331,
+      1.549
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.186,
+      1.334
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.305,
+      1.531
+     ],
+     "XRD5->XRD2": [
+      33,
+      1.984,
+      5.503
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 64.254,
+     "cpu": 0.747,
+     "fds": 424.0,
+     "goroutines": 1181.0,
+     "conns": 415.0,
+     "active": 197.0,
+     "held": 0.0,
+     "gauge_bps": 1827262801.049
+    },
+    "wall_s": 7.83,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix4"
+ },
+ "repeat/rta-fix4/lad1798847288": {
+  "run": "lad1798847288",
+  "args": {
+   "cmd": "ladder",
+   "mode": "pull",
+   "pairs": "",
+   "timeout": 900,
+   "verify": 400,
+   "sources": 4,
+   "overwrite": false,
+   "mib": 16,
+   "steps": "100,101,200",
+   "fn": null
+  },
+  "steps": [
+   {
+    "label": "lad n=100",
+    "jobs": 100,
+    "size": 16777216,
+    "done": 100,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 5.33,
+    "files_per_s": 18.7,
+    "gbit_per_s": 2.516,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.766,
+     1.09,
+     5.325,
+     5.325
+    ],
+    "wait_p50_p95_max": [
+     0.06,
+     0.064,
+     0.195
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      16,
+      1.015,
+      1.09
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.59,
+      0.665
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.788,
+      5.095
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.649,
+      5.325
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.674,
+      0.843
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.979,
+      1.093
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 61.793,
+     "cpu": 0.409,
+     "fds": 464.0,
+     "goroutines": 1090.0,
+     "conns": 455.0,
+     "active": 99.0,
+     "held": 0.0,
+     "gauge_bps": 1596224449.265
+    },
+    "wall_s": 8.43,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 100,
+     "good": 100,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=101",
+    "jobs": 101,
+    "size": 16777216,
+    "done": 101,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 1.15,
+    "files_per_s": 88.0,
+    "gbit_per_s": 11.813,
+    "peak_concurrent": 100,
+    "dur_p50_p95_p99_max": [
+     0.723,
+     1.016,
+     1.038,
+     1.041
+    ],
+    "wait_p50_p95_max": [
+     0.111,
+     0.119,
+     0.12
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      17,
+      0.968,
+      1.034
+     ],
+     "DCACHE1->XRD5": [
+      16,
+      0.613,
+      0.737
+     ],
+     "XRD2->DCACHE1": [
+      17,
+      0.733,
+      0.797
+     ],
+     "XRD2->XRD5": [
+      17,
+      0.496,
+      0.614
+     ],
+     "XRD5->DCACHE1": [
+      17,
+      0.717,
+      0.796
+     ],
+     "XRD5->XRD2": [
+      17,
+      0.874,
+      1.041
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 54.68,
+     "cpu": 0.369,
+     "fds": 462.0,
+     "goroutines": 930.0,
+     "conns": 453.0,
+     "active": 67.0,
+     "held": 0.0,
+     "gauge_bps": 1087349574.533
+    },
+    "wall_s": 3.81,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 101,
+     "good": 101,
+     "not_done": 0,
+     "bad": []
+    }
+   },
+   {
+    "label": "lad n=200",
+    "jobs": 200,
+    "size": 16777216,
+    "done": 200,
+    "failed": 0,
+    "missing": 0,
+    "duplicates": 0,
+    "redelivered": 0,
+    "wrong_bytes": 0,
+    "errors": {},
+    "span_s": 2.26,
+    "files_per_s": 88.6,
+    "gbit_per_s": 11.887,
+    "peak_concurrent": 200,
+    "dur_p50_p95_p99_max": [
+     1.384,
+     2.187,
+     2.232,
+     2.252
+    ],
+    "wait_p50_p95_max": [
+     0.087,
+     0.118,
+     0.12
+    ],
+    "by_pair_p50_max": {
+     "DCACHE1->XRD2": [
+      33,
+      1.997,
+      2.193
+     ],
+     "DCACHE1->XRD5": [
+      33,
+      1.158,
+      1.303
+     ],
+     "XRD2->DCACHE1": [
+      34,
+      1.444,
+      1.675
+     ],
+     "XRD2->XRD5": [
+      34,
+      1.335,
+      1.595
+     ],
+     "XRD5->DCACHE1": [
+      33,
+      1.304,
+      1.442
+     ],
+     "XRD5->XRD2": [
+      33,
+      2.123,
+      2.252
+     ]
+    },
+    "rta_peak": {
+     "rss_mib": 66.402,
+     "cpu": 0.857,
+     "fds": 509.0,
+     "goroutines": 1366.0,
+     "conns": 500.0,
+     "active": 195.0,
+     "held": 0.0,
+     "gauge_bps": 1759144164.744
+    },
+    "wall_s": 4.82,
+    "publish_s": 0.01,
+    "verified": {
+     "checked": 200,
+     "good": 200,
+     "not_done": 0,
+     "bad": []
+    }
+   }
+  ],
+  "rta": "fix4"
+ },
+ "final/correctness": {
+  "run": "c1798846885",
+  "checks": [
+   {
+    "case": "copy XRD2->XRD5 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 0B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 1B",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 1M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->DCACHE1 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD5 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->DCACHE1 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD2->XRD5 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy DCACHE1->XRD2 push 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "copy XRD5->XRD2 pull 100M",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=none",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=source",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=target",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "checksum_mode=both",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "strict_copy",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 XRD2->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 XRD5->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "streams=4 DCACHE1->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "scitag",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "deep new parents XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with space -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with plus -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with percent -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with hash -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with question -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with unicode -> XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "deep new parents DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with space -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with plus -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with percent -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with hash -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with question -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "name with unicode -> DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "40 jobs race MKCOL -> XRD5",
+    "ok": true,
+    "detail": "missing=0 errors={}"
+   },
+   {
+    "case": "40 jobs race MKCOL -> DCACHE1",
+    "ok": true,
+    "detail": "missing=0 errors={}"
+   },
+   {
+    "case": "overwrite=false keeps file XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EEXIST/None/False leftover=True"
+   },
+   {
+    "case": "dst_file reported XRD5",
+    "ok": true,
+    "detail": "{\"size\": 4096, \"checksum_type\": \"adler32\", \"checksum_value\": \"2d3cedcd\"}"
+   },
+   {
+    "case": "existing bytes untouched XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=true replaces file XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=false keeps file DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EEXIST/None/False leftover=True"
+   },
+   {
+    "case": "dst_file reported DCACHE1",
+    "ok": true,
+    "detail": "{\"size\": 4096, \"checksum_type\": \"adler32\", \"checksum_value\": \"649ef5b1\"}"
+   },
+   {
+    "case": "existing bytes untouched DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "overwrite=true replaces file DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "missing source XRD2->XRD5 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source XRD2->XRD5 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/ENOENT/404/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD2->XRD5 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD2->XRD5 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size XRD2->XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "missing source DCACHE1->XRD5 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source DCACHE1->XRD5 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/ENOENT/404/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum DCACHE1->XRD5 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum DCACHE1->XRD5 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size DCACHE1->XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "missing source XRD5->DCACHE1 checksum=both",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/ENOENT/None/False leftover=False"
+   },
+   {
+    "case": "missing source XRD5->DCACHE1 checksum=target",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EIO/None/True leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD5->DCACHE1 (source check)",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue checksum XRD5->DCACHE1 (target check)",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/False leftover=False"
+   },
+   {
+    "case": "wrong catalogue size XRD5->DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/FINALIZATION/EIO/None/True leftover=False"
+   },
+   {
+    "case": "read-only destination token XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "destination token for another host XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "garbage destination token XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "forged signature XRD5",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "garbage source token -> XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "read-only destination token DCACHE1",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "destination token for another host DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "garbage destination token DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "forged signature DCACHE1",
+    "ok": true,
+    "detail": "FAILED DESTINATION/PREPARATION/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "garbage source token -> DCACHE1",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EIO/None/True leftover=False"
+   },
+   {
+    "case": "garbage source token DCACHE1->XRD5",
+    "ok": true,
+    "detail": "FAILED TRANSFER/TRANSFER/EACCES/401/False leftover=False"
+   },
+   {
+    "case": "healthy jobs survive a dCache 429 block",
+    "ok": true,
+    "detail": "{('FAILED', 'DESTINATION/PREPARATION/EAGAIN/429/True'): 8}"
+   },
+   {
+    "case": "expired token, responder rejects",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "expired token, reply still short",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "expired token, responder silent",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/TOKEN_EXPIRED/None/True leftover=False"
+   },
+   {
+    "case": "silent responder gives up after retries",
+    "ok": true,
+    "detail": "17.2s"
+   },
+   {
+    "case": "30 jobs with expired tokens refresh and finish",
+    "ok": true,
+    "detail": "done=30 token requests=2"
+   },
+   {
+    "case": "second source used when first is missing",
+    "ok": true,
+    "detail": "DONE None/None/None/None/None"
+   },
+   {
+    "case": "refused token does not move to the next source",
+    "ok": true,
+    "detail": "FAILED SOURCE/PREPARATION/EACCES/403/False leftover=False"
+   },
+   {
+    "case": "cancel before pickup",
+    "ok": true,
+    "detail": "CANCELED None/None/None/None/None leftover=False"
+   },
+   {
+    "case": "cancel after 0.05s XRD2->XRD5",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s XRD2->XRD5",
+    "ok": true,
+    "detail": "DONE left=(104857600, '466dcab3')"
+   },
+   {
+    "case": "cancel after 0.3s XRD2->XRD5",
+    "ok": true,
+    "detail": "DONE left=(104857600, '466dcab3')"
+   },
+   {
+    "case": "cancel after 0.05s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s XRD5->DCACHE1",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.05s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.15s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "CANCELED left=None"
+   },
+   {
+    "case": "cancel after 0.3s DCACHE1->XRD2",
+    "ok": true,
+    "detail": "DONE left=(104857600, '466dcab3')"
+   },
+   {
+    "case": "same message id runs once",
+    "ok": true,
+    "detail": "results=1"
+   },
+   {
+    "case": "job past expires_at is not copied",
+    "ok": true,
+    "detail": "FAILED TRANSFER/PREPARATION/ETIMEDOUT/None/True"
+   },
+   {
+    "case": "valid job after malformed ones",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "malformed jobs leave the queue",
+    "ok": true,
+    "detail": "pending=0 ack=0"
+   },
+   {
+    "case": "lane high",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "lane low",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD2->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD2->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD5->XRD2",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes XRD5->DCACHE1",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes DCACHE1->XRD2",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "sha256 of the stored bytes DCACHE1->XRD5",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "case": "no transfer reported twice",
+    "ok": true,
+    "detail": "{}"
+   }
+  ],
+  "rta": "fix4"
+ }
+}
