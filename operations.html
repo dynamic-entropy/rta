@@ -1,115 +1,1178 @@
+
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Operating a fleet · rta</title>
-  <meta name="description" content="Start with the queue, then check admission and storage. A rising backlog can mean all slots are busy, a site is saturated, or workers are waiting for responses after the file has arrived.">
-  <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css?v=eb12f75ff2">
-  <script defer src="navigation.js"></script>
-</head>
-<body>
-  <a class="skip" href="#content">Skip to content</a>
-  <header>
-    <div class="wrap">
-      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
-      <nav aria-label="Documentation">
-        <a href="index.html">Overview</a>
-        <details name="sections">
-          <summary>Design</summary>
-          <div class="links">
-            <a href="architecture.html">Architecture</a>
-            <a href="how-it-works.html">Transfer flow</a>
-            <a href="recovery.html">Recovery</a>
-          </div>
-        </details>
-        <details name="sections" class="current">
-          <summary>Guides</summary>
-          <div class="links">
-            <a href="getting-started.html">Get started</a>
-            <a href="operations.html" aria-current="page">Operations</a>
-          </div>
-        </details>
-        <details name="sections">
-          <summary>Benchmarks</summary>
-          <div class="links">
-            <a href="performance.html">Storage validation</a>
-            <a href="scalability.html">Single worker</a>
-            <a href="replicas.html">Multiple replicas</a>
-          </div>
-        </details>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation for the Rucio Transfer Agent">
+      
+      
+      
+        <link rel="canonical" href="https://dynamic-entropy.github.io/rta/operations.html">
+      
+      
+        <link rel="prev" href="kubernetes.html">
+      
+      
+        <link rel="next" href="troubleshooting.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="mark.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Monitoring and scaling - rta</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="reader.css">
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#monitoring-and-scaling" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="index.html" title="rta" class="md-header__button md-logo" aria-label="rta" data-md-component="logo">
+      
+  <img src="mark.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            rta
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Monitoring and scaling
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="indigo"  aria-label="Use dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Use dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Use light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Use light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
       </nav>
-      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
     </div>
-  </header>
-  <main class="wrap" id="content">
-    <div class="intro">
-      <div class="tag">rta &nbsp; / &nbsp; Operations</div>
-      <h1>Operating a fleet</h1>
-      <p>Start with the queue, then check admission and storage. A rising backlog can mean all slots are busy, a site is saturated, or workers are waiting for responses after the file has arrived.</p>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a class="source-link" href="https://github.com/dynamic-entropy/rta" aria-label="rta on GitHub">
+  <span class="md-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg></span> GitHub
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="index.html" title="rta" class="md-nav__button md-logo" aria-label="rta" data-md-component="logo">
+      
+  <img src="mark.svg" alt="logo">
+
+    </a>
+    rta
+  </label>
+  
+    <div class="md-nav__source">
+      <a class="source-link" href="https://github.com/dynamic-entropy/rta" aria-label="rta on GitHub">
+  <span class="md-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg></span> GitHub
+</a>
     </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
 
-    <div class="layout">
-      <aside><div class="tag">On this page</div>
-<a href="#capacity">Capacity and scheduling</a>
-<a href="#metrics">Read the symptoms</a>
-<a href="#slow">File arrived, job still active</a>
-<a href="#scale">Scaling evidence</a>
+    
+  </span>
+  
+  
 
-      </aside>
-      <article>
-<section id="capacity">
-<h2>Capacity and scheduling</h2>
-<p>The Rucio fork maps priorities of 4 and above to high, 3 to normal, and 2 or below to low. An activity mapping can select a lane. The Go scheduler distributes concurrent slots across lanes and lends unused capacity to busy lanes.</p>
-<table><thead><tr><th>Lane</th><th>Weight</th><th>Share at 2,000 active slots</th></tr></thead>
-<tbody>
-<tr><td>high</td><td>60%</td><td>1,200</td></tr>
-<tr><td>normal</td><td>30%</td><td>600</td></tr>
-<tr><td>low</td><td>10%</td><td>200</td></tr></tbody></table>
-<p>A worker fetches at most 256 jobs per batch by default. A saturated host or link sends work to a bounded holding queue, default 2,000 per replica. These deliveries still require heartbeats. Other eligible links can proceed. A full holding queue stops new pulls.</p>
-<p>The default host and link caps are unlimited. Positive <code>limits.per_host</code> and <code>limits.per_link</code> caps apply across replicas. Site limits use smoothed marker rates in bytes per second. They delay new admissions while running copies continue, so instantaneous throughput can exceed a configured threshold.</p>
-<div class="refs">Source <a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/transfertool/rta.py">Lane selection</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/rta.example.yaml#L49">Slot settings</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/limits/site.go">Rate admission</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/limits/doc.go">Holding queue</a></div>
-</section>
-<section id="metrics">
-<h2>Read the symptoms</h2>
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Documentation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="how-it-works.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transfer lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="recovery.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reliability and recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="configuration.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deployment
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="kubernetes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kubernetes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring and scaling
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="operations.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring and scaling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read the queue and worker metrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#capacity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How workers share capacity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        File arrived, job still active
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When to add replicas
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Performance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="performance.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Storage validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="scalability.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Single worker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="replicas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multiple replicas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read the queue and worker metrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#capacity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How workers share capacity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        File arrived, job still active
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When to add replicas
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+  <nav class="md-path" aria-label="Navigation" >
+    <ol class="md-path__list">
+      
+        
+  
+  
+    <li class="md-path__item">
+      <a href="index.html" class="md-path__link">
+        
+  <span class="md-ellipsis">
+    Overview
+  </span>
+
+      </a>
+    </li>
+  
+
+      
+      
+        
+  
+  
+    
+    
+      <li class="md-path__item">
+        <a href="getting-started.html" class="md-path__link">
+          
+  <span class="md-ellipsis">
+    Deployment
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ol>
+  </nav>
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<span id="content"></span><h1 id="monitoring-and-scaling">Monitoring and scaling<a class="headerlink" href="#monitoring-and-scaling" title="Permanent link">&para;</a></h1>
+<p><strong>If the queue grows, check what the workers are waiting for.</strong> More replicas help when worker slots are full and storage has capacity. They can add pressure when a site is already saturated.</p>
+<h2 id="metrics">Read the queue and worker metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
 <p>Enable <code>RTA_METRICS_ENABLED=true</code> to serve Prometheus at <code>127.0.0.1:9464/metrics</code>. Consumer gauges reflect the shared queue. When several replicas report the same consumer, summing those gauges counts the backlog more than once.</p>
-<pre><code>max by (lane) (rta_queue_pending)
+<div class="highlight"><pre><span></span><code>max by (lane) (rta_queue_pending)
 sum by (lane) (rta_transfers_active)
 sum by (site) (rta_site_throttled_jobs)
-sum by (state, error_class) (rate(rta_transfers_finished_total[5m]))</code></pre>
-<table><thead><tr><th>Observation</th><th>Next check</th></tr></thead>
+sum by (state, error_class) (rate(rta_transfers_finished_total[5m]))
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Next check</th>
+</tr>
+</thead>
 <tbody>
-<tr><td>Pending rises and active slots are full</td><td>Inspect lane demand and storage capacity before adding workers.</td></tr>
-<tr><td>ACK pending is high but active is low</td><td>Check <code>rta_holding_queue_jobs</code> and <code>rta_site_throttled_jobs</code>. Jobs may also be waiting for result publication.</td></tr>
-<tr><td>Repeated deliveries</td><td>Compare <code>rta_lease_lost_total</code> with agent logs by <code>transfer_id</code>, <code>agent_id</code> and <code>delivery</code>. Inspect broker connectivity.</td></tr>
-<tr><td>Refresh failures</td><td>Inspect <code>rta_token_refresh_total</code> by result and verify a token responder is subscribed for the job’s VO.</td></tr></tbody></table>
-<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/metrics/metrics.go#L137">Metric definitions</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/grafana/rta-dashboard.json">Grafana dashboard</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/docs/runbook.md">Runbook</a></div>
-</section>
-<section id="slow">
-<h2>File arrived, job still active</h2>
-<p>A completed COPY can leave the worker waiting for a destination checksum. In an XRootD burst test, long waits came from the post-copy <code>HEAD</code> with <code>Want-Digest</code>. Reducing per-host concurrency relieved the pressure on the storage checksum queue.</p>
+<tr>
+<td>Pending rises and active slots are full</td>
+<td>Inspect lane demand and storage capacity before adding workers.</td>
+</tr>
+<tr>
+<td>ACK pending is high but active is low</td>
+<td>Check <code>rta_holding_queue_jobs</code> and <code>rta_site_throttled_jobs</code>. Jobs may also be waiting for result publication.</td>
+</tr>
+<tr>
+<td>Repeated deliveries</td>
+<td><a href="troubleshooting.html#redelivery">Trace a redelivery</a>. Compare <code>rta_lease_lost_total</code> with agent logs by <code>transfer_id</code>, <code>agent_id</code> and <code>delivery</code>. Inspect broker connectivity.</td>
+</tr>
+<tr>
+<td>Refresh failures</td>
+<td>Inspect <code>rta_token_refresh_total</code> by result and verify a token responder is subscribed for the job’s VO.</td>
+</tr>
+</tbody>
+</table>
+<details class="info">
+<summary>Implementation and tests</summary>
+<ul>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/metrics/metrics.go#L137">Metric definitions</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/grafana/rta-dashboard.json">Grafana dashboard</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/docs/runbook.md">Runbook</a></li>
+</ul>
+</details>
+<h2 id="capacity">How workers share capacity<a class="headerlink" href="#capacity" title="Permanent link">&para;</a></h2>
+<p>The Rucio fork maps priorities of 4 and above to high, 3 to normal, and 2 or below to low. An activity mapping can select a lane. The Go scheduler distributes concurrent slots across lanes and lends unused capacity to busy lanes.</p>
+<table>
+<thead>
+<tr>
+<th>Lane</th>
+<th>Weight</th>
+<th>Share at 2,000 active slots</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>high</td>
+<td>60%</td>
+<td>1,200</td>
+</tr>
+<tr>
+<td>normal</td>
+<td>30%</td>
+<td>600</td>
+</tr>
+<tr>
+<td>low</td>
+<td>10%</td>
+<td>200</td>
+</tr>
+</tbody>
+</table>
+<p>A worker fetches at most 256 jobs per batch by default. A saturated host or link sends work to a bounded holding queue, default 2,000 per replica. These deliveries still require heartbeats. Other eligible links can proceed. A full holding queue stops new pulls.</p>
+<p>The default host and link caps are unlimited. Positive <code>limits.per_host</code> and <code>limits.per_link</code> caps apply across replicas. Site limits use smoothed marker rates in bytes per second. They delay new admissions while running copies continue, so instantaneous throughput can exceed a configured threshold.</p>
+<details class="info">
+<summary>Implementation and tests</summary>
+<ul>
+<li><a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/transfertool/rta.py">Lane selection</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/rta.example.yaml#L49">Slot settings</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/limits/site.go">Rate admission</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/limits/doc.go">Holding queue</a></li>
+</ul>
+</details>
+<h2 id="slow">File arrived, job still active<a class="headerlink" href="#slow" title="Permanent link">&para;</a></h2>
+<p>See the <a href="troubleshooting.html#checksums">checksum troubleshooting steps</a>. A completed COPY can leave the worker waiting for a destination checksum. In an XRootD burst test, long waits came from the post-copy <code>HEAD</code> with <code>Want-Digest</code>. Reducing per-host concurrency relieved the pressure on the storage checksum queue.</p>
 <p>Check which operation is outstanding before tuning a timeout. Ordinary metadata requests have a 90-second budget, while checksum reads have their own 300-second budget. <code>rta_stalls_total</code> covers the COPY marker stream. It cannot diagnose a slow checksum HEAD.</p>
-<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/rta.example.yaml#L122">Timeout settings</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/transfer.go">Final checks</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/metadata_timeout_test.go">Timeout tests</a></div>
-</section>
-<section id="scale">
-<h2>Scaling evidence</h2>
+<details class="info">
+<summary>Implementation and tests</summary>
+<ul>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/rta.example.yaml#L122">Timeout settings</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/transfer.go">Final checks</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/metadata_timeout_test.go">Timeout tests</a></li>
+</ul>
+</details>
+<h2 id="scale">When to add replicas<a class="headerlink" href="#scale" title="Permanent link">&para;</a></h2>
 <p>See <a href="replicas.html#scale-up">multi-replica benchmarks</a> for measured scale-up, drain and shared limit behavior.</p>
 <p>The optional KEDA overlay reads each lane’s pending plus unacknowledged deliveries from JetStream. It uses a threshold of 2,000 per trigger, polls every 15 seconds and allows two to five replicas. Keep the consumer’s <code>max_ack_pending</code> consistent with fleet capacity. Five replicas at 2,000 slots reach the default 10,000 outstanding deliveries if one lane takes all slots.</p>
 <p>The <a href="scalability.html">simulated scalability benchmarks</a> show CPU, memory, pickup latency and result throughput. The repository’s single-worker study used four CPUs, simulated storage, five-second markers and <code>strict_copy</code>. It raised the concurrency ceiling and measured the following points.</p>
-<table><thead><tr><th>Concurrent copies</th><th>Worker RSS</th><th>Pickup p99</th></tr></thead>
+<table>
+<thead>
+<tr>
+<th>Concurrent copies</th>
+<th>Worker RSS</th>
+<th>Pickup p99</th>
+</tr>
+</thead>
 <tbody>
-<tr><td>1,000</td><td>104.6 MiB</td><td>0.496 s</td></tr>
-<tr><td>5,000</td><td>432.4 MiB</td><td>4.859 s</td></tr>
-<tr><td>20,000</td><td>1,581.3 MiB</td><td>14.323 s</td></tr></tbody></table>
+<tr>
+<td>1,000</td>
+<td>104.6 MiB</td>
+<td>0.496 s</td>
+</tr>
+<tr>
+<td>5,000</td>
+<td>432.4 MiB</td>
+<td>4.859 s</td>
+</tr>
+<tr>
+<td>20,000</td>
+<td>1,581.3 MiB</td>
+<td>14.323 s</td>
+</tr>
+</tbody>
+</table>
 <p>These figures measure coordination overhead. They exclude real storage throughput and checksum work. Repeat the workload against your endpoints before changing the default cap.</p>
-<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/REPORT.md">Full measurements</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/docs/scaling.md">Scaling design</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/overlays/keda/README.md">KEDA overlay</a></div>
-</section>
+<details class="info">
+<summary>Implementation and tests</summary>
+<ul>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/REPORT.md">Full measurements</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/docs/scaling.md">Scaling design</a></li>
+<li><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/overlays/keda/README.md">KEDA overlay</a></li>
+</ul>
+</details>
+<p><a href="troubleshooting.html">Diagnose a stalled job →</a></p>
 
-        <a class="next" href="performance.html">Next &nbsp; / &nbsp; Performance →</a>
-      </article>
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Rucio Transfer Agent · Apache 2.0 · <a href="https://github.com/dynamic-entropy/rta/tree/website">Site source</a>
     </div>
-  </main>
-  <footer class="wrap">Source revisions &nbsp; <a href="https://github.com/dynamic-entropy/rta/tree/f0bc61a79d61f71349051a25e76f9b6474d18515">rta · f0bc61a</a> &nbsp; / &nbsp; <a href="https://github.com/dynamic-entropy/rucio/tree/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650">Rucio fork · 9e21025</a></footer>
-</body>
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.sections", "navigation.expand", "navigation.path", "navigation.top", "search.highlight", "content.code.copy", "toc.follow"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="reader.js"></script>
+      
+    
+  </body>
 </html>
