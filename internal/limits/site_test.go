@@ -87,7 +87,7 @@ func TestMaxInBpsHoldsTheSecondJob(t *testing.T) {
 		t.Fatal("second incoming job was admitted over max_in_bps")
 	default:
 	}
-	rates.set(LinkRate{Src: "SRC", Dst: "DST", Bps: 100})
+	rates.set(LinkRate{Src: "SRC", Dst: "DST", Bps: 100, Measured: 1, Speed: 100})
 	if err := k.RefreshRates(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +133,54 @@ func TestMaxTotalBpsHoldsTheSecondJob(t *testing.T) {
 	defer cancel()
 	if _, err := k.Acquire(ctx, siteTarget("OTHER", "SRC"), nil, nil); err == nil {
 		t.Fatal("job was admitted over max_total_bps")
+	}
+}
+
+// Sixty jobs arrive together. None has sent a marker, so the gate has to
+// use the speed of earlier transfers, or probe when it knows none.
+func TestBurstStaysUnderSiteCap(t *testing.T) {
+	burst := func(rates *fakeRates) *Keyed {
+		k := rateGate(t, config.Limits{MaxInBps: 1000, HoldingQueue: 60}, rates)
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+		for range 60 {
+			go func() { _, _ = k.Acquire(ctx, siteTarget("SRC", "DST"), nil, nil) }()
+		}
+		waitUntil(t, func() bool { return k.Waiting()+k.SiteLoad("DST").InActive == 60 })
+		return k
+	}
+
+	known := &fakeRates{}
+	known.set(LinkRate{Src: "SRC", Dst: "DST", Speed: 100})
+	if n := burst(known).SiteLoad("DST").InActive; n != 10 {
+		t.Fatalf("admitted %d transfers of 100 B/s under a cap of 1000 B/s, want 10", n)
+	}
+
+	cold := &fakeRates{}
+	k := burst(cold)
+	if n := k.SiteLoad("DST").InActive; n != 1 {
+		t.Fatalf("admitted %d transfers of unknown speed at once, want 1", n)
+	}
+	// The first marker of the first transfer arrives.
+	cold.set(LinkRate{Src: "SRC", Dst: "DST", Bps: 100, Measured: 1, Speed: 100})
+	if err := k.RefreshRates(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := k.SiteLoad("DST").InActive; n != 10 {
+		t.Fatalf("admitted %d after the speed was known, want 10", n)
+	}
+}
+
+// Files too short to send a marker are measured when they end. The next
+// ones take their place and must not be counted on top of them.
+func TestShortTransfersReachTheSiteCap(t *testing.T) {
+	load := SiteLoad{InBps: 900, InEnded: 900, InSpeed: 100, InActive: 9}
+	if !siteAllows(config.SiteLimit{MaxInBps: 1000}, load, false, true, false) {
+		t.Fatal("held at 900 of 1000 B/s")
+	}
+	load.InActive = 10
+	if siteAllows(config.SiteLimit{MaxInBps: 1000}, load, false, true, false) {
+		t.Fatal("admitted an eleventh transfer of 100 B/s")
 	}
 }
 

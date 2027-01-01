@@ -44,8 +44,8 @@ func TestCancelBeforePickup(t *testing.T) {
 	run.publish(t, job)
 	got := run.waitResults(t, 1)[0]
 	assertCanceled(t, got, job)
-	st := run.state(t, job.TransferID)
-	if st.State != stateCanceled || st.AgentID != "rta-test" || st.Attempt != job.Attempt {
+	st := run.waitCanceled(t, job.TransferID)
+	if st.AgentID != "rta-test" || st.Attempt != job.Attempt {
 		t.Fatalf("state %+v", st)
 	}
 	if reqs := srv.Requests(); len(reqs) != 0 {
@@ -80,9 +80,7 @@ func TestCancelDuringPrecheck(t *testing.T) {
 	}
 	got := run.waitResults(t, 1)[0]
 	assertCanceled(t, got, job)
-	if st := run.state(t, job.TransferID); st.State != stateCanceled {
-		t.Fatalf("state %+v", st)
-	}
+	run.waitCanceled(t, job.TransferID)
 	reqs := srv.Requests()
 	if countMethod(reqs, fakestorage.MethodCopy) != 0 {
 		t.Fatalf("COPY ran: %s", methods(reqs))
@@ -126,9 +124,7 @@ func TestCancelDuringCopy(t *testing.T) {
 			}
 			got := run.waitResults(t, 1)[0]
 			assertCanceled(t, got, job)
-			if st := run.state(t, job.TransferID); st.State != stateCanceled {
-				t.Fatalf("state %+v", st)
-			}
+			run.waitCanceled(t, job.TransferID)
 			deletes := countMethod(srv.Requests(), http.MethodDelete)
 			if cleanup && deletes != 1 {
 				t.Fatalf("DELETE count %d, requests %s", deletes, methods(srv.Requests()))
@@ -343,9 +339,7 @@ func TestCancelDuringWatchDisconnect(t *testing.T) {
 	}
 	got := run.waitResults(t, 1)[0]
 	assertCanceled(t, got, job)
-	if st := run.state(t, job.TransferID); st.State != stateCanceled {
-		t.Fatalf("state %+v", st)
-	}
+	run.waitCanceled(t, job.TransferID)
 	if deletes := countMethod(srv.Requests(), http.MethodDelete); deletes != 1 {
 		t.Fatalf("DELETE count %d, requests %s", deletes, methods(srv.Requests()))
 	}

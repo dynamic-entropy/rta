@@ -22,14 +22,18 @@ import (
 	"github.com/dynamic-entropy/rta/internal/config"
 )
 
-// LinkRate is one source/destination EWMA, in bytes per second.
+// LinkRate is one source/destination throughput, in bytes per second.
+// Ended, Measured, and Speed are described on SiteLoad.
 type LinkRate struct {
-	Src string
-	Dst string
-	Bps float64
+	Src      string
+	Dst      string
+	Bps      float64
+	Ended    float64
+	Measured int
+	Speed    float64
 }
 
-// RateSource is the live per-link EWMA computed from HTTP-TPC
+// RateSource is the live per-link throughput computed from HTTP-TPC
 // performance markers. A nil source reports no throughput.
 type RateSource interface {
 	LinkRates() []LinkRate
@@ -120,7 +124,7 @@ func (k *Keyed) Throttled() map[string]int {
 				if w == nil || w.granted || w.dropped {
 					return
 				}
-				for _, site := range throttledSites(k.lim, w.target, view) {
+				for _, site := range throttledSites(k.lim, w.target, view, k.probeLocked) {
 					out[site]++
 				}
 			})
@@ -144,12 +148,18 @@ func (k *Keyed) localLoadLocked() map[string]SiteLoad {
 			}
 			if lr.Src != "" {
 				s := out[lr.Src]
+				s.OutSpeed = meanSpeed(s.OutSpeed, s.OutMeasured, lr.Speed, lr.Measured)
 				s.OutBps += lr.Bps
+				s.OutEnded += lr.Ended
+				s.OutMeasured += lr.Measured
 				out[lr.Src] = s
 			}
 			if lr.Dst != "" {
 				s := out[lr.Dst]
+				s.InSpeed = meanSpeed(s.InSpeed, s.InMeasured, lr.Speed, lr.Measured)
 				s.InBps += lr.Bps
+				s.InEnded += lr.Ended
+				s.InMeasured += lr.Measured
 				out[lr.Dst] = s
 			}
 		}
@@ -183,44 +193,88 @@ func (k *Keyed) siteFitsLocked(t Target) bool {
 	if !k.sitesOn {
 		return true
 	}
-	return admitSite(k.lim, t, k.viewLocked())
+	return admitSite(k.lim, t, k.viewLocked(), k.probeLocked)
 }
 
-func admitSite(lim config.Limits, t Target, view map[string]SiteLoad) bool {
-	if t.SrcRSE != "" && !siteAllows(lim.Site(t.SrcRSE), view[t.SrcRSE], true, t.SrcRSE == t.DstRSE) {
-		return false
+// probeEvery is how often a capped site admits a job while the speed of
+// its transfers is unknown. Without it a burst that arrives before the
+// first performance marker, about five seconds in, would pass any cap.
+const probeEvery = time.Second
+
+// probeLocked reports whether site may take another job of unknown speed.
+func (k *Keyed) probeLocked(site string) bool {
+	return time.Since(k.siteAt[site]) >= probeEvery
+}
+
+// meanSpeed combines two per-transfer speeds, weighted by how many
+// transfers each was seen on. Zero means unknown and has no weight.
+func meanSpeed(a float64, na int, b float64, nb int) float64 {
+	if a <= 0 {
+		return b
 	}
-	if t.DstRSE != "" && t.DstRSE != t.SrcRSE && !siteAllows(lim.Site(t.DstRSE), view[t.DstRSE], false, true) {
-		return false
+	if b <= 0 {
+		return a
 	}
-	return true
+	wa, wb := float64(max(na, 1)), float64(max(nb, 1))
+	return (a*wa + b*wb) / (wa + wb)
+}
+
+func admitSite(lim config.Limits, t Target, view map[string]SiteLoad, probe func(string) bool) bool {
+	return len(throttledSites(lim, t, view, probe)) == 0
+}
+
+// flow is one direction of a site, or both added up.
+type flow struct {
+	bps    float64
+	active int
+	// cold means some active transfer has no known or expected rate.
+	cold bool
+}
+
+// expected is the rate a direction will reach once every active transfer
+// is measured. A transfer without a measurement counts at the usual speed.
+// Bytes of finished transfers stand in for the unmeasured ones that took
+// their place, so only the larger of the two counts.
+func expected(bps, ended, speed float64, active, measured int) flow {
+	fresh := float64(max(active-measured, 0))
+	return flow{
+		bps:    max(bps-ended, 0) + max(ended, fresh*speed),
+		active: active,
+		cold:   fresh > 0 && speed <= 0,
+	}
+}
+
+func (f flow) allows(limit int64, probe bool) bool {
+	if limit <= 0 || f.active <= 0 {
+		return true
+	}
+	return f.bps < float64(limit) && (!f.cold || probe)
 }
 
 // siteAllows applies one RSE's caps. outgoing is true when this job
 // would send from the RSE. incoming is true when this job would write
-// to the RSE. A direction with no active transfers is allowed even
-// when a stale EWMA is still over the cap.
-func siteAllows(limit config.SiteLimit, load SiteLoad, outgoing, incoming bool) bool {
-	totalActive := load.InActive + load.OutActive
-	totalBps := load.InBps + load.OutBps
-	if outgoing && limit.MaxOutBps > 0 && load.OutActive > 0 && load.OutBps >= float64(limit.MaxOutBps) {
+// to the RSE. probe allows one job whose speed is unknown. A direction
+// with no active transfers is allowed even when a rate that has not
+// expired is still over the cap.
+func siteAllows(limit config.SiteLimit, load SiteLoad, outgoing, incoming, probe bool) bool {
+	in := expected(load.InBps, load.InEnded, load.InSpeed, load.InActive, load.InMeasured)
+	out := expected(load.OutBps, load.OutEnded, load.OutSpeed, load.OutActive, load.OutMeasured)
+	total := flow{bps: in.bps + out.bps, active: in.active + out.active, cold: in.cold || out.cold}
+	if outgoing && !out.allows(limit.MaxOutBps, probe) {
 		return false
 	}
-	if incoming && limit.MaxInBps > 0 && load.InActive > 0 && load.InBps >= float64(limit.MaxInBps) {
+	if incoming && !in.allows(limit.MaxInBps, probe) {
 		return false
 	}
-	if limit.MaxTotalBps > 0 && totalActive > 0 && totalBps >= float64(limit.MaxTotalBps) {
-		return false
-	}
-	return true
+	return total.allows(limit.MaxTotalBps, probe)
 }
 
-func throttledSites(lim config.Limits, t Target, view map[string]SiteLoad) []string {
+func throttledSites(lim config.Limits, t Target, view map[string]SiteLoad, probe func(string) bool) []string {
 	var out []string
-	if t.SrcRSE != "" && !siteAllows(lim.Site(t.SrcRSE), view[t.SrcRSE], true, t.SrcRSE == t.DstRSE) {
+	if t.SrcRSE != "" && !siteAllows(lim.Site(t.SrcRSE), view[t.SrcRSE], true, t.SrcRSE == t.DstRSE, probe(t.SrcRSE)) {
 		out = append(out, t.SrcRSE)
 	}
-	if t.DstRSE != "" && t.DstRSE != t.SrcRSE && !siteAllows(lim.Site(t.DstRSE), view[t.DstRSE], false, true) {
+	if t.DstRSE != "" && t.DstRSE != t.SrcRSE && !siteAllows(lim.Site(t.DstRSE), view[t.DstRSE], false, true, probe(t.DstRSE)) {
 		out = append(out, t.DstRSE)
 	}
 	return out
@@ -229,6 +283,12 @@ func throttledSites(lim config.Limits, t Target, view map[string]SiteLoad) []str
 func (k *Keyed) noteSiteLocked(t Target, delta int) {
 	if !k.sitesOn {
 		return
+	}
+	if delta > 0 {
+		now := time.Now()
+		for _, site := range siteKeys(t) {
+			k.siteAt[site] = now
+		}
 	}
 	if t.SrcRSE != "" {
 		k.outN[t.SrcRSE] += delta
@@ -308,8 +368,14 @@ func addLoads(dst, src map[string]SiteLoad) map[string]SiteLoad {
 	}
 	for k, v := range src {
 		cur := dst[k]
+		cur.InSpeed = meanSpeed(cur.InSpeed, cur.InMeasured, v.InSpeed, v.InMeasured)
+		cur.OutSpeed = meanSpeed(cur.OutSpeed, cur.OutMeasured, v.OutSpeed, v.OutMeasured)
 		cur.InBps += v.InBps
 		cur.OutBps += v.OutBps
+		cur.InEnded += v.InEnded
+		cur.OutEnded += v.OutEnded
+		cur.InMeasured += v.InMeasured
+		cur.OutMeasured += v.OutMeasured
 		cur.InActive += v.InActive
 		cur.OutActive += v.OutActive
 		dst[k] = cur
@@ -322,23 +388,16 @@ func subLoads(dst, src map[string]SiteLoad) map[string]SiteLoad {
 		return map[string]SiteLoad{}
 	}
 	for k, v := range src {
+		// Speed is a mean, so there is nothing to subtract.
 		cur := dst[k]
-		cur.InBps -= v.InBps
-		cur.OutBps -= v.OutBps
-		cur.InActive -= v.InActive
-		cur.OutActive -= v.OutActive
-		if cur.InBps < 0 {
-			cur.InBps = 0
-		}
-		if cur.OutBps < 0 {
-			cur.OutBps = 0
-		}
-		if cur.InActive < 0 {
-			cur.InActive = 0
-		}
-		if cur.OutActive < 0 {
-			cur.OutActive = 0
-		}
+		cur.InBps = max(cur.InBps-v.InBps, 0)
+		cur.OutBps = max(cur.OutBps-v.OutBps, 0)
+		cur.InActive = max(cur.InActive-v.InActive, 0)
+		cur.OutActive = max(cur.OutActive-v.OutActive, 0)
+		cur.InEnded = max(cur.InEnded-v.InEnded, 0)
+		cur.OutEnded = max(cur.OutEnded-v.OutEnded, 0)
+		cur.InMeasured = max(cur.InMeasured-v.InMeasured, 0)
+		cur.OutMeasured = max(cur.OutMeasured-v.OutMeasured, 0)
 		dst[k] = cur
 	}
 	return dst

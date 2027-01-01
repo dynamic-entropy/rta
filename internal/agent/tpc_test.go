@@ -355,6 +355,59 @@ func TestTPCMultiSourceFallsForward(t *testing.T) {
 	}
 }
 
+// A replica that is gone is not retried, but the next source may have it.
+func TestTPCMissingReplicaTriesNextSource(t *testing.T) {
+	body := []byte("0123456789")
+	sum := adlerHex(body)
+	gone := fakestorage.New(t, fakestorage.TLS(), fakestorage.WithDir("/src"))
+	good := fakestorage.New(t, fakestorage.TLS(),
+		fakestorage.WithFile("/src/f", body),
+		fakestorage.WithDir("/dst"),
+		fakestorage.Copy("/dst/f", fakestorage.Store("/dst/f", body), fakestorage.Created()),
+	)
+	cfg := testConfig(t)
+	q := memq.New(memq.Options{AckWait: time.Duration(cfg.JetStream.Consumer.AckWait)})
+	doer := hostDoer{clients: map[string]*http.Client{
+		hostOf(t, gone.URL): gone.Client,
+		hostOf(t, good.URL): good.Client,
+	}}
+	job := storageJob(t, "job-gone", msg.LaneNormal, gone.URL+"/src/f", good.URL+"/dst/f", body, sum)
+	job.Sources = append(job.Sources, msg.Endpoint{ //nolint:gosec // G101: fixture token, not a secret
+		URL:   good.URL + "/src/f",
+		RSE:   "SITE_C_DATADISK",
+		RSEID: "33333333-3333-4333-8333-333333333333",
+		Token: "src-token-b",
+	})
+	job.Options.ChecksumMode = msg.ChecksumSource
+	job.Options.CreateParent = false
+
+	run := startAgent(t, cfg, newTPC(t, q, doer, cfg), q)
+	run.publish(t, job)
+	got := run.waitResults(t, 1)[0]
+	if got.State != msg.StatusDone || got.SourceURLUsed != good.URL+"/src/f" {
+		t.Fatalf("result %+v error %+v", got, got.Error)
+	}
+}
+
+func TestTPCExpiredJobIsNotStarted(t *testing.T) {
+	srv := fakestorage.New(t, fakestorage.TLS())
+	cfg := testConfig(t)
+	q := memq.New(memq.Options{AckWait: time.Duration(cfg.JetStream.Consumer.AckWait)})
+	job := storageJob(t, "job-expired", msg.LaneNormal, srv.URL+"/src/f", srv.URL+"/dst/f", []byte("x"), "")
+	job.CreatedAt = time.Now().UTC().Add(-2 * time.Hour)
+	job.ExpiresAt = job.CreatedAt.Add(time.Hour)
+
+	run := startAgent(t, cfg, newTPC(t, q, srv.Client, cfg), q)
+	run.publish(t, job)
+	got := run.waitResults(t, 1)[0]
+	if got.State != msg.StatusFailed || got.Error == nil || got.Error.Code != msg.CodeETIMEDOUT || !got.Error.Recoverable {
+		t.Fatalf("result %+v error %+v", got, got.Error)
+	}
+	if reqs := srv.Requests(); len(reqs) != 0 {
+		t.Fatalf("storage was touched: %s", methods(reqs))
+	}
+}
+
 func TestTPCPushFallback(t *testing.T) {
 	body := []byte("0123456789")
 	srv := fakestorage.New(t, fakestorage.TLS(),
@@ -488,6 +541,24 @@ func (r *agentRun) state(t *testing.T, id string) queue.State {
 		t.Fatalf("state %s: %v", id, err)
 	}
 	return st
+}
+
+// waitCanceled waits for the CANCELED rta_state record. The agent
+// publishes the result first and writes the record after it, so a test
+// that has just seen the result can still read ACTIVE.
+func (r *agentRun) waitCanceled(t *testing.T, id string) queue.State {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		st := r.state(t, id)
+		if st.State == stateCanceled {
+			return st
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("state %+v", st)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (r *agentRun) stop() {

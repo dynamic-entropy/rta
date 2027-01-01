@@ -168,7 +168,7 @@ are the ceiling for the whole fleet. Two replicas with
 same number applies at one replica and at `maxReplicaCount`.
 Zero stays unlimited. Per-RSE throughput caps
 (`max_in_bps`, `max_out_bps`, `max_total_bps`) are also
-fleet-wide: each replica publishes its live EWMA into
+fleet-wide: each replica publishes its live rates into
 `rta_limits`, and a crashed replica's sample expires after 5s.
 
 A fixed share `floor(global / maxReplicaCount)` would keep the

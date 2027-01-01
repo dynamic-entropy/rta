@@ -46,7 +46,8 @@ const (
 	requestID = "b4d2e8f0a1c2436590ab12cd34ef5678"
 )
 
-var createdAt = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
+// createdAt is recent, because a job past its expires_at does not run.
+var createdAt = time.Now().UTC().Truncate(time.Second).Add(-time.Minute)
 
 func TestNewRejectsBadInput(t *testing.T) {
 	exec := Sleep{}

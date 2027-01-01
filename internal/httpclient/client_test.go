@@ -349,18 +349,22 @@ func TestSIGHUPSwapsCAPool(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Wait on s2 alone. Contacting s1b before the swap would open a
+	// connection under the old pool, and one that is busy during the
+	// reload stays usable.
 	deadline := time.Now().Add(5 * time.Second)
-	var err1, err2 error
 	for {
-		err2 = roundTrip(t.Context(), c, s2.URL)
-		err1 = roundTrip(t.Context(), c, s1b.URL)
-		if err2 == nil && err1 != nil {
-			return
+		err := roundTrip(t.Context(), c, s2.URL)
+		if err == nil {
+			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("pool did not swap: old CA err=%v, new CA err=%v", err1, err2)
+			t.Fatalf("new CA is not trusted after the reload: %v", err)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if err := roundTrip(t.Context(), c, s1b.URL); err == nil {
+		t.Fatal("old CA is still trusted after the reload")
 	}
 }
 

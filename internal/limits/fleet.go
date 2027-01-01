@@ -84,6 +84,17 @@ type SiteLoad struct {
 	OutBps    float64 `json:"out_bps"`
 	InActive  int     `json:"in_active"`
 	OutActive int     `json:"out_active"`
+
+	// Ended is the part of Bps that belongs to finished transfers.
+	// Measured is how many active transfers Bps includes. Speed is the
+	// usual rate of one transfer. A replica that predates these fields
+	// sends none of them.
+	InEnded     float64 `json:"in_ended,omitempty"`
+	OutEnded    float64 `json:"out_ended,omitempty"`
+	InMeasured  int     `json:"in_measured,omitempty"`
+	OutMeasured int     `json:"out_measured,omitempty"`
+	InSpeed     float64 `json:"in_speed,omitempty"`
+	OutSpeed    float64 `json:"out_speed,omitempty"`
 }
 
 // ReplicaSample is one replica's contribution to the fleet budget.

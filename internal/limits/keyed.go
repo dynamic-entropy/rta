@@ -87,6 +87,8 @@ type Keyed struct {
 	links map[string]int
 	inN   map[string]int
 	outN  map[string]int
+	// siteAt is when this replica last admitted a job for a site.
+	siteAt map[string]time.Time
 
 	buckets  map[string]*bucket
 	hostWait map[string]map[*bucket]struct{}
@@ -159,6 +161,7 @@ func New(lim config.Limits) (*Keyed, error) {
 		links:       make(map[string]int),
 		inN:         make(map[string]int),
 		outN:        make(map[string]int),
+		siteAt:      make(map[string]time.Time),
 		buckets:     make(map[string]*bucket),
 		hostWait:    make(map[string]map[*bucket]struct{}),
 		siteWait:    make(map[string]map[*bucket]struct{}),

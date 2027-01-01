@@ -152,6 +152,8 @@ func TestClassifyMessagesAndClasses(t *testing.T) {
 		{http.StatusInternalServerError, msg.ScopeTransfer, "", "EIO", true, "TRANSFER [5] Input/output error"},
 		{http.StatusServiceUnavailable, msg.ScopeDestination, "Permission denied", "EIO", true, "DESTINATION [5] Input/output error Permission denied"},
 		{599, msg.ScopeSource, "", "EIO", true, "SOURCE [5] Input/output error"},
+		{http.StatusTooManyRequests, msg.ScopeDestination, "", "EAGAIN", true, "DESTINATION [11] Resource temporarily unavailable"},
+		{http.StatusTooManyRequests, msg.ScopeTransfer, "Permission denied", "EAGAIN", true, "TRANSFER [11] Resource temporarily unavailable Permission denied"},
 		{http.StatusBadRequest, msg.ScopeDestination, "", "EUNKNOWN", false, "DESTINATION [EUNKNOWN] unclassified transfer error HTTP 400"},
 	}
 	for _, tc := range httpCases {

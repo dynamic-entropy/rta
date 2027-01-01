@@ -27,6 +27,7 @@ import (
 	"github.com/dynamic-entropy/rta/internal/msg"
 	"github.com/dynamic-entropy/rta/internal/token"
 	"github.com/dynamic-entropy/rta/internal/tpc"
+	"github.com/dynamic-entropy/rta/internal/tpc/classify"
 	"github.com/dynamic-entropy/rta/internal/tpc/perfmarker"
 )
 
@@ -36,10 +37,10 @@ const mebibyte = 1024 * 1024
 // the process HTTP pools are shared by every worker goroutine.
 //
 // Sources are tried in order. The next source runs only after a
-// recoverable SOURCE error. fallback_push retries the same source in
-// push after a pull COPY fails, and it does not retry EACCES, EPERM,
-// ENOENT, or ECANCELED. A cancelled context returns ctx.Err and no
-// result, so the supervisor publishes nothing.
+// recoverable SOURCE error or a missing replica. fallback_push retries
+// the same source in push after a pull COPY fails, and it does not retry
+// EACCES, EPERM, ENOENT, or ECANCELED. A cancelled context returns
+// ctx.Err and no result, so the supervisor publishes nothing.
 type TPC struct {
 	engine    copyEngine
 	tokens    *token.Client
@@ -119,6 +120,9 @@ func (t *TPC) Execute(ctx context.Context, a Assignment) (*msg.TransferResult, e
 	started := t.now().UTC()
 	if started.Before(a.Job.CreatedAt) {
 		started = a.Job.CreatedAt
+	}
+	if !started.Before(a.Job.ExpiresAt) {
+		return t.expiredResult(a, started)
 	}
 	if t.met != nil {
 		defer t.met.EndMarker(a.Job.TransferID)
@@ -212,11 +216,16 @@ func attemptModes(opt msg.Options) []msg.CopyMode {
 	return []msg.CopyMode{mode}
 }
 
-// advanceSource is the multi-source rule: only a recoverable error
-// attributed to the source moves the attempt. COPY failures are
-// TRANSFER, so they stay on this source.
+// advanceSource is the multi-source rule: a recoverable error
+// attributed to the source moves the attempt, and so does a missing
+// replica. ENOENT is not worth a retry on the same replica, but the
+// next one may have the file. COPY failures are TRANSFER, so they stay
+// on this source.
 func advanceSource(err *msg.TransferError) bool {
-	return err != nil && err.Scope == msg.ScopeSource && err.Recoverable
+	if err == nil || err.Scope != msg.ScopeSource {
+		return false
+	}
+	return err.Recoverable || err.Code == msg.CodeENOENT
 }
 
 // pushFallback matches gfal_http_copy_should_fallback. Preparation
@@ -317,6 +326,22 @@ func (t *TPC) ensure(ctx context.Context, job *msg.TransferJob, ep msg.Endpoint,
 		RSEID:      ep.RSEID,
 		Role:       role,
 	}, tok, need)
+}
+
+// expiredResult fails a job whose expires_at passed while it waited.
+// Nothing was sent to storage. The failure is recoverable, so Rucio can
+// submit the transfer again.
+func (t *TPC) expiredResult(a Assignment, started time.Time) (*msg.TransferResult, error) {
+	class, err := classify.Classify(msg.ScopeTransfer, msg.PhasePreparation, classify.ETIMEDOUT,
+		"job expired at "+a.Job.ExpiresAt.UTC().Format(time.RFC3339)+" before it started")
+	if err != nil {
+		return nil, err
+	}
+	return t.result(a, started, attempt{
+		url:  a.Job.Sources[0].URL,
+		mode: attemptModes(a.Job.Options)[0],
+		rep:  &tpc.Report{Error: class.Error},
+	})
 }
 
 func (t *TPC) tokenResult(a Assignment, started time.Time, source string, mode msg.CopyMode, err error) (*msg.TransferResult, error) {

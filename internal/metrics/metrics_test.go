@@ -334,6 +334,75 @@ func TestHTTPObserver(t *testing.T) {
 	}
 }
 
+// Ten transfers at 1 MB/s are 10 MB/s, and the sum holds between two
+// five-second markers instead of fading.
+func TestThroughputSumsConcurrentTransfers(t *testing.T) {
+	clock := time.Unix(1_800_000_000, 0)
+	set := New(Options{Now: func() time.Time { return clock }})
+	const (
+		n    = 10
+		rate = 1_000_000
+	)
+	samples := make([]func(int64, time.Time), n)
+	for i := range samples {
+		samples[i] = set.Marker(strconv.Itoa(i), "SRC", "DST", "normal")
+		// XRootD sends this one at once.
+		samples[i](0, clock.Add(-time.Hour))
+	}
+	if got := set.LinkRates(); len(got) != 0 {
+		t.Fatalf("an empty first marker counted as a measurement: %+v", got)
+	}
+	link := func() float64 { return set.LinkRates()[0].Bps }
+	for tick := int64(1); tick <= 4; tick++ {
+		clock = clock.Add(5 * time.Second)
+		for _, sample := range samples {
+			// The storage clock is an hour behind. Only its steps count.
+			sample(tick*5*rate, clock.Add(-time.Hour))
+		}
+		for _, wait := range []time.Duration{0, 3 * time.Second, 1900 * time.Millisecond} {
+			clock = clock.Add(wait)
+			if got := link(); math.Abs(got-n*rate) > 1 {
+				t.Fatalf("tick %d: link %v, want %v", tick, got, n*rate)
+			}
+		}
+		clock = clock.Add(-4900 * time.Millisecond)
+	}
+	for i := range samples {
+		set.EndMarker(strconv.Itoa(i))
+	}
+	samples[0](1<<40, clock) // too late, and ignored by the link
+	clock = clock.Add(6 * time.Second)
+	want := LinkRate{Src: "SRC", Dst: "DST", Speed: rate}
+	if got := set.LinkRates()[0]; got != want {
+		t.Fatalf("after the last transfer ended: %+v, want %+v", got, want)
+	}
+}
+
+// A transfer that ends before its first marker still counts, and every
+// byte is reported once.
+func TestThroughputCountsTransfersWithoutMarkers(t *testing.T) {
+	clock := time.Unix(1_800_000_000, 0)
+	set := New(Options{Now: func() time.Time { return clock }})
+	const size = 64_000
+	var sent, seen float64
+	for i := range 600 {
+		if i < 400 {
+			id := strconv.Itoa(i)
+			set.Marker(id, "SRC", "DST", "normal")
+			set.FinishBytes(id, "SRC", "DST", "normal", size)
+			set.EndMarker(id)
+			sent += size
+		}
+		for _, r := range set.LinkRates() {
+			seen += r.Bps * 0.01
+		}
+		clock = clock.Add(10 * time.Millisecond)
+	}
+	if math.Abs(seen-sent)/sent > 0.02 {
+		t.Fatalf("reported %v bytes, moved %v", seen, sent)
+	}
+}
+
 func TestMarkerUpdatesRace(t *testing.T) {
 	set := New(Options{})
 	var wg sync.WaitGroup

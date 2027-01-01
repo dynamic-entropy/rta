@@ -227,7 +227,8 @@ with `rta admin init --apply`.
 pods with `per_link: 32` admit 32 transfers on that link.
 `limits.max_in_bps`, `limits.max_out_bps`, and
 `limits.max_total_bps` are the same kind of fleet-wide budget,
-measured from live performance-marker EWMA and keyed by RSE.
+measured from live performance markers, summed over the
+transfers of each RSE.
 A job over a site cap waits in the holding queue; in-flight
 transfers are not interrupted.
 Slots live in `rta_limits` and expire after AckWait if a
@@ -322,6 +323,9 @@ ConfigMap needs a rollout.
 | `rta_holding_queue_jobs` high | The per-link cap is full. Leases are still extended | This is backpressure, not a stuck lease. Raising replicas does not raise a per-agent cap |
 | Rollout killed the pod in about a minute | Grace period shorter than the drain, or a `preStop` hook consumed it | Put `terminationGracePeriodSeconds` back to 660 while drain is 10m |
 | Scrape connection refused | Metrics are off, or still bound to 127.0.0.1 | Apply `deploy/overlays/metrics`. The listener is `GET /metrics` only |
+| `msg=fetch` with `malformed job terminated` | A publisher wrote a message that is not a valid job. The agent removed it and no result is published for it. The valid jobs around it are not affected | The line has the message id, the subject, and the field that failed. Fix the publisher and submit again |
+| Results with `EAGAIN` and `http_status` 429 | The storage is refusing requests from the agent's address. dCache does this for 20s after four failed logins, whichever job sent them | Look for `EACCES` results on the same host just before. The jobs are recoverable |
+| Results with `ETIMEDOUT` and `job expired at` | The job waited past its `expires_at`, so nothing was copied | The queue is behind. Look at `rta_queue_pending`; the jobs are recoverable |
 | `msg=fetch` after a NATS upgrade | Subject permission or API name drift | Compare the server log with the allow list before widening it. Do not grant `$JS.API.>` to `rta` or `rucio` |
 
 Useful series once the metrics overlay is on:

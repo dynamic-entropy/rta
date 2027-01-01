@@ -115,7 +115,7 @@ func (s setRates) LinkRates() []limits.LinkRate {
 	raw := s.set.LinkRates()
 	out := make([]limits.LinkRate, len(raw))
 	for i, r := range raw {
-		out[i] = limits.LinkRate{Src: r.Src, Dst: r.Dst, Bps: r.Bps}
+		out[i] = limits.LinkRate(r)
 	}
 	return out
 }

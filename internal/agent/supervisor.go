@@ -672,6 +672,10 @@ func (s *Supervisor) handleFetch(ctx context.Context, res fetchResult) {
 		lane = s.lane
 	}
 	s.log.Error("fetch", "lane", string(lane), "err", res.err)
+	if errors.Is(res.err, queue.ErrMalformed) {
+		// The broker is healthy and the message is gone from the queue.
+		return
+	}
 	if errors.Is(res.err, queue.ErrClosed) {
 		s.setErr(res.err)
 		s.enterDrain(s.clk.Now())

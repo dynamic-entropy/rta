@@ -392,16 +392,26 @@ func collect(batch natsjs.MessageBatch) ([]natsjs.Msg, error) {
 	return out, err
 }
 
+// deliveries wraps a pulled batch. A message that does not decode is
+// terminated, because a redelivery cannot fix it, and the jobs pulled
+// with it are still returned. The error joins one ErrMalformed for each
+// terminated message, so both results can be non-empty.
 func (b *Broker) deliveries(lane msg.Lane, msgs []natsjs.Msg) ([]queue.Delivery, error) {
 	out := make([]queue.Delivery, 0, len(msgs))
+	var errs []error
 	for _, m := range msgs {
 		d, err := b.newDelivery(lane, m)
 		if err != nil {
-			return nil, err
+			id := m.Headers().Get(nats.MsgIdHdr)
+			errs = append(errs, fmt.Errorf("%w: id %q subject %q: %w", queue.ErrMalformed, id, m.Subject(), err))
+			if terr := m.TermWithReason("malformed job"); terr != nil {
+				errs = append(errs, fmt.Errorf("queue: terminate: %w", terr))
+			}
+			continue
 		}
 		out = append(out, d)
 	}
-	return out, nil
+	return out, errors.Join(errs...)
 }
 
 func (b *Broker) newDelivery(lane msg.Lane, m natsjs.Msg) (*delivery, error) {
@@ -411,7 +421,7 @@ func (b *Broker) newDelivery(lane msg.Lane, m natsjs.Msg) (*delivery, error) {
 	}
 	job, err := msg.ParseTransferJob(m.Data())
 	if err != nil {
-		return nil, fmt.Errorf("queue: job: %w", err)
+		return nil, err
 	}
 	b.remember(job)
 	ln := b.lanes[lane]

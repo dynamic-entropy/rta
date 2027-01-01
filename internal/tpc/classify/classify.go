@@ -50,8 +50,10 @@ func Classify(scope msg.Scope, phase msg.Phase, errno int, text string) (Classif
 
 // FromHTTP maps a failure status onto an errno and then classifies it.
 // 401 and 403 are EACCES, 404 is ENOENT, 409 is ENOENT for a missing
-// parent, 412 is EEXIST, and 507 is ENOSPC. Any other 5xx is EIO and
-// stays recoverable. Any other 4xx is EUNKNOWN and is not recoverable.
+// parent, 412 is EEXIST, and 507 is ENOSPC. 429 is EAGAIN and always
+// recoverable: dCache answers it to every request from an agent for 20s
+// after a few bad tokens, whichever job sent them. Any other 5xx is EIO
+// and stays recoverable. Any other 4xx is EUNKNOWN and is not recoverable.
 // Statuses below 400 are not failures.
 func FromHTTP(scope msg.Scope, phase msg.Phase, status int, text string) (Classification, error) {
 	if status < http.StatusBadRequest || status > 599 {
@@ -72,6 +74,9 @@ func FromHTTP(scope msg.Scope, phase msg.Phase, status int, text string) (Classi
 		errno = EEXIST
 	case http.StatusInsufficientStorage:
 		errno = ENOSPC
+	case http.StatusTooManyRequests:
+		errno = EAGAIN
+		mode = recoverAlways
 	default:
 		if status >= http.StatusInternalServerError {
 			errno = EIO

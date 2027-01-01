@@ -110,10 +110,17 @@ type cursorShard struct {
 	m  map[string]*cursor
 }
 
+// cursor is the watermark of one transfer. last is the cumulative byte
+// count and rated is the part of it the link throughput has seen. lastAt
+// is a storage timestamp. seen is the local clock at the last rate, or
+// at the start of the COPY.
 type cursor struct {
 	mu      sync.Mutex
+	now     func() time.Time
 	last    int64
+	rated   int64
 	lastAt  time.Time
+	seen    time.Time
 	has     bool
 	counter prometheus.Counter
 	link    *linkState
@@ -392,8 +399,8 @@ func (s *Set) Marker(id, src, dst, lane string) func(int64, time.Time) {
 
 // FinishBytes adds any completed-transfer bytes that markers have not
 // already counted. id is the same cursor key Marker uses. A transfer
-// that emitted no marker still records cum. FinishBytes does not update
-// the throughput EWMA.
+// that emitted no marker still records cum, and its bytes count toward
+// the link throughput.
 func (s *Set) FinishBytes(id, src, dst, lane string, cum int64) {
 	if s == nil || id == "" || cum <= 0 {
 		return
@@ -416,8 +423,17 @@ func (s *Set) EndMarker(id string) {
 	c := sh.m[id]
 	delete(sh.m, id)
 	sh.mu.Unlock()
-	if c != nil && c.link != nil {
-		c.link.refs.Add(-1)
+	if c == nil {
+		return
+	}
+	// Detach first. A marker that arrives late must not put the transfer
+	// back on the link, where nothing would remove it again.
+	c.mu.Lock()
+	link := c.link
+	c.link = nil
+	c.mu.Unlock()
+	if link != nil {
+		link.end(c, s.now())
 	}
 }
 
@@ -433,7 +449,7 @@ func (s *Set) cursor(id, src, dst, lane string) *cursor {
 	}
 	counter, link := s.series(src, dst, lane)
 	link.refs.Add(1)
-	c := &cursor{counter: counter, link: link}
+	c := &cursor{now: s.now, seen: s.now(), counter: counter, link: link}
 	sh.m[id] = c
 	return c
 }
@@ -442,6 +458,7 @@ func (c *cursor) finish(cum int64) {
 	if c == nil {
 		return
 	}
+	now := c.now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var delta int64
@@ -457,52 +474,59 @@ func (c *cursor) finish(cum int64) {
 	if delta > 0 && c.counter != nil {
 		c.counter.Add(float64(delta))
 	}
+	if left := c.last - c.rated; left > 0 && c.link != nil {
+		whole := c.rated == 0
+		c.rated = c.last
+		c.link.credit(float64(left), now.Sub(c.seen), whole, now)
+		c.seen = now
+	}
 }
 
 func (c *cursor) sample(cum int64, at time.Time) {
 	if c == nil {
 		return
 	}
-	delta, dt, rate := c.advance(cum, at)
-	if delta > 0 && c.counter != nil {
-		c.counter.Add(delta)
-	}
-	if rate && c.link != nil {
-		c.link.observe(delta, dt, at)
-	}
-}
-
-func (c *cursor) advance(cum int64, at time.Time) (delta, dt float64, rate bool) {
+	now := c.now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.has {
-		c.has = true
-		c.last = cum
-		c.lastAt = at
-		if cum > 0 {
-			return float64(cum), 0, false
-		}
-		return 0, 0, false
+	delta := cum
+	if c.has && cum >= c.last {
+		delta = cum - c.last
 	}
+	if delta > 0 && c.counter != nil {
+		c.counter.Add(float64(delta))
+	}
+	first := !c.has
 	if cum < c.last {
-		c.last = cum
-		c.lastAt = at
-		if cum > 0 {
-			return float64(cum), 0, false
-		}
-		return 0, 0, false
+		// A COPY that started over reports from zero again.
+		c.rated = 0
 	}
-	d := float64(cum - c.last)
-	prev := c.lastAt
+	c.has = true
 	c.last = cum
+	switch {
+	case first && now.Sub(c.seen) < minWindow:
+		// XRootD sends an empty marker as soon as the COPY starts. It
+		// is where the next interval begins, not a measured zero.
+		c.lastAt = at
+	case first:
+		// No earlier marker to measure from. The local clock knows
+		// when the COPY started.
+		c.rate(now.Sub(c.seen), at, now)
+	case at.After(c.lastAt):
+		c.rate(at.Sub(c.lastAt), at, now)
+	}
+	// Markers inside one second carry the same timestamp. Their bytes
+	// stay unrated until the timestamp moves or the transfer ends.
+}
+
+// rate reports the bytes since the last rated marker. c.mu is held.
+func (c *cursor) rate(window time.Duration, at, now time.Time) {
+	if c.link != nil {
+		c.link.observe(c, float64(c.last-c.rated), window, now)
+	}
+	c.rated = c.last
 	c.lastAt = at
-	if d == 0 && !at.After(prev) {
-		return 0, 0, false
-	}
-	if at.After(prev) {
-		return d, at.Sub(prev).Seconds(), true
-	}
-	return d, 0, false
+	c.seen = now
 }
 
 func (s *Set) series(src, dst, lane string) (prometheus.Counter, *linkState) {

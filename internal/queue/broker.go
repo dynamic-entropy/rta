@@ -45,6 +45,11 @@ var (
 	// ErrBadLane means the lane is not high, normal, or low.
 	ErrBadLane = errors.New("queue: unknown lane")
 
+	// ErrMalformed means a stored message was not a valid job. Fetch has
+	// terminated it. The valid jobs of the same batch are returned
+	// together with this error.
+	ErrMalformed = errors.New("queue: malformed job terminated")
+
 	// ErrNoResponders means a token request found nobody listening.
 	// Core NATS returns this immediately when the responder queue group
 	// has no member. It is not a context timeout.
