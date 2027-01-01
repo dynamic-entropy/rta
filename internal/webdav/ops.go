@@ -159,6 +159,7 @@ func (c *Client) Propfind(ctx context.Context, rawURL, token string) (*Meta, err
 	req.ContentLength = int64(len(propfindBody))
 	req.Header.Set("Depth", "0")
 	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
+	setReplayable(req.Header)
 	setBearer(req.Header, token)
 	resp, err := c.Do(req)
 	if err != nil {
@@ -256,6 +257,15 @@ func (c *Client) MkcolParents(ctx context.Context, fileURL, token string) error 
 	return nil
 }
 
+// setReplayable lets the transport repeat a request when the server closed
+// the pooled connection before answering. It already does that for HEAD.
+// MKCOL, DELETE, and PROPFIND can be repeated too: the second answer is at
+// worst "exists" or "missing", and callers accept both. An empty value
+// marks the request and is not sent.
+func setReplayable(h http.Header) {
+	h["Idempotency-Key"] = nil
+}
+
 func (c *Client) empty(ctx context.Context, method, rawURL, token string) error {
 	var cancel context.CancelFunc
 	ctx, cancel = c.limitMetadata(ctx)
@@ -268,6 +278,7 @@ func (c *Client) empty(ctx context.Context, method, rawURL, token string) error 
 	if err != nil {
 		return err
 	}
+	setReplayable(req.Header)
 	setBearer(req.Header, token)
 	resp, err := c.Do(req)
 	if err != nil {

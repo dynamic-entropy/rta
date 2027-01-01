@@ -70,6 +70,56 @@ func TestHeadReadsDigestSizeAndToken(t *testing.T) {
 	}
 }
 
+// A server may close an idle connection just as the next request goes
+// out. Repeating these methods is harmless, so the caller must not see it.
+func TestRequestsSurviveAClosedIdleConnection(t *testing.T) {
+	calls := map[string]func(*webdav.Client, context.Context, string) error{
+		"MKCOL":  func(c *webdav.Client, ctx context.Context, u string) error { return c.Mkcol(ctx, u, "") },
+		"DELETE": func(c *webdav.Client, ctx context.Context, u string) error { return c.Delete(ctx, u, "") },
+		"PROPFIND": func(c *webdav.Client, ctx context.Context, u string) error {
+			_, err := c.Propfind(ctx, u, "")
+			return err
+		},
+	}
+	for method, call := range calls {
+		t.Run(method, func(t *testing.T) {
+			var mu sync.Mutex
+			seen := map[string]int{}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header["Idempotency-Key"] != nil {
+					t.Error("Idempotency-Key was sent")
+				}
+				mu.Lock()
+				seen[r.RemoteAddr]++
+				second := seen[r.RemoteAddr] == 2
+				mu.Unlock()
+				if !second {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				conn, _, err := http.NewResponseController(w).Hijack()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				_ = conn.Close()
+			}))
+			t.Cleanup(srv.Close)
+			c := newHTTPClient(t)
+			if _, err := c.Head(t.Context(), srv.URL+"/d", ""); err != nil {
+				t.Fatal(err)
+			}
+			var status *webdav.Error
+			if err := call(c, t.Context(), srv.URL+"/d"); err != nil && (!errors.As(err, &status) || status.StatusCode != http.StatusNotFound) {
+				t.Fatalf("the closed connection reached the caller: %v", err)
+			}
+			if len(seen) != 2 {
+				t.Fatalf("connections %d, want a second one", len(seen))
+			}
+		})
+	}
+}
+
 func TestHeadMissingIsNotAnError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
