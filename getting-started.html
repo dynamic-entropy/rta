@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get started · rta — Rucio Transfer Agent</title>
+  <meta name="description" content="Build rta and initialize a local queue for development. You need repository access, Go 1.27.4 or newer, GNU Make, and Docker with Compose v2.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="mark.svg" width="36" height="36" alt="">rta</a>
+      <nav aria-label="Main">
+        <a href="index.html">Welcome</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="how-it-works.html">How it works</a>
+        <a href="getting-started.html" aria-current="page">Get started</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <article>
+      <p class="eyebrow">Rucio Transfer Agent</p>
+      <h1>Get started</h1>
+      <p class="lead">Build rta and initialize a local queue for development. You need repository access, Go 1.27.4 or newer, GNU Make, and Docker with Compose v2.</p>
+
+      <h2>1. Build and check the configuration</h2>
+      <p>Clone the repository with GitHub access configured. Run the remaining commands from its root directory.</p>
+      <pre><code>git clone https://github.com/dynamic-entropy/rta.git
+cd rta
+make build
+./bin/rta --version
+./bin/rta config check --config deploy/rta.example.yaml</code></pre>
+      <p>The last command validates the example YAML and environment overrides. It exits successfully when the configuration is valid.</p>
+      <h2>2. Start JetStream</h2>
+      <pre><code>make dev-up
+make dev-smoke</code></pre>
+      <p>Look for three peers and one metadata leader in the report. The example uses a local development cluster with plaintext NATS connections.</p>
+      <h2>3. Initialize the queue and start a worker</h2>
+      <p>Starting the worker requires a directory of hashed CA certificates for storage endpoints. The default is <code>/etc/grid-security/certificates</code>. If your certificates are elsewhere, set <code>RTA_HTTP_CA_PATH</code> to that directory before running the worker.</p>
+      <pre><code>./bin/rta admin init --config deploy/rta.example.yaml --vo atlas
+./bin/rta run --config deploy/rta.example.yaml</code></pre>
+      <p>Here, <code>atlas</code> is an example virtual organization. Initialization creates the streams, priority consumers, shared buckets, and a results consumer. The worker waits for jobs until you press Ctrl+C.</p>
+      <h2>4. Shut down the cluster</h2>
+      <pre><code>make dev-down</code></pre>
+      <h2>Test an actual copy</h2>
+      <p>The development queue starts empty. To exercise transfers with test credentials and XRootD storage servers, run the separate integration suite and then remove its stack.</p>
+      <pre><code>make integration
+make integration-down</code></pre>
+      <div class="actions"><a class="primary" href="architecture.html">Architecture <span aria-hidden="true">→</span></a></div>
+    </article>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>rta · Rucio Transfer Agent</p>
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>
+    </div>
+  </footer>
+</body>
+</html>

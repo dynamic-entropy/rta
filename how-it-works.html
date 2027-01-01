@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works · rta — Rucio Transfer Agent</title>
+  <meta name="description" content="Consider a job that copies one file from site A to site B. In the default pull mode, site B opens the connection to site A.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="mark.svg" width="36" height="36" alt="">rta</a>
+      <nav aria-label="Main">
+        <a href="index.html">Welcome</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="how-it-works.html" aria-current="page">How it works</a>
+        <a href="getting-started.html">Get started</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <article>
+      <p class="eyebrow">Rucio Transfer Agent</p>
+      <h1>How it works</h1>
+      <p class="lead">Consider a job that copies one file from site A to site B. In the default pull mode, site B opens the connection to site A.</p>
+
+      <h2>1. Claim the job</h2>
+      <p>A worker with a free slot pulls the job from JetStream. By default, high, normal, and low priority lanes receive 60%, 30%, and 10% of capacity. Idle lanes lend their slots to busy ones.</p>
+      <p>The supervisor sends a heartbeat every 30 seconds by default. If it loses the lease, it stops the transfer so another worker can take over after redelivery.</p>
+      <h2>2. Prepare the destination</h2>
+      <p>The worker checks the source checksum when requested and looks for an existing file at site B. The job determines whether the worker can overwrite the file or create missing parent directories.</p>
+      <h2>3. Request the copy</h2>
+      <p>In pull mode, rta sends <code>COPY</code> to site B with site A as the source. In push mode, it sends the request to site A with site B as the destination. Both modes use bearer tokens and move the bytes from A to B.</p>
+      <h2>4. Monitor progress</h2>
+      <p>HTTP 201 or 204 signals completion. For HTTP 202, the worker reads progress markers from the response. It detects stalls when markers stop arriving or the byte count stops increasing.</p>
+      <p>If site A cannot find the file or has a recoverable failure, the worker can try the next listed source. A destination failure or cancellation stops the search.</p>
+      <h2>5. Verify and report</h2>
+      <p>The worker checks the destination size and any requested, supported checksum. Jobs using <code>strict_copy</code> skip the preparation and verification steps.</p>
+      <p>For a completed job, the supervisor publishes the outcome to <code>RTA_RESULTS</code> before acknowledging the job. The result identifies the source and mode actually used.</p>
+      <div class="actions"><a class="primary" href="getting-started.html">Get started <span aria-hidden="true">→</span></a></div>
+    </article>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>rta · Rucio Transfer Agent</p>
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>
+    </div>
+  </footer>
+</body>
+</html>

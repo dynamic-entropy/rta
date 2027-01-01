@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 398" fill="none">
+  <defs>
+    <pattern id="grid" width="32" height="18" patternUnits="userSpaceOnUse">
+      <path d="M0 0l32 18M0 18L32 0" stroke="#bbc9ee" stroke-width=".6"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".45" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="edges"><ellipse cx="280" cy="199" rx="310" ry="208" fill="url(#fade)"/></mask>
+    <linearGradient id="front">
+      <stop stop-color="#f8fbff"/><stop offset="1" stop-color="#c1d2ff"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#86a8ff"/><stop offset="1" stop-color="#d0dfff"/>
+    </linearGradient>
+    <g id="unit" stroke="#2147ac" stroke-width="1.6" stroke-linejoin="round">
+      <path fill="url(#front)" d="M-70 0L0 39V64L-70 25Z"/>
+      <path fill="url(#side)" d="M70 0L0 39V64L70 25Z"/>
+      <path fill="#f3f7ff" d="M-70 0L0-39 70 0 0 39Z"/>
+      <path stroke="#2857ec" stroke-width="5" stroke-linecap="round" d="M-58 19l21 12m14 8l1 1m9 4l1 1"/>
+      <path d="M13 44l42-23m-42 29l42-23" stroke-width="2.5"/>
+    </g>
+    <g id="storage">
+      <path fill="#91abf8" opacity=".35" d="M-85 100L0 53 85 100 0 147Z"/>
+      <use href="#unit" y="68"/><use href="#unit" y="34"/><use href="#unit"/>
+      <path d="M-32 0L0-18 32 0 0 18Z" stroke="#85a6ff" stroke-width="2"/>
+      <path d="M-19 0L0-11 19 0 0 11Z" fill="#2857ec"/>
+    </g>
+  </defs>
+  <rect width="560" height="398" fill="url(#grid)" mask="url(#edges)"/>
+  <g stroke="#2857ec" stroke-width="2.5">
+    <path d="M112 216v29l168 94 168-94v-29" stroke-dasharray="6 5"/>
+    <path d="M170 148H390" stroke-width="4"/>
+    <path d="M359 138l13 10-13 10" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+  <use href="#storage" x="112" y="99"/><use href="#storage" x="448" y="99"/>
+  <g fill="#2857ec" stroke="white" stroke-width="3">
+    <rect x="231" y="141" width="14" height="14" rx="3"/>
+    <rect x="254" y="141" width="14" height="14" rx="3"/>
+    <rect x="277" y="141" width="14" height="14" rx="3"/>
+  </g>
+  <g transform="translate(280 302)" stroke="#173ebd" stroke-width="2" stroke-linejoin="round">
+    <path d="M-72 26L0 66 72 26 0-14Z" fill="#c5d5ff" stroke="none"/>
+    <path d="M-68 0V17L0 55 68 17V0" fill="#1438ab"/>
+    <path d="M-68 0L0-38 68 0 0 38Z" fill="#2857ec"/>
+    <path d="M-28-4h52l-13-10M28 5h-52l13 10" stroke="white" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g font-family="monospace" font-size="14" letter-spacing="1" text-anchor="middle" fill="#354566" font-weight="bold">
+    <text x="112" y="38">SOURCE</text><text x="448" y="38">DESTINATION</text>
+    <text x="280" y="124" fill="#214ccc">FILE DATA</text>
+    <text x="280" y="247">RTA WORKER</text>
+  </g>
+</svg>

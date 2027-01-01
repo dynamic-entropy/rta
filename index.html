@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome · rta — Rucio Transfer Agent</title>
+  <meta name="description" content="rta is a Go worker that coordinates direct HTTPS file transfers between storage sites for Rucio.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="mark.svg" width="36" height="36" alt="">rta</a>
+      <nav aria-label="Main">
+        <a href="index.html" aria-current="page">Welcome</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="how-it-works.html">How it works</a>
+        <a href="getting-started.html">Get started</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <p class="eyebrow">Welcome to rta</p>
+          <h1>Rucio Transfer<br><span>Agent</span></h1>
+          <p class="lead">rta is a Go worker that coordinates HTTPS file transfers for Rucio. It picks up jobs from NATS JetStream and reports the results. Files move directly between storage sites.</p>
+          <div class="actions">
+            <a class="primary" href="getting-started.html">Get started <span aria-hidden="true">→</span></a>
+            <a href="how-it-works.html">How it works</a>
+          </div>
+        </div>
+        <img src="transfer.svg" width="560" style="height:auto" alt="File data moves directly from source to destination. Dashed lines show the rta worker coordinating the endpoints.">
+      </div>
+    </section>
+    <section aria-label="Explore the project" class="wrap cards">
+      <a class="card" href="architecture.html">
+        <div aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 9v5M5 17v-3h14v3M9 3h6v6H9zM2 17h6v5H2zM16 17h6v5h-6z"/></svg>
+          →
+        </div>
+        <h2>Architecture</h2>
+        <p>See how Rucio, NATS JetStream, and the workers fit together.</p>
+      </a>
+      <a class="card" href="how-it-works.html">
+        <div aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h5v5H3zM16 15h5v5h-5zM8 6.5h9a3 3 0 0 1 0 6H7a2.5 2.5 0 0 0 0 5h6m-3-3 3 3-3 3"/></svg>
+          →
+        </div>
+        <h2>How it works</h2>
+        <p>Follow a single transfer from the job queue to the final result.</p>
+      </a>
+      <a class="card" href="getting-started.html">
+        <div aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4"/></svg>
+          →
+        </div>
+        <h2>Get started</h2>
+        <p>Build the Go binary and start a local three-node JetStream cluster.</p>
+      </a>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>rta · Rucio Transfer Agent</p>
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>
+    </div>
+  </footer>
+</body>
+</html>
