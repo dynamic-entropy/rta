@@ -1,54 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 398" fill="none">
-  <defs>
-    <pattern id="grid" width="32" height="18" patternUnits="userSpaceOnUse">
-      <path d="M0 0l32 18M0 18L32 0" stroke="#bbc9ee" stroke-width=".6"/>
-    </pattern>
-    <radialGradient id="fade">
-      <stop offset=".45" stop-color="white"/>
-      <stop offset="1" stop-color="white" stop-opacity="0"/>
-    </radialGradient>
-    <mask id="edges"><ellipse cx="280" cy="199" rx="310" ry="208" fill="url(#fade)"/></mask>
-    <linearGradient id="front">
-      <stop stop-color="#f8fbff"/><stop offset="1" stop-color="#c1d2ff"/>
-    </linearGradient>
-    <linearGradient id="side">
-      <stop stop-color="#86a8ff"/><stop offset="1" stop-color="#d0dfff"/>
-    </linearGradient>
-    <g id="unit" stroke="#2147ac" stroke-width="1.6" stroke-linejoin="round">
-      <path fill="url(#front)" d="M-70 0L0 39V64L-70 25Z"/>
-      <path fill="url(#side)" d="M70 0L0 39V64L70 25Z"/>
-      <path fill="#f3f7ff" d="M-70 0L0-39 70 0 0 39Z"/>
-      <path stroke="#2857ec" stroke-width="5" stroke-linecap="round" d="M-58 19l21 12m14 8l1 1m9 4l1 1"/>
-      <path d="M13 44l42-23m-42 29l42-23" stroke-width="2.5"/>
-    </g>
-    <g id="storage">
-      <path fill="#91abf8" opacity=".35" d="M-85 100L0 53 85 100 0 147Z"/>
-      <use href="#unit" y="68"/><use href="#unit" y="34"/><use href="#unit"/>
-      <path d="M-32 0L0-18 32 0 0 18Z" stroke="#85a6ff" stroke-width="2"/>
-      <path d="M-19 0L0-11 19 0 0 11Z" fill="#2857ec"/>
-    </g>
-  </defs>
-  <rect width="560" height="398" fill="url(#grid)" mask="url(#edges)"/>
-  <g stroke="#2857ec" stroke-width="2.5">
-    <path d="M112 216v29l168 94 168-94v-29" stroke-dasharray="6 5"/>
-    <path d="M170 148H390" stroke-width="4"/>
-    <path d="M359 138l13 10-13 10" stroke-width="4" stroke-linejoin="round"/>
-  </g>
-  <use href="#storage" x="112" y="99"/><use href="#storage" x="448" y="99"/>
-  <g fill="#2857ec" stroke="white" stroke-width="3">
-    <rect x="231" y="141" width="14" height="14" rx="3"/>
-    <rect x="254" y="141" width="14" height="14" rx="3"/>
-    <rect x="277" y="141" width="14" height="14" rx="3"/>
-  </g>
-  <g transform="translate(280 302)" stroke="#173ebd" stroke-width="2" stroke-linejoin="round">
-    <path d="M-72 26L0 66 72 26 0-14Z" fill="#c5d5ff" stroke="none"/>
-    <path d="M-68 0V17L0 55 68 17V0" fill="#1438ab"/>
-    <path d="M-68 0L0-38 68 0 0 38Z" fill="#2857ec"/>
-    <path d="M-28-4h52l-13-10M28 5h-52l13 10" stroke="white" stroke-width="5" stroke-linecap="round"/>
-  </g>
-  <g font-family="monospace" font-size="14" letter-spacing="1" text-anchor="middle" fill="#354566" font-weight="bold">
-    <text x="112" y="38">SOURCE</text><text x="448" y="38">DESTINATION</text>
-    <text x="280" y="124" fill="#214ccc">FILE DATA</text>
-    <text x="280" y="247">RTA WORKER</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 533" font-family="Arial, sans-serif" text-anchor="middle" fill="#122443">
+<title>Rucio, NATS and the Go worker</title><desc>Jobs travel right and results travel left. The worker watches cancellations and shares leases through JetStream. Storage sites exchange file bytes directly.</desc>
+<defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#2454d8" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#047660" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#536582" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="aa34c10" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#a34c10" d="M0 0L6 3L0 6Z"/></marker>
+</defs>
+<rect x="11" y="10" width="268" height="385" rx="14" fill="#f1f5fd" stroke="none"/>
+<text x="145" y="39" font-size="15" fill="#2454d8" font-weight="700" font-family="monospace">RUCIO CONVEYOR</text>
+<text x="145" y="60" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Python · companion fork</text>
+<rect x="396" y="10" width="268" height="385" rx="14" fill="#f1f5fd" stroke="none"/>
+<text x="530" y="39" font-size="15" fill="#2454d8" font-weight="700" font-family="monospace">NATS</text>
+<text x="530" y="60" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">JetStream + core NATS</text>
+<rect x="781" y="10" width="268" height="385" rx="14" fill="#f1f5fd" stroke="none"/>
+<text x="915" y="39" font-size="15" fill="#2454d8" font-weight="700" font-family="monospace">RTA REPLICAS</text>
+<text x="915" y="60" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Go · competing consumers</text>
+<rect x="23.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="145" y="108" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">RTATransfertool</text>
+<text x="145" y="129" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Conveyor submitter</text>
+<rect x="408.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="530" y="108" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">RTA_JOBS</text>
+<text x="530" y="129" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">high / normal / low</text>
+<rect x="793.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="915" y="108" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Supervisor</text>
+<text x="915" y="129" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Lane selection + fetch</text>
+<rect x="23.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="145" y="189" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">cancel / bulk_query</text>
+<text x="145" y="210" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Write cancel · read state</text>
+<rect x="408.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="530" y="189" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">JetStream KV</text>
+<text x="530" y="210" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">rta_cancel · rta_state · rta_limits</text>
+<rect x="793.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="915" y="189" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Admission + leases</text>
+<text x="915" y="210" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Permits · owner · heartbeat</text>
+<rect x="23.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="145" y="270" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Token responder</text>
+<text x="145" y="291" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Receiver thread</text>
+<rect x="408.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="530" y="270" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Request / reply</text>
+<text x="530" y="291" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">rta.v1.token.&lt;vo&gt;</text>
+<rect x="793.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="915" y="270" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Token client</text>
+<text x="915" y="291" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Pickup + final checks</text>
+<rect x="23.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="145" y="351" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">receiver_rta</text>
+<text x="145" y="372" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Apply result in Rucio DB</text>
+<rect x="408.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="530" y="351" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">RTA_RESULTS</text>
+<text x="530" y="372" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">rucio-&lt;vo&gt; consumer</text>
+<rect x="793.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="915" y="351" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Supervisor</text>
+<text x="915" y="372" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Publish result · ACK job</text>
+<path d="M268 112H407" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="337.5" y="102" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">publish</text>
+<path d="M653 112H792" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="722.5" y="102" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">pull delivery</text>
+<path d="M268 193H407" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
+<text x="337.5" y="183" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">put / get</text>
+<path d="M653 193H792" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
+<text x="722.5" y="183" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">watch / CAS</text>
+<path d="M407 274H268" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="5 4"/>
+<text x="337.5" y="264" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">refresh</text>
+<path d="M792 274H653" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="5 4"/>
+<text x="722.5" y="264" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">refresh</text>
+<path d="M407 355H268" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="337.5" y="345" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">pull delivery</text>
+<path d="M792 355H653" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="722.5" y="345" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">publish</text>
+<rect x="11" y="413" width="1038" height="108" rx="14" fill="#eaf8f5" stroke="none"/>
+<rect x="23.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#047660"/>
+<text x="145" y="463" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Source RSE</text>
+<text x="145" y="484" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Read endpoint</text>
+<rect x="408.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#047660"/>
+<text x="530" y="463" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Destination RSE</text>
+<text x="530" y="484" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Write endpoint</text>
+<rect x="793.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="915" y="463" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">TPC executor</text>
+<text x="915" y="484" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Shared HTTP pool</text>
+<path d="M268 467H407" stroke="#047660" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="none" stroke-dasharray="none"/>
+<text x="337.5" y="457" font-size="14" fill="#047660" font-weight="700" font-family="Arial, sans-serif">file bytes</text>
+<path d="M792 467H653" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="722.5" y="457" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">COPY (pull)</text>
+<text x="337" y="492" font-size="13" fill="#047660" font-weight="700" font-family="monospace">HTTPS</text>
 </svg>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recovery and cancellation · rta</title>
+  <meta name="description" content="A worker may disappear during COPY, after publishing a result, or before its final acknowledgement. JetStream can deliver the job again. The new worker checks the transfer record before touching storage.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="how-it-works.html">Transfer flow</a>
+        <a href="recovery.html" aria-current="page">Recovery</a>
+        <a href="operations.html">Operations</a>
+        <a href="getting-started.html">Get started</a>
+      </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <div class="intro">
+      <div class="tag">rta &nbsp; / &nbsp; Recovery</div>
+      <h1>Recovery and cancellation</h1>
+      <p>A worker may disappear during COPY, after publishing a result, or before its final acknowledgement. JetStream can deliver the job again. The new worker checks the transfer record before touching storage.</p>
+    </div>
+
+    <div class="layout">
+      <aside><div class="tag">On this page</div>
+<a href="#claim">Deciding who owns a job</a>
+<a href="#lease">Losing a lease</a>
+<a href="#acks">Two acknowledgements</a>
+<a href="#cancel">Cancel versus shutdown</a>
+
+      </aside>
+      <article>
+<section id="claim">
+<h2>Deciding who owns a job</h2>
+<figure>
+  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="claim.svg" alt="The supervisor checks the owner and attempt after acquiring a permit. CAS means compare and swap against the revision it read."></div>
+  <figcaption>The supervisor checks the owner and attempt after acquiring a permit. CAS means compare and swap against the revision it read. <a href="claim.svg">Open diagram ↗</a></figcaption>
+</figure>
+<p>A missing key, stale owner or terminal record from a different attempt allows a new claim. If two workers race to claim an expired record, only one can write the expected revision. The other rereads the key. A terminal record for this attempt lets the worker acknowledge the delivery without repeating the copy or publishing a second result.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/state.go#L57">claim</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/state.go#L116">decide</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/supervisor.go#L1068">ackQuiet</a></div>
+</section>
+<section id="lease">
+<h2>Losing a lease</h2>
+<p>Two signals keep a running job alive. JetStream receives <code>InProgress</code> on the delivery and the worker refreshes its ACTIVE revision in <code>rta_state</code>. The default heartbeat interval is 30 seconds.</p>
+<table><thead><tr><th>Time since last renewal</th><th>If renewals continue to fail</th></tr></thead>
+<tbody>
+<tr><td>30 s and 60 s</td><td>The worker attempts to extend the lease. A confirmed loss of ownership stops execution immediately.</td></tr>
+<tr><td>90 s</td><td>The safety threshold is <code>ack_wait − 30s</code>. The supervisor fences the job, cancelling execution and suppressing a late result.</td></tr>
+<tr><td>120 s</td><td>The initial acknowledgement window expires. The broker can redeliver. Subsequent backoff intervals are five and ten minutes.</td></tr></tbody></table>
+<p>Configure at least two heartbeat intervals within that safety threshold. If a worker dies before recording a terminal state, a replacement may repeat storage work. A result deduplication window cannot make the storage operation atomic.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/supervisor.go#L1139">Heartbeat</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/state.go#L150">Revision refresh</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/supervisor_test.go#L369">Lease-loss test</a></div>
+</section>
+<section id="acks">
+<h2>Two acknowledgements</h2>
+<h3>Worker → job consumer</h3>
+<p>The supervisor waits for a result PubAck, attempts to record terminal state, then acknowledges the original job. A failed result publish leaves the job unacknowledged. A terminal-state write error is logged and the worker can still acknowledge the job. A crash between these operations leaves different evidence in each system.</p>
+<h3>Receiver → result consumer</h3>
+<p>The receiver checks the current Rucio request and external ID. It ignores stale results. For an applicable update it acknowledges after database commit. A database error triggers a negative acknowledgement so the receiver can retry the update independently of storage.</p>
+<p>For example, the <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/schema/v1/examples/transfer_result_failed.json">EEXIST fixture</a> includes the existing file’s size and checksum. The companion receiver can treat this as DONE when both match the request. A matching filename alone is insufficient.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/supervisor.go#L911">publishAndAck</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/supervisor_test.go#L140">Ordering test</a><a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/daemons/conveyor/receiver_rta.py#L130">handle_result</a><a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/transfertool/rta.py">Status mapping</a></div>
+</section>
+<section id="cancel">
+<h2>Cancel versus shutdown</h2>
+<p>The supervisor registers a transfer ID before checking <code>rta_cancel</code>. A cancellation arriving during pickup is visible to the watcher or the explicit read. A reconnected watcher rechecks all live IDs.</p>
+<table><thead><tr><th>Event</th><th>Outcome</th></tr></thead>
+<tbody>
+<tr><td>Cancel before pickup</td><td>Publish CANCELED without starting a storage request.</td></tr>
+<tr><td>Cancel during COPY</td><td>Cancel the request context. The executor can remove a partial destination when cleanup is enabled.</td></tr>
+<tr><td>Cancel after COPY success</td><td>A committed success wins the race. Keep the destination and report DONE.</td></tr>
+<tr><td>SIGTERM or SIGINT</td><td>Stop pulling, release waiting deliveries and allow active jobs to finish. After the default ten-minute drain, abort remaining work and release it for redelivery. Shutdown produces no user cancellation.</td></tr></tbody></table>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/cancel.go">Watcher</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/cancel_test.go#L143">Late cancel test</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/supervisor.go#L1363">Drain</a></div>
+</section>
+
+        <a class="next" href="operations.html">Next &nbsp; / &nbsp; Operations →</a>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">Source revisions &nbsp; <a href="https://github.com/dynamic-entropy/rta/tree/f0bc61a79d61f71349051a25e76f9b6474d18515">rta · f0bc61a</a> &nbsp; / &nbsp; <a href="https://github.com/dynamic-entropy/rucio/tree/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650">Rucio fork · 9e21025</a></footer>
+</body>
+</html>

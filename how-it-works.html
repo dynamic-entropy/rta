@@ -3,50 +3,112 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How it works · rta — Rucio Transfer Agent</title>
-  <meta name="description" content="Consider a job that copies one file from site A to site B. In the default pull mode, site B opens the connection to site A.">
+  <title>An HTTPS transfer · rta</title>
+  <meta name="description" content="The worker sends a WebDAV COPY to one storage endpoint. That active endpoint connects to its peer. Switching modes changes who opens the connection and which token belongs in each header.">
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip" href="#content">Skip to content</a>
   <header>
     <div class="wrap">
-      <a class="logo" href="index.html"><img src="mark.svg" width="36" height="36" alt="">rta</a>
-      <nav aria-label="Main">
-        <a href="index.html">Welcome</a>
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html">Overview</a>
         <a href="architecture.html">Architecture</a>
-        <a href="how-it-works.html" aria-current="page">How it works</a>
+        <a href="how-it-works.html" aria-current="page">Transfer flow</a>
+        <a href="recovery.html">Recovery</a>
+        <a href="operations.html">Operations</a>
         <a href="getting-started.html">Get started</a>
       </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
     </div>
   </header>
-  <main>
-    <article>
-      <p class="eyebrow">Rucio Transfer Agent</p>
-      <h1>How it works</h1>
-      <p class="lead">Consider a job that copies one file from site A to site B. In the default pull mode, site B opens the connection to site A.</p>
-
-      <h2>1. Claim the job</h2>
-      <p>A worker with a free slot pulls the job from JetStream. By default, high, normal, and low priority lanes receive 60%, 30%, and 10% of capacity. Idle lanes lend their slots to busy ones.</p>
-      <p>The supervisor sends a heartbeat every 30 seconds by default. If it loses the lease, it stops the transfer so another worker can take over after redelivery.</p>
-      <h2>2. Prepare the destination</h2>
-      <p>The worker checks the source checksum when requested and looks for an existing file at site B. The job determines whether the worker can overwrite the file or create missing parent directories.</p>
-      <h2>3. Request the copy</h2>
-      <p>In pull mode, rta sends <code>COPY</code> to site B with site A as the source. In push mode, it sends the request to site A with site B as the destination. Both modes use bearer tokens and move the bytes from A to B.</p>
-      <h2>4. Monitor progress</h2>
-      <p>HTTP 201 or 204 signals completion. For HTTP 202, the worker reads progress markers from the response. It detects stalls when markers stop arriving or the byte count stops increasing.</p>
-      <p>If site A cannot find the file or has a recoverable failure, the worker can try the next listed source. A destination failure or cancellation stops the search.</p>
-      <h2>5. Verify and report</h2>
-      <p>The worker checks the destination size and any requested, supported checksum. Jobs using <code>strict_copy</code> skip the preparation and verification steps.</p>
-      <p>For a completed job, the supervisor publishes the outcome to <code>RTA_RESULTS</code> before acknowledging the job. The result identifies the source and mode actually used.</p>
-      <div class="actions"><a class="primary" href="getting-started.html">Get started <span aria-hidden="true">→</span></a></div>
-    </article>
-  </main>
-  <footer>
-    <div class="wrap">
-      <p>rta · Rucio Transfer Agent</p>
-      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>
+  <main class="wrap" id="content">
+    <div class="intro">
+      <div class="tag">rta &nbsp; / &nbsp; Transfer flow</div>
+      <h1>An HTTPS transfer</h1>
+      <p>The worker sends a WebDAV COPY to one storage endpoint. That active endpoint connects to its peer. Switching modes changes who opens the connection and which token belongs in each header.</p>
     </div>
-  </footer>
+
+    <div class="layout">
+      <aside><div class="tag">On this page</div>
+<a href="#copy">Pull and push</a>
+<a href="#tokens">Token lifetime</a>
+<a href="#checks">Checks and progress</a>
+<a href="#retry">When an attempt fails</a>
+
+      </aside>
+      <article>
+<section id="copy">
+<h2>Pull and push</h2>
+<p>Compare the two paths for the same file moving from A to B. The diagrams show a checked transfer with an asynchronous response. The active endpoint can send progress markers while the file is moving.</p>
+<fieldset><legend>Copy mode</legend>
+<input type="radio" name="mode" id="pull" checked><label for="pull">Pull · default</label>
+<input type="radio" name="mode" id="push"><label for="push">Push</label>
+<div class="pull">
+<figure>
+  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="pull.svg" alt="B opens a GET against A and reads the response body."></div>
+  <figcaption>B opens a GET against A and reads the response body. <a href="pull.svg">Open diagram ↗</a></figcaption>
+</figure>
+<p>Selected request headers for a COPY sent to site B. The active endpoint uses the second bearer for its request to site A.</p>
+<pre><code>COPY /data/file HTTP/1.1
+Host: b.example
+Source: https://a.example/data/file
+Authorization: Bearer &lt;site-B-token&gt;
+TransferHeaderAuthorization: Bearer &lt;site-A-token&gt;
+Credential: none
+X-No-Delegate: true</code></pre>
+</div><div class="push">
+<figure>
+  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="push.svg" alt="A opens a PUT against B and sends the file in the request body."></div>
+  <figcaption>A opens a PUT against B and sends the file in the request body. <a href="push.svg">Open diagram ↗</a></figcaption>
+</figure>
+<p>Selected request headers for a COPY sent to site A. The active endpoint uses the second bearer for its request to site B.</p>
+<pre><code>COPY /data/file HTTP/1.1
+Host: a.example
+Destination: https://b.example/data/file
+Authorization: Bearer &lt;site-A-token&gt;
+TransferHeaderAuthorization: Bearer &lt;site-B-token&gt;
+Credential: none
+X-No-Delegate: true</code></pre>
+</div></fieldset>
+<p>The worker rewrites <code>davs</code> to <code>https</code> and uses HTTP/1.1 for COPY. Cancelling the request closes the connection. The WebDAV client reissues COPY on supported redirects and rejects loops and insecure redirect targets.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/token/headers.go">Bearer mapping</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/copy.go">COPY</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/integration/e2e_test.go#L150">Redirect test</a></div>
+</section>
+<section id="tokens">
+<h2>Token lifetime</h2>
+<p>The executor checks the destination token first and each source token as it selects that source. It reads a JWT’s expiry to estimate remaining time. It passes opaque tokens through. Storage endpoints validate the credentials.</p>
+<p>The default COPY budget is 600 seconds plus 2 seconds per whole MiB. A positive <code>timeout_s</code> overrides it. A 64 MiB job therefore needs 728 seconds for COPY and another 300 seconds of token margin at pickup. Before final checks the destination token only needs the margin.</p>
+<p>For a short-lived token the client requests a replacement from Rucio over NATS. Concurrent requests for the same VO, RSE and role share a refresh. Defaults allow a five-second request timeout and two retries.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/token/refresh.go#L155">EnsurePickup</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/schema/v1/examples/token_request.json">Token request</a><a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/daemons/conveyor/receiver_rta.py#L438">Responder</a></div>
+</section>
+<section id="checks">
+<h2>Checks and progress</h2>
+<ol>
+<li><strong>Prepare.</strong> Read the source checksum if requested, check whether the destination exists, and apply overwrite and parent creation options. An existing file with overwrite disabled can produce <code>EEXIST</code> with destination metadata.</li>
+<li><strong>Monitor.</strong> HTTP 201 and 204 indicate synchronous success. For 202, the worker reads the response body until a terminal marker. A 300-second gap without markers triggers the idle timeout. After the first marker, 600 seconds without a change in total bytes triggers the no-progress timeout.</li>
+<li><strong>Finalize.</strong> Check the destination size and requested checksum. A server that lacks support for a digest can cause that check to be skipped. With <code>cleanup_on_failure</code>, failed copies or final checks can trigger deletion of the partial file.</li>
+</ol>
+<p><code>strict_copy</code> skips preparation, verification and cleanup around COPY. Use this distinction when comparing a synthetic throughput test with a fully checked transfer.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/transfer.go">Transfer checks</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/monitor.go">Stall timers</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/headers.go">Checksum header</a></div>
+</section>
+<section id="retry">
+<h2>When an attempt fails</h2>
+<p>The Go executor loops over sources, then over modes within each source. These decisions happen inside a single JetStream delivery.</p>
+<table><thead><tr><th>Failure</th><th>What the executor does</th></tr></thead>
+<tbody>
+<tr><td>Failed pull during TRANSFER</td><td>If <code>fallback_push</code> is enabled, try push on the same source, except for <code>EACCES</code>, <code>EPERM</code>, <code>ENOENT</code> or <code>ECANCELED</code>.</td></tr>
+<tr><td>Recoverable SOURCE error</td><td>Try the next listed source if available. The test case returns HTTP 500 on the first source HEAD and succeeds with the second.</td></tr>
+<tr><td>Destination error or exhausted options</td><td>Return the final report. A transfer-scoped failure alone does not advance to another source.</td></tr></tbody></table>
+<p>Use <code>source_url_used</code> and <code>copy_mode_used</code> from the result to identify the last attempt. A later <a href="recovery.html">broker redelivery</a> has a separate delivery count.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/tpc.go#L109">Executor loop</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/tpc.go#L218">Decision rules</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/tpc_test.go#L306">Multi-source test</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/tpc_test.go#L358">Push test</a></div>
+</section>
+
+        <a class="next" href="recovery.html">Next &nbsp; / &nbsp; Recovery →</a>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">Source revisions &nbsp; <a href="https://github.com/dynamic-entropy/rta/tree/f0bc61a79d61f71349051a25e76f9b6474d18515">rta · f0bc61a</a> &nbsp; / &nbsp; <a href="https://github.com/dynamic-entropy/rucio/tree/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650">Rucio fork · 9e21025</a></footer>
 </body>
 </html>

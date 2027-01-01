@@ -3,70 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Welcome · rta — Rucio Transfer Agent</title>
-  <meta name="description" content="rta is a Go worker that coordinates direct HTTPS file transfers between storage sites for Rucio.">
+  <title>Rucio Transfer Agent · rta</title>
+  <meta name="description" content="rta is a Go worker for token-authenticated, disk-to-disk transfers. Rucio selects the replicas and supplies credentials. The worker directs an HTTPS third-party copy (TPC) and reports the outcome through NATS JetStream. Only the storage endpoints handle file bytes.">
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip" href="#content">Skip to content</a>
   <header>
     <div class="wrap">
-      <a class="logo" href="index.html"><img src="mark.svg" width="36" height="36" alt="">rta</a>
-      <nav aria-label="Main">
-        <a href="index.html" aria-current="page">Welcome</a>
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html" aria-current="page">Overview</a>
         <a href="architecture.html">Architecture</a>
-        <a href="how-it-works.html">How it works</a>
+        <a href="how-it-works.html">Transfer flow</a>
+        <a href="recovery.html">Recovery</a>
+        <a href="operations.html">Operations</a>
         <a href="getting-started.html">Get started</a>
       </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
     </div>
   </header>
-  <main>
-    <section class="hero">
-      <div class="wrap">
-        <div>
-          <p class="eyebrow">Welcome to rta</p>
-          <h1>Rucio Transfer<br><span>Agent</span></h1>
-          <p class="lead">rta is a Go worker that coordinates HTTPS file transfers for Rucio. It picks up jobs from NATS JetStream and reports the results. Files move directly between storage sites.</p>
-          <div class="actions">
-            <a class="primary" href="getting-started.html">Get started <span aria-hidden="true">→</span></a>
-            <a href="how-it-works.html">How it works</a>
-          </div>
-        </div>
-        <img src="transfer.svg" width="560" style="height:auto" alt="File data moves directly from source to destination. Dashed lines show the rta worker coordinating the endpoints.">
-      </div>
-    </section>
-    <section aria-label="Explore the project" class="wrap cards">
-      <a class="card" href="architecture.html">
-        <div aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 9v5M5 17v-3h14v3M9 3h6v6H9zM2 17h6v5H2zM16 17h6v5h-6z"/></svg>
-          →
-        </div>
-        <h2>Architecture</h2>
-        <p>See how Rucio, NATS JetStream, and the workers fit together.</p>
-      </a>
-      <a class="card" href="how-it-works.html">
-        <div aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h5v5H3zM16 15h5v5h-5zM8 6.5h9a3 3 0 0 1 0 6H7a2.5 2.5 0 0 0 0 5h6m-3-3 3 3-3 3"/></svg>
-          →
-        </div>
-        <h2>How it works</h2>
-        <p>Follow a single transfer from the job queue to the final result.</p>
-      </a>
-      <a class="card" href="getting-started.html">
-        <div aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4"/></svg>
-          →
-        </div>
-        <h2>Get started</h2>
-        <p>Build the Go binary and start a local three-node JetStream cluster.</p>
-      </a>
-    </section>
-  </main>
-  <footer>
-    <div class="wrap">
-      <p>rta · Rucio Transfer Agent</p>
-      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>
+  <main class="wrap" id="content">
+    <div class="intro">
+      <div class="tag">rta &nbsp; / &nbsp; Overview</div>
+      <h1>Rucio Transfer Agent</h1>
+      <p>rta is a Go worker for token-authenticated, disk-to-disk transfers. Rucio selects the replicas and supplies credentials. The worker directs an HTTPS third-party copy (TPC) and reports the outcome through NATS JetStream. Only the storage endpoints handle file bytes.</p>
     </div>
-  </footer>
+    <figure>
+  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="transfer.svg" alt="System map for a pull. Blue arrows show job, result and COPY traffic. Dashed arrows show token requests and replies. Green shows the file path."></div>
+  <figcaption>System map for a pull. Blue arrows show job, result and COPY traffic. Dashed arrows show token requests and replies. Green shows the file path. <a href="transfer.svg">Open diagram ↗</a></figcaption>
+</figure>
+    <div class="layout">
+      <aside><div class="tag">On this page</div>
+<a href="#boundary">Where rta fits</a>
+<a href="#example">Follow one transfer</a>
+<a href="#guides">Choose a guide</a>
+
+      </aside>
+      <article>
+<section id="boundary">
+<h2>Where rta fits</h2>
+<p>For a supported transfer, Rucio can delegate the copy to rta in place of FTS3. The companion Rucio fork selects a disk hop between Rucio storage elements (RSEs) with <code>rta_enabled</code> and <code>oidc_support</code>. The worker handles <code>https</code> and <code>davs</code> URLs. Tape staging and replica placement stay outside the worker.</p>
+<p>The integration spans two repositories. The <a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/transfertool/rta.py">Python transfer tool</a> publishes the job. The <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/cmd/rta/run.go">Go process</a> consumes it and drives storage. The <a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/daemons/conveyor/receiver_rta.py">Rucio receiver</a> updates the request in the database. Running the Go binary alone starts a consumer that waits for work.</p>
+<p>There is no REST submission service. To integrate another producer, start with the <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/schema/v1/examples/transfer_job.json">version 1 job example</a> and the <a href="architecture.html#bus">subjects and consumers</a>.</p>
+</section>
+<section id="example">
+<h2>Follow one transfer</h2>
+<p>Take the example job for <code>atlas</code>. Its normal priority lane and destination select this subject.</p>
+<pre><code>rta.v1.jobs.normal.atlas.SITE_B_DATADISK</code></pre>
+<ol>
+<li>The worker pulls from <code>rta-normal</code>, checks for cancellation and claims ownership after admission.</li>
+<li>In pull mode it asks site B to fetch the file from site A. The example requests Adler-32 checks on both ends.</li>
+<li>The <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/schema/v1/examples/transfer_result.json">example result</a> records 1,234,567,890 bytes and matching checksums of <code>0a1b2c3d</code>. The agent publishes it on <code>rta.v1.results.atlas</code> before acknowledging the job.</li>
+<li>The receiver consumes the result through <code>rucio-atlas</code>. For a current request, it commits the state change before acknowledging the result.</li>
+</ol>
+<p>These values come from the schema fixtures. For a live storage check, <a href="getting-started.html#integration">run the XRootD integration suite</a>.</p>
+</section>
+<section id="guides">
+<h2>Choose a guide</h2>
+<ul>
+<li><a href="architecture.html">Architecture</a> maps the Go packages, broker objects and Rucio processes.</li>
+<li><a href="how-it-works.html">Transfer flow</a> compares pull and push, header placement and retry decisions.</li>
+<li><a href="recovery.html">Recovery</a> traces a duplicate delivery, a lost lease and cancellation during COPY.</li>
+<li><a href="operations.html">Operations</a> explains how to distinguish a busy site from a worker backlog.</li>
+</ul>
+</section>
+
+        <a class="next" href="architecture.html">Next &nbsp; / &nbsp; Architecture →</a>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">Source revisions &nbsp; <a href="https://github.com/dynamic-entropy/rta/tree/f0bc61a79d61f71349051a25e76f9b6474d18515">rta · f0bc61a</a> &nbsp; / &nbsp; <a href="https://github.com/dynamic-entropy/rucio/tree/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650">Rucio fork · 9e21025</a></footer>
 </body>
 </html>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 420" font-family="Arial, sans-serif" text-anchor="middle" fill="#122443">
+<title>HTTPS push</title><desc>The worker directs the source to PUT the file at the destination. Both modes move data from A to B.</desc>
+<defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#2454d8" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#047660" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#536582" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="aa34c10" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#a34c10" d="M0 0L6 3L0 6Z"/></marker>
+</defs>
+<rect x="10" y="14" width="168" height="41" rx="9" fill="#edf3ff" stroke="none"/>
+<text x="94" y="40" font-size="17" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">rta</text>
+<path d="M94 55V403" stroke="#bccbe2" stroke-dasharray="4 4"/>
+<rect x="226" y="14" width="168" height="41" rx="9" fill="#edf3ff" stroke="none"/>
+<text x="310" y="40" font-size="17" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">A · Source</text>
+<path d="M310 55V403" stroke="#bccbe2" stroke-dasharray="4 4"/>
+<rect x="632" y="14" width="168" height="41" rx="9" fill="#edf3ff" stroke="none"/>
+<text x="716" y="40" font-size="17" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">B · Destination</text>
+<path d="M716 55V403" stroke="#bccbe2" stroke-dasharray="4 4"/>
+<path d="M94 100H310" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="none" stroke-dasharray="none"/>
+<rect x="137.625" y="76" width="128.75" height="20" rx="2" fill="#fbfcff" stroke="none"/>
+<text x="202.0" y="91" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">Source checksum</text>
+<path d="M94 148H716" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="none" stroke-dasharray="none"/>
+<rect x="229.7" y="124" width="350.6" height="20" rx="2" fill="#fbfcff" stroke="none"/>
+<text x="405.0" y="139" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">Check destination · create parents if needed</text>
+<path d="M94 196H310" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<rect x="114.675" y="172" width="174.65" height="20" rx="2" fill="#fbfcff" stroke="none"/>
+<text x="202.0" y="187" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">COPY + Destination: B</text>
+<path d="M310 232H94" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<rect x="149.1" y="208" width="105.80000000000001" height="20" rx="2" fill="#fbfcff" stroke="none"/>
+<text x="202.0" y="223" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">202 Accepted</text>
+<path d="M310 283H716" stroke="#047660" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="none" stroke-dasharray="none"/>
+<rect x="444.8" y="259" width="136.4" height="20" rx="2" fill="#fbfcff" stroke="none"/>
+<text x="513.0" y="274" font-size="14" fill="#047660" font-weight="700" font-family="Arial, sans-serif">PUT file + bytes</text>
+<path d="M310 343H94" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<rect x="129.975" y="319" width="144.05" height="20" rx="2" fill="#fbfcff" stroke="none"/>
+<text x="202.0" y="334" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">Markers → success</text>
+<path d="M94 393H716" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="none" stroke-dasharray="none"/>
+<rect x="271.775" y="369" width="266.45000000000005" height="20" rx="2" fill="#fbfcff" stroke="none"/>
+<text x="405.0" y="384" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">Check size + destination checksum</text>
+</svg>

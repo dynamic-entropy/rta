@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 556" font-family="Arial, sans-serif" text-anchor="middle" fill="#122443">
+<title>Worker execution path</title><desc>A lane delivery waits for a permit before the agent claims ACTIVE. The agent checks tokens, runs the engine, releases its permit and then publishes.</desc>
+<defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#2454d8" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#047660" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#536582" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="aa34c10" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#a34c10" d="M0 0L6 3L0 6Z"/></marker>
+</defs>
+<rect x="20.0" y="21" width="366" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="203" y="48" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Supervisor.startJob</text>
+<text x="203" y="69" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Track delivery and register cancellation</text>
+<path d="M203 83v27" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<rect x="20.0" y="111" width="366" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="203" y="138" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">limits.Keyed.BeginID</text>
+<text x="203" y="159" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Acquire a host, link and site permit</text>
+<path d="M203 173v27" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<rect x="20.0" y="201" width="366" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="203" y="228" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Supervisor.claim</text>
+<text x="203" y="249" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Compare and swap rta_state to ACTIVE</text>
+<path d="M203 263v27" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<rect x="20.0" y="291" width="366" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="203" y="318" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">TPC.Execute</text>
+<text x="203" y="339" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Select source, credentials and mode</text>
+<path d="M203 353v27" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<rect x="20.0" y="381" width="366" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="203" y="408" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Engine.Transfer</text>
+<text x="203" y="429" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Prepare → COPY → verify</text>
+<path d="M203 443v27" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<rect x="20.0" y="471" width="366" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="203" y="498" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Supervisor.publishAndAck</text>
+<text x="203" y="519" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Publish → write terminal state → ACK job</text>
+<rect x="492.0" y="21" width="306" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="645" y="48" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">rta_cancel</text>
+<text x="645" y="69" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Watch + pickup check</text>
+<path d="M387 52H491" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="5 4"/>
+<text x="439.0" y="42" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">lookup</text>
+<rect x="492.0" y="111" width="306" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="645" y="138" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Holding queue</text>
+<text x="645" y="159" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Keep the delivery lease alive</text>
+<path d="M387 142H491" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
+<text x="439.0" y="132" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">wait / grant</text>
+<rect x="492.0" y="201" width="306" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="645" y="228" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">rta_state</text>
+<text x="645" y="249" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Fresh owner → release delivery</text>
+<path d="M387 232H491" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
+<text x="439.0" y="222" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">CAS</text>
+<rect x="492.0" y="291" width="306" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="645" y="318" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">token.Client</text>
+<text x="645" y="339" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Request a longer-lived bearer</text>
+<path d="M387 322H491" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="5 4"/>
+<text x="439.0" y="312" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">ensure</text>
+<rect x="492.0" y="381" width="306" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="645" y="408" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">WebDAV + HTTP</text>
+<text x="645" y="429" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Per-endpoint connections</text>
+<path d="M387 412H491" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
+<text x="439.0" y="402" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">HTTPS</text>
+<rect x="492.0" y="471" width="306" height="62" rx="9" fill="white" stroke="#536582"/>
+<text x="645" y="498" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">RTA_RESULTS</text>
+<text x="645" y="519" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Wait for the JetStream PubAck</text>
+<path d="M387 502H491" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
+<text x="439.0" y="492" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">publish</text>
+</svg>

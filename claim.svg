@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 382" font-family="Arial, sans-serif" text-anchor="middle" fill="#122443">
+<title>Redelivery decision at claim</title><desc>A live owner prevents a second copy. A matching terminal record lets the worker acknowledge the job without executing it again.</desc>
+<defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#2454d8" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#047660" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#536582" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="aa34c10" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#a34c10" d="M0 0L6 3L0 6Z"/></marker>
+</defs>
+<rect x="27.0" y="156" width="290" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="172" y="183" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Read rta_state</text>
+<text x="172" y="204" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Key = transfer_id</text>
+<rect x="508.0" y="28" width="284" height="62" rx="9" fill="white" stroke="#a34c10"/>
+<text x="650" y="55" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Release delivery</text>
+<text x="650" y="76" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Another lease is still fresh</text>
+<path d="M317 187H332V59H508" stroke="#a34c10" stroke-width="2" fill="none" marker-end="url(#aa34c10)" marker-start="none" stroke-dasharray="none"/>
+<text x="417" y="47" font-size="12" fill="#a34c10" font-weight="700" font-family="Arial, sans-serif">Fresh ACTIVE</text>
+<rect x="508.0" y="156" width="284" height="62" rx="9" fill="white" stroke="#047660"/>
+<text x="650" y="183" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">ACK quietly</text>
+<text x="650" y="204" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Result already published</text>
+<path d="M317 187H332V187H508" stroke="#047660" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="none" stroke-dasharray="none"/>
+<text x="417" y="175" font-size="12" fill="#047660" font-weight="700" font-family="Arial, sans-serif">Terminal · same attempt</text>
+<rect x="508.0" y="284" width="284" height="62" rx="9" fill="white" stroke="#2454d8"/>
+<text x="650" y="311" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Claim ACTIVE</text>
+<text x="650" y="332" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Run only after CAS succeeds</text>
+<path d="M317 187H332V315H508" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="417" y="303" font-size="12" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">Eligible to claim</text>
+</svg>

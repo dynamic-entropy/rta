@@ -3,60 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Get started · rta — Rucio Transfer Agent</title>
-  <meta name="description" content="Build rta and initialize a local queue for development. You need repository access, Go 1.27.4 or newer, GNU Make, and Docker with Compose v2.">
+  <title>Run rta locally · rta</title>
+  <meta name="description" content="Start with an isolated transfer test or run a worker against a development queue. Both paths use the Go repository. The Rucio conveyor belongs to the separate Python integration.">
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip" href="#content">Skip to content</a>
   <header>
     <div class="wrap">
-      <a class="logo" href="index.html"><img src="mark.svg" width="36" height="36" alt="">rta</a>
-      <nav aria-label="Main">
-        <a href="index.html">Welcome</a>
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html">Overview</a>
         <a href="architecture.html">Architecture</a>
-        <a href="how-it-works.html">How it works</a>
+        <a href="how-it-works.html">Transfer flow</a>
+        <a href="recovery.html">Recovery</a>
+        <a href="operations.html">Operations</a>
         <a href="getting-started.html" aria-current="page">Get started</a>
       </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
     </div>
   </header>
-  <main>
-    <article>
-      <p class="eyebrow">Rucio Transfer Agent</p>
-      <h1>Get started</h1>
-      <p class="lead">Build rta and initialize a local queue for development. You need repository access, Go 1.27.4 or newer, GNU Make, and Docker with Compose v2.</p>
+  <main class="wrap" id="content">
+    <div class="intro">
+      <div class="tag">rta &nbsp; / &nbsp; Get started</div>
+      <h1>Run rta locally</h1>
+      <p>Start with an isolated transfer test or run a worker against a development queue. Both paths use the Go repository. The Rucio conveyor belongs to the separate Python integration.</p>
+    </div>
 
-      <h2>1. Build and check the configuration</h2>
-      <p>Clone the repository with GitHub access configured. Run the remaining commands from its root directory.</p>
-      <pre><code>git clone https://github.com/dynamic-entropy/rta.git
+    <div class="layout">
+      <aside><div class="tag">On this page</div>
+<a href="#build">Build and validate</a>
+<a href="#integration">Run a real copy</a>
+<a href="#queue">Inspect a local queue</a>
+<a href="#rucio">Connect Rucio</a>
+
+      </aside>
+      <article>
+<section id="build">
+<h2>Build and validate</h2>
+<p>Install Go 1.27.4 or newer, GNU Make and Docker with Compose v2. From a shell with Git available, run</p>
+<pre><code>git clone https://github.com/dynamic-entropy/rta.git
 cd rta
 make build
 ./bin/rta --version
 ./bin/rta config check --config deploy/rta.example.yaml</code></pre>
-      <p>The last command validates the example YAML and environment overrides. It exits successfully when the configuration is valid.</p>
-      <h2>2. Start JetStream</h2>
-      <pre><code>make dev-up
-make dev-smoke</code></pre>
-      <p>Look for three peers and one metadata leader in the report. The example uses a local development cluster with plaintext NATS connections.</p>
-      <h2>3. Initialize the queue and start a worker</h2>
-      <p>Starting the worker requires a directory of hashed CA certificates for storage endpoints. The default is <code>/etc/grid-security/certificates</code>. If your certificates are elsewhere, set <code>RTA_HTTP_CA_PATH</code> to that directory before running the worker.</p>
-      <pre><code>./bin/rta admin init --config deploy/rta.example.yaml --vo atlas
-./bin/rta run --config deploy/rta.example.yaml</code></pre>
-      <p>Here, <code>atlas</code> is an example virtual organization. Initialization creates the streams, priority consumers, shared buckets, and a results consumer. The worker waits for jobs until you press Ctrl+C.</p>
-      <h2>4. Shut down the cluster</h2>
-      <pre><code>make dev-down</code></pre>
-      <h2>Test an actual copy</h2>
-      <p>The development queue starts empty. To exercise transfers with test credentials and XRootD storage servers, run the separate integration suite and then remove its stack.</p>
-      <pre><code>make integration
-make integration-down</code></pre>
-      <div class="actions"><a class="primary" href="architecture.html">Architecture <span aria-hidden="true">→</span></a></div>
-    </article>
-  </main>
-  <footer>
-    <div class="wrap">
-      <p>rta · Rucio Transfer Agent</p>
-      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>
+<p>Configuration starts with built-in defaults, then applies YAML, then environment variables. For example, <code>RTA_AGENT_MAX_ACTIVE=500</code> overrides <code>agent.max_active</code>. A successful config check validates settings without starting a worker or testing endpoint access.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/Makefile">Build targets</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/rta.example.yaml">Example YAML</a></div>
+</section>
+<section id="integration">
+<h2>Run a real copy</h2>
+<p>Use the integration target to exercise the full worker with local storage. It builds the agent image, generates a test CA, starts three JetStream nodes, two XRootD servers, a redirector and a token issuer, then runs the Go harness.</p>
+<pre><code>make integration</code></pre>
+<p>Look for <code>TestPullChecksumBoth</code> and <code>TestPushChecksumBoth</code>. Each checks the DONE result, actual copy mode, agent ID, byte count and both Adler-32 values against the fixture. The suite also exercises cancellation, redirect authorization and overwrite refusal.</p>
+<p>The target normally tears down the stack. If interrupted, remove the integration containers and volumes with the cleanup target.</p>
+<pre><code>make integration-down</code></pre>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/integration/e2e_test.go#L33">Assertions</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/integration/docker-compose.yml">Test services</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/integration/harness_test.go">Job harness</a></div>
+</section>
+<section id="queue">
+<h2>Inspect a local queue</h2>
+<p>For an interactive session, start the separate development cluster. The smoke check should report three peers and one metadata leader. Initialize the layout with an example VO and inspect the normal consumer.</p>
+<pre><code>make dev-up
+make dev-smoke
+./bin/rta admin init --config deploy/rta.example.yaml --vo atlas
+docker compose -f deploy/dev/docker-compose.yml exec nats-box \
+  nats consumer info RTA_JOBS rta-normal</code></pre>
+<p>Initialization creates missing objects. Running it again reports configuration differences and leaves existing objects unchanged unless you specify <code>--apply</code>. The development cluster uses plaintext NATS and local-only ports.</p>
+<h3>Start the worker</h3>
+<p>Install a hashed storage CA directory at <code>/etc/grid-security/certificates</code> or set <code>RTA_HTTP_CA_PATH</code> to your directory. The worker requires at least one hashed CA certificate even with system roots enabled.</p>
+<pre><code>RTA_METRICS_ENABLED=true ./bin/rta run --config deploy/rta.example.yaml</code></pre>
+<p>The queue starts empty. In another terminal, check the listener with <code>curl http://127.0.0.1:9464/metrics</code>. Press Ctrl+C in the worker terminal to drain, then run <code>make dev-down</code>.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/httpclient/ca.go">CA loader</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/queue/jetstream/init.go">Provisioning</a></div>
+</section>
+<section id="rucio">
+<h2>Connect Rucio</h2>
+<p>The companion fork supplies <code>RTATransfertool</code> and <code>rucio-conveyor-receiver-rta</code>. Configure both sides for the same NATS account, VO and job lifetime. Create the matching result consumer with <code>--vo</code>, enable the disk RSEs for rta and OIDC, and run the receiver for results and token requests.</p>
+<p>For Kubernetes, use the deployment guide for NATS credentials, mTLS and the pinned image reference. Check the runbook before draining replicas or rotating credentials.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/transfertool/rta.py#L408">Hop selection</a><a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/daemons/conveyor/receiver_rta.py">Receiver</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/k8s/README.md">Kubernetes</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/docs/runbook.md">Runbook</a></div>
+</section>
+
+        <a class="next" href="index.html">Next &nbsp; / &nbsp; Overview →</a>
+      </article>
     </div>
-  </footer>
+  </main>
+  <footer class="wrap">Source revisions &nbsp; <a href="https://github.com/dynamic-entropy/rta/tree/f0bc61a79d61f71349051a25e76f9b6474d18515">rta · f0bc61a</a> &nbsp; / &nbsp; <a href="https://github.com/dynamic-entropy/rucio/tree/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650">Rucio fork · 9e21025</a></footer>
 </body>
 </html>

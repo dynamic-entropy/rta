@@ -3,51 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Architecture · rta — Rucio Transfer Agent</title>
-  <meta name="description" content="Rucio decides which files to move. JetStream holds the work. Each rta worker directs the storage sites to perform the copy.">
+  <title>Architecture · rta</title>
+  <meta name="description" content="One process runs a supervisor, an executor and shared clients. Replicas compete for deliveries on the same three consumers. JetStream stores the work and ownership records that survive a worker restart.">
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip" href="#content">Skip to content</a>
   <header>
     <div class="wrap">
-      <a class="logo" href="index.html"><img src="mark.svg" width="36" height="36" alt="">rta</a>
-      <nav aria-label="Main">
-        <a href="index.html">Welcome</a>
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html">Overview</a>
         <a href="architecture.html" aria-current="page">Architecture</a>
-        <a href="how-it-works.html">How it works</a>
+        <a href="how-it-works.html">Transfer flow</a>
+        <a href="recovery.html">Recovery</a>
+        <a href="operations.html">Operations</a>
         <a href="getting-started.html">Get started</a>
       </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
     </div>
   </header>
-  <main>
-    <article>
-      <p class="eyebrow">Rucio Transfer Agent</p>
+  <main class="wrap" id="content">
+    <div class="intro">
+      <div class="tag">rta &nbsp; / &nbsp; Architecture</div>
       <h1>Architecture</h1>
-      <p class="lead">Rucio decides which files to move. JetStream holds the work. Each rta worker directs the storage sites to perform the copy.</p>
-
-      <img src="transfer.svg" width="560" style="height:auto" alt="File data moves directly from source to destination. Dashed lines show the rta worker coordinating the endpoints.">
-      <h2>Storage sites carry the file data</h2>
-      <p>For a disk-to-disk transfer, the worker sends an HTTPS <code>COPY</code> request to one storage endpoint. That endpoint exchanges the file with its peer. The worker handles authorization, progress, and verification without relaying the file.</p>
-      <h2>Rucio defines the job</h2>
-      <p>The version 1 JSON contract describes the source candidates, destination, bearer tokens, and copy options. The Rucio transfer tool that submits these jobs is a separate integration under development.</p>
-      <h2>JetStream holds shared state</h2>
-      <ul>
-        <li><code>RTA_JOBS</code> queues work across high, normal, and low priority lanes.</li>
-        <li><code>RTA_RESULTS</code> stores outcomes for a receiver in each virtual organization.</li>
-        <li>Key-value buckets track cancellations, transfer state, and shared limits.</li>
-      </ul>
-      <h2>Workers share the load</h2>
-      <p>Each replica pulls jobs as slots become available. Its supervisor renews leases and handles cancellation. The executor manages credentials and the HTTPS copy.</p>
-      <p>Adding replicas increases the number of transfers the fleet can coordinate. Operators can cap concurrency per host or link and limit throughput by site. On Kubernetes, KEDA can adjust the replica count as the backlog changes.</p>
-      <div class="actions"><a class="primary" href="how-it-works.html">How it works <span aria-hidden="true">→</span></a></div>
-    </article>
-  </main>
-  <footer>
-    <div class="wrap">
-      <p>rta · Rucio Transfer Agent</p>
-      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>
+      <p>One process runs a supervisor, an executor and shared clients. Replicas compete for deliveries on the same three consumers. JetStream stores the work and ownership records that survive a worker restart.</p>
     </div>
-  </footer>
+
+    <div class="layout">
+      <aside><div class="tag">On this page</div>
+<a href="#process">Inside one worker</a>
+<a href="#bus">Subjects and consumers</a>
+<a href="#kv">Shared records</a>
+<a href="#contract">Message contract</a>
+
+      </aside>
+      <article>
+<section id="process">
+<h2>Inside one worker</h2>
+<p>See the <a href="transfer.svg">system map</a> for the boundaries between Rucio, NATS, rta and storage.</p>
+<p><code>rta run</code> opens the broker against an existing layout. It creates one HTTP client, a TPC engine, a token client and an executor, then passes the executor and broker to the supervisor. The HTTP client maintains connection pools per endpoint.</p>
+<figure>
+  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="worker.svg" alt="A single delivery moves down the left column. The right column shows the dependency at each step."></div>
+  <figcaption>A single delivery moves down the left column. The right column shows the dependency at each step. <a href="worker.svg">Open diagram ↗</a></figcaption>
+</figure>
+<p>The fetch loop chooses a lane using cached pending counts. Each job gets a goroutine and a cancellable context. One heartbeat loop covers both waiting and running jobs. A separate watcher handles cancellation across all jobs.</p>
+<p>After execution the supervisor releases the permit before it waits for the result publish. A new copy can start while the previous delivery still counts as unacknowledged in JetStream.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/cmd/rta/run.go#L85">serve</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/supervisor.go#L687">startJob</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/supervisor.go#L808">runWithPermit</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/httpclient/client.go">HTTP client</a></div>
+</section>
+<section id="bus">
+<h2>Subjects and consumers</h2>
+<p>In the subjects below, VO means virtual organization. The submitter chooses the lane and destination. The worker remembers the VO from the job when routing its result and token requests.</p>
+<table><thead><tr><th>Channel</th><th>Subject and default behavior</th></tr></thead>
+<tbody>
+<tr><td>RTA_JOBS</td><td><code>rta.v1.jobs.&lt;lane&gt;.&lt;vo&gt;.&lt;dst_rse&gt;</code><br>Work queue with a one-day age limit. Durable consumers <code>rta-high</code>, <code>rta-normal</code> and <code>rta-low</code> each filter one lane across VOs.</td></tr>
+<tr><td>RTA_RESULTS</td><td><code>rta.v1.results.&lt;vo&gt;</code><br>Seven-day retention. Each <code>rucio-&lt;vo&gt;</code> consumer filters its own results. An ACK advances the consumer. The result remains subject to stream retention.</td></tr>
+<tr><td>Core NATS</td><td><code>rta.v1.token.&lt;vo&gt;</code><br>Request/reply to a receiver thread in queue group <code>rucio-token</code>. A refresh requires a live responder.</td></tr></tbody></table>
+<p>With the default configuration, JetStream deduplicates job IDs for 15 minutes and result IDs for one hour. The result message ID combines <code>transfer_id:state</code>. These windows limit duplicate publications. A receiver must still handle redelivery.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/queue/jetstream/layout.go">Stream layout</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/queue/jetstream/publish.go">Publish IDs</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/queue/jetstream/token.go">Token transport</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/rta.example.yaml#L188">Retention</a></div>
+</section>
+<section id="kv">
+<h2>Shared records</h2>
+<table><thead><tr><th>Bucket</th><th>Writers and readers</th></tr></thead>
+<tbody>
+<tr><td><code>rta_cancel</code></td><td>Rucio writes a cancellation record keyed by transfer ID. Workers watch changes and read the key at pickup. The default 14-day lifetime covers queued and running work.</td></tr>
+<tr><td><code>rta_state</code></td><td>The worker claims ACTIVE by revision, refreshes ownership and records terminal state. Rucio’s <code>bulk_query</code> consults this bucket when checking for lost submissions.</td></tr>
+<tr><td><code>rta_limits</code></td><td>Replicas coordinate configured host and link permits and share site rate samples. An overloaded site can delay new work across the fleet.</td></tr></tbody></table>
+<p>A missing state record can simply mean the job is queued. The Rucio fork compares the submission age with <code>[rta] jobs_max_age</code> before declaring a missing job lost. Keep that value aligned with JetStream’s <code>jobs.max_age</code> (86,400 seconds by default).</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/transfertool/rta.py#L739">bulk_query</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/state.go">Ownership</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/agent/cancel.go">Cancellation</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/queue/jetstream/fleet.go">Fleet limits</a></div>
+</section>
+<section id="contract">
+<h2>Message contract</h2>
+<p><code>request_id</code> identifies the Rucio request. The companion tool uses it as <code>transfer_id</code> and returns that ID for Rucio to store as <code>external_id</code>. The schema permits distinct IDs. <code>attempt</code> reflects a submission retry, while <code>delivery</code> counts broker deliveries of a job.</p>
+<p>The job carries ordered sources, a destination, endpoint tokens, file size, checksums and copy options. The result records the actual source URL and mode, byte count, timestamps, state and any structured error.</p>
+<p>Job payloads carry bearer tokens. The Go wire encoder preserves them, while generic JSON marshaling redacts them. Use the redacted representation in diagnostics.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/schema/v1/examples/transfer_job.json">Job JSON</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/schema/v1/examples/transfer_result_failed.json">Failure JSON</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/schema/v1/examples/cancel.json">Cancel JSON</a><a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/transfertool/rta.py#L652">submit</a></div>
+</section>
+
+        <a class="next" href="how-it-works.html">Next &nbsp; / &nbsp; Transfer flow →</a>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">Source revisions &nbsp; <a href="https://github.com/dynamic-entropy/rta/tree/f0bc61a79d61f71349051a25e76f9b6474d18515">rta · f0bc61a</a> &nbsp; / &nbsp; <a href="https://github.com/dynamic-entropy/rucio/tree/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650">Rucio fork · 9e21025</a></footer>
 </body>
 </html>

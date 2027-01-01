@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operating a fleet · rta</title>
+  <meta name="description" content="Start with the queue, then check admission and storage. A rising backlog can mean all slots are busy, a site is saturated, or workers are waiting for responses after the file has arrived.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="how-it-works.html">Transfer flow</a>
+        <a href="recovery.html">Recovery</a>
+        <a href="operations.html" aria-current="page">Operations</a>
+        <a href="getting-started.html">Get started</a>
+      </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <div class="intro">
+      <div class="tag">rta &nbsp; / &nbsp; Operations</div>
+      <h1>Operating a fleet</h1>
+      <p>Start with the queue, then check admission and storage. A rising backlog can mean all slots are busy, a site is saturated, or workers are waiting for responses after the file has arrived.</p>
+    </div>
+
+    <div class="layout">
+      <aside><div class="tag">On this page</div>
+<a href="#capacity">Capacity and scheduling</a>
+<a href="#metrics">Read the symptoms</a>
+<a href="#slow">File arrived, job still active</a>
+<a href="#scale">Scaling evidence</a>
+
+      </aside>
+      <article>
+<section id="capacity">
+<h2>Capacity and scheduling</h2>
+<p>The Rucio fork maps priorities of 4 and above to high, 3 to normal, and 2 or below to low. An activity mapping can select a lane. The Go scheduler distributes concurrent slots across lanes and lends unused capacity to busy lanes.</p>
+<table><thead><tr><th>Lane</th><th>Weight</th><th>Share at 2,000 active slots</th></tr></thead>
+<tbody>
+<tr><td>high</td><td>60%</td><td>1,200</td></tr>
+<tr><td>normal</td><td>30%</td><td>600</td></tr>
+<tr><td>low</td><td>10%</td><td>200</td></tr></tbody></table>
+<p>A worker fetches at most 256 jobs per batch by default. A saturated host or link sends work to a bounded holding queue, default 2,000 per replica. These deliveries still require heartbeats. Other eligible links can proceed. A full holding queue stops new pulls.</p>
+<p>The default host and link caps are unlimited. Positive <code>limits.per_host</code> and <code>limits.per_link</code> caps apply across replicas. Site limits use smoothed marker rates in bytes per second. They delay new admissions while running copies continue, so instantaneous throughput can exceed a configured threshold.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rucio/blob/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650/lib/rucio/transfertool/rta.py">Lane selection</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/rta.example.yaml#L49">Slot settings</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/limits/site.go">Rate admission</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/limits/doc.go">Holding queue</a></div>
+</section>
+<section id="metrics">
+<h2>Read the symptoms</h2>
+<p>Enable <code>RTA_METRICS_ENABLED=true</code> to serve Prometheus at <code>127.0.0.1:9464/metrics</code>. Consumer gauges reflect the shared queue. When several replicas report the same consumer, summing those gauges counts the backlog more than once.</p>
+<pre><code>max by (lane) (rta_queue_pending)
+sum by (lane) (rta_transfers_active)
+sum by (site) (rta_site_throttled_jobs)
+sum by (state, error_class) (rate(rta_transfers_finished_total[5m]))</code></pre>
+<table><thead><tr><th>Observation</th><th>Next check</th></tr></thead>
+<tbody>
+<tr><td>Pending rises and active slots are full</td><td>Inspect lane demand and storage capacity before adding workers.</td></tr>
+<tr><td>ACK pending is high but active is low</td><td>Check <code>rta_holding_queue_jobs</code> and <code>rta_site_throttled_jobs</code>. Jobs may also be waiting for result publication.</td></tr>
+<tr><td>Repeated deliveries</td><td>Compare <code>rta_lease_lost_total</code> with agent logs by <code>transfer_id</code>, <code>agent_id</code> and <code>delivery</code>. Inspect broker connectivity.</td></tr>
+<tr><td>Refresh failures</td><td>Inspect <code>rta_token_refresh_total</code> by result and verify a token responder is subscribed for the job’s VO.</td></tr></tbody></table>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/metrics/metrics.go#L137">Metric definitions</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/grafana/rta-dashboard.json">Grafana dashboard</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/docs/runbook.md">Runbook</a></div>
+</section>
+<section id="slow">
+<h2>File arrived, job still active</h2>
+<p>A completed COPY can leave the worker waiting for a destination checksum. In an XRootD burst test, long waits came from the post-copy <code>HEAD</code> with <code>Want-Digest</code>. Reducing per-host concurrency relieved the pressure on the storage checksum queue.</p>
+<p>Check which operation is outstanding before tuning a timeout. Ordinary metadata requests have a 90-second budget, while checksum reads have their own 300-second budget. <code>rta_stalls_total</code> covers the COPY marker stream. It cannot diagnose a slow checksum HEAD.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/rta.example.yaml#L122">Timeout settings</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/transfer.go">Final checks</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/internal/tpc/metadata_timeout_test.go">Timeout tests</a></div>
+</section>
+<section id="scale">
+<h2>Scaling evidence</h2>
+<p>The optional KEDA overlay reads each lane’s pending plus unacknowledged deliveries from JetStream. It uses a threshold of 2,000 per trigger, polls every 15 seconds and allows two to five replicas. Keep the consumer’s <code>max_ack_pending</code> consistent with fleet capacity. Five replicas at 2,000 slots reach the default 10,000 outstanding deliveries if one lane takes all slots.</p>
+<p>The repository’s single-worker study used four CPUs, simulated storage, five-second markers and <code>strict_copy</code>. It raised the concurrency ceiling and measured the following points.</p>
+<table><thead><tr><th>Concurrent copies</th><th>Worker RSS</th><th>Pickup p99</th></tr></thead>
+<tbody>
+<tr><td>1,000</td><td>104.6 MiB</td><td>0.496 s</td></tr>
+<tr><td>5,000</td><td>432.4 MiB</td><td>4.859 s</td></tr>
+<tr><td>20,000</td><td>1,581.3 MiB</td><td>14.323 s</td></tr></tbody></table>
+<p>These figures measure coordination overhead. They exclude real storage throughput and checksum work. Repeat the workload against your endpoints before changing the default cap.</p>
+<div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/REPORT.md">Full measurements</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/docs/scaling.md">Scaling design</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/deploy/overlays/keda/README.md">KEDA overlay</a></div>
+</section>
+
+        <a class="next" href="getting-started.html">Next &nbsp; / &nbsp; Get started →</a>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">Source revisions &nbsp; <a href="https://github.com/dynamic-entropy/rta/tree/f0bc61a79d61f71349051a25e76f9b6474d18515">rta · f0bc61a</a> &nbsp; / &nbsp; <a href="https://github.com/dynamic-entropy/rucio/tree/9e210255bf540827eaf2c9f6bc3f0f1b92fbb650">Rucio fork · 9e21025</a></footer>
+</body>
+</html>
