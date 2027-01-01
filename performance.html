@@ -20,6 +20,7 @@
         <a href="recovery.html">Recovery</a>
         <a href="operations.html">Operations</a>
         <a href="performance.html" aria-current="page">Performance</a>
+        <a href="scalability.html">Scalability</a>
         <a href="getting-started.html">Get started</a>
       </nav>
       <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
@@ -177,10 +178,10 @@
 <h3>Site admission limits</h3>
 <p>In separate incoming and outgoing tests, XRootD A had a 5 MB/s admission limit. Each test used 18 files of 512 MiB with 400 Mbit/s network shaping. Both completed 18/18 with matching checksums. Eight jobs waited at peak while six unrelated dCache-to-XRootD B jobs could proceed.</p>
 <p>Holds lasted only about 0.5–2 seconds. The rate estimate decayed between progress markers about five seconds apart. The caps delayed new admissions briefly. They did not enforce a sustained bandwidth ceiling in these tests.</p>
-<p>For comparison, the <a href="operations.html#scale">simulated concurrency study</a> measures worker overhead with fake storage. Its 20,000-copy result has a different workload and scope.</p>
+<p>For comparison, the <a href="scalability.html">simulated concurrency study</a> measures worker overhead with fake storage. Its 20,000-copy result has a different workload and scope.</p>
 </section>
 
-        <a class="next" href="getting-started.html">Next &nbsp; / &nbsp; Get started →</a>
+        <a class="next" href="scalability.html">Next &nbsp; / &nbsp; Scalability →</a>
       </article>
     </div>
   </main>

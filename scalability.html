@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scalability benchmarks · rta</title>
+  <meta name="description" content="CPU, memory, pickup latency and result throughput for one rta worker with 100 to 20,000 simulated transfers.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="how-it-works.html">Transfer flow</a>
+        <a href="recovery.html">Recovery</a>
+        <a href="operations.html">Operations</a>
+        <a href="performance.html">Performance</a>
+        <a href="scalability.html" aria-current="page">Scalability</a>
+        <a href="getting-started.html">Get started</a>
+      </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <div class="intro">
+      <div class="tag">Simulated storage &nbsp; / &nbsp; Single worker</div>
+      <h1>Scalability benchmarks</h1>
+      <p>One rta worker reached all five concurrency targets without a failed transfer. At 20,000 held copies, median resident memory reached 1,581.3 MiB and 99th-percentile pickup latency reached 14.323 seconds.</p>
+    </div>
+    <div class="refs bench-links">
+      <a href="scalability.csv" download>Download plotted data ↓ CSV</a>
+      <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/REPORT.md#ladder">Benchmark report ↗</a>
+      <a href="performance.html">Real storage tests with XRootD and dCache →</a>
+    </div>
+    <div class="bench-grid">
+<figure>
+<h2>Worker CPU · cores</h2>
+<div class="legend"><span>Median</span><span>Maximum</span></div>
+<svg viewBox="0 0 450 246" role="img" aria-label="Worker CPU · cores in cores by concurrent transfers. Exact values follow in the data table.">
+<path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0.0</text>
+<path d="M60 156.0H440" stroke="#d4dfef"/><text x="52" y="161.0" text-anchor="end">0.1</text>
+<path d="M60 122.0H440" stroke="#d4dfef"/><text x="52" y="127.0" text-anchor="end">0.2</text>
+<path d="M60 88.0H440" stroke="#d4dfef"/><text x="52" y="93.0" text-anchor="end">0.3</text>
+<path d="M60 54.0H440" stroke="#d4dfef"/><text x="52" y="59.0" text-anchor="end">0.4</text>
+<path d="M60 20.0H440" stroke="#d4dfef"/><text x="52" y="25.0" text-anchor="end">0.5</text>
+<text x="98" y="211">100</text>
+<rect x="76" y="190.0000" width="21" height="0.0000" fill="#2857d8"><title>100 transfers · Median · 0.00 cores</title></rect>
+<rect x="99" y="183.2000" width="21" height="6.8000" fill="#07816e"><title>100 transfers · Maximum · 0.02 cores</title></rect>
+<text x="174" y="211">1,000</text>
+<rect x="152" y="186.6000" width="21" height="3.4000" fill="#2857d8"><title>1,000 transfers · Median · 0.01 cores</title></rect>
+<rect x="175" y="156.0000" width="21" height="34.0000" fill="#07816e"><title>1,000 transfers · Maximum · 0.10 cores</title></rect>
+<text x="250" y="211">5,000</text>
+<rect x="228" y="186.6000" width="21" height="3.4000" fill="#2857d8"><title>5,000 transfers · Median · 0.01 cores</title></rect>
+<rect x="251" y="98.2000" width="21" height="91.8000" fill="#07816e"><title>5,000 transfers · Maximum · 0.27 cores</title></rect>
+<text x="326" y="211">10,000</text>
+<rect x="304" y="162.8000" width="21" height="27.2000" fill="#2857d8"><title>10,000 transfers · Median · 0.08 cores</title></rect>
+<rect x="327" y="88.0000" width="21" height="102.0000" fill="#07816e"><title>10,000 transfers · Maximum · 0.30 cores</title></rect>
+<text x="402" y="211">20,000</text>
+<rect x="380" y="149.2000" width="21" height="40.8000" fill="#2857d8"><title>20,000 transfers · Median · 0.12 cores</title></rect>
+<rect x="403" y="40.4000" width="21" height="149.6000" fill="#07816e"><title>20,000 transfers · Maximum · 0.44 cores</title></rect>
+<text x="250" y="239">Concurrent transfers</text></svg>
+<figcaption>At 20,000 transfers the worker used 0.12 cores at the median and peaked at 0.44. The 100-transfer median rounds to 0.00.
+<details><summary>View data in cores</summary>
+<table><thead><tr><th>Transfers</th><th>Median</th><th>Maximum</th></tr></thead>
+<tbody><tr><th scope="row">100</th><td>0.00</td><td>0.02</td></tr><tr><th scope="row">1,000</th><td>0.01</td><td>0.10</td></tr><tr><th scope="row">5,000</th><td>0.01</td><td>0.27</td></tr><tr><th scope="row">10,000</th><td>0.08</td><td>0.30</td></tr><tr><th scope="row">20,000</th><td>0.12</td><td>0.44</td></tr></tbody></table>
+</details></figcaption>
+</figure>
+<figure>
+<h2>Worker memory · MiB</h2>
+<div class="legend"><span>Median RSS</span><span>Median Go heap</span></div>
+<svg viewBox="0 0 450 246" role="img" aria-label="Worker memory · MiB in MiB by concurrent transfers. Exact values follow in the data table.">
+<path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0</text>
+<path d="M60 156.0H440" stroke="#d4dfef"/><text x="52" y="161.0" text-anchor="end">400</text>
+<path d="M60 122.0H440" stroke="#d4dfef"/><text x="52" y="127.0" text-anchor="end">800</text>
+<path d="M60 88.0H440" stroke="#d4dfef"/><text x="52" y="93.0" text-anchor="end">1,200</text>
+<path d="M60 54.0H440" stroke="#d4dfef"/><text x="52" y="59.0" text-anchor="end">1,600</text>
+<path d="M60 20.0H440" stroke="#d4dfef"/><text x="52" y="25.0" text-anchor="end">2,000</text>
+<text x="98" y="211">100</text>
+<rect x="76" y="187.1015" width="21" height="2.8985" fill="#2857d8"><title>100 transfers · Median RSS · 34.1 MiB</title></rect>
+<rect x="99" y="189.2860" width="21" height="0.7140" fill="#07816e"><title>100 transfers · Median Go heap · 8.4 MiB</title></rect>
+<text x="174" y="211">1,000</text>
+<rect x="152" y="181.1090" width="21" height="8.8910" fill="#2857d8"><title>1,000 transfers · Median RSS · 104.6 MiB</title></rect>
+<rect x="175" y="185.0190" width="21" height="4.9810" fill="#07816e"><title>1,000 transfers · Median Go heap · 58.6 MiB</title></rect>
+<text x="250" y="211">5,000</text>
+<rect x="228" y="153.2460" width="21" height="36.7540" fill="#2857d8"><title>5,000 transfers · Median RSS · 432.4 MiB</title></rect>
+<rect x="251" y="173.9775" width="21" height="16.0225" fill="#07816e"><title>5,000 transfers · Median Go heap · 188.5 MiB</title></rect>
+<text x="326" y="211">10,000</text>
+<rect x="304" y="119.2715" width="21" height="70.7285" fill="#2857d8"><title>10,000 transfers · Median RSS · 832.1 MiB</title></rect>
+<rect x="327" y="148.8175" width="21" height="41.1825" fill="#07816e"><title>10,000 transfers · Median Go heap · 484.5 MiB</title></rect>
+<text x="402" y="211">20,000</text>
+<rect x="380" y="55.5895" width="21" height="134.4105" fill="#2857d8"><title>20,000 transfers · Median RSS · 1581.3 MiB</title></rect>
+<rect x="403" y="113.0070" width="21" height="76.9930" fill="#07816e"><title>20,000 transfers · Median Go heap · 905.8 MiB</title></rect>
+<text x="250" y="239">Concurrent transfers</text></svg>
+<figcaption>Median resident memory grew from 34.1 to 1,581.3 MiB. The Go heap contributes to the process footprint, so the two series overlap.
+<details><summary>View data in MiB</summary>
+<table><thead><tr><th>Transfers</th><th>Median RSS</th><th>Median Go heap</th></tr></thead>
+<tbody><tr><th scope="row">100</th><td>34.1</td><td>8.4</td></tr><tr><th scope="row">1,000</th><td>104.6</td><td>58.6</td></tr><tr><th scope="row">5,000</th><td>432.4</td><td>188.5</td></tr><tr><th scope="row">10,000</th><td>832.1</td><td>484.5</td></tr><tr><th scope="row">20,000</th><td>1581.3</td><td>905.8</td></tr></tbody></table>
+</details></figcaption>
+</figure>
+<figure>
+<h2>Pickup latency · seconds</h2>
+<div class="legend"><span>p50</span><span>p99</span></div>
+<svg viewBox="0 0 450 246" role="img" aria-label="Pickup latency · seconds in seconds by concurrent transfers. Exact values follow in the data table.">
+<path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0</text>
+<path d="M60 147.5H440" stroke="#d4dfef"/><text x="52" y="152.5" text-anchor="end">4</text>
+<path d="M60 105.0H440" stroke="#d4dfef"/><text x="52" y="110.0" text-anchor="end">8</text>
+<path d="M60 62.5H440" stroke="#d4dfef"/><text x="52" y="67.5" text-anchor="end">12</text>
+<path d="M60 20.0H440" stroke="#d4dfef"/><text x="52" y="25.0" text-anchor="end">16</text>
+<text x="98" y="211">100</text>
+<rect x="76" y="186.8125" width="21" height="3.1875" fill="#2857d8"><title>100 transfers · p50 · 0.300 seconds</title></rect>
+<rect x="99" y="184.7300" width="21" height="5.2700" fill="#07816e"><title>100 transfers · p99 · 0.496 seconds</title></rect>
+<text x="174" y="211">1,000</text>
+<rect x="152" y="186.8125" width="21" height="3.1875" fill="#2857d8"><title>1,000 transfers · p50 · 0.300 seconds</title></rect>
+<rect x="175" y="184.7300" width="21" height="5.2700" fill="#07816e"><title>1,000 transfers · p99 · 0.496 seconds</title></rect>
+<text x="250" y="211">5,000</text>
+<rect x="228" y="182.5838" width="21" height="7.4162" fill="#2857d8"><title>5,000 transfers · p50 · 0.698 seconds</title></rect>
+<rect x="251" y="138.3731" width="21" height="51.6269" fill="#07816e"><title>5,000 transfers · p99 · 4.859 seconds</title></rect>
+<text x="326" y="211">10,000</text>
+<rect x="304" y="180.2463" width="21" height="9.7538" fill="#2857d8"><title>10,000 transfers · p50 · 0.918 seconds</title></rect>
+<rect x="327" y="137.8525" width="21" height="52.1475" fill="#07816e"><title>10,000 transfers · p99 · 4.908 seconds</title></rect>
+<text x="402" y="211">20,000</text>
+<rect x="380" y="161.7694" width="21" height="28.2306" fill="#2857d8"><title>20,000 transfers · p50 · 2.657 seconds</title></rect>
+<rect x="403" y="37.8181" width="21" height="152.1819" fill="#07816e"><title>20,000 transfers · p99 · 14.323 seconds</title></rect>
+<text x="250" y="239">Concurrent transfers</text></svg>
+<figcaption>Pickup measures time from job publication to fetch. From 10,000 to 20,000 transfers, p99 rose from 4.908 to 14.323 seconds.
+<details><summary>View data in seconds</summary>
+<table><thead><tr><th>Transfers</th><th>p50</th><th>p99</th></tr></thead>
+<tbody><tr><th scope="row">100</th><td>0.300</td><td>0.496</td></tr><tr><th scope="row">1,000</th><td>0.300</td><td>0.496</td></tr><tr><th scope="row">5,000</th><td>0.698</td><td>4.859</td></tr><tr><th scope="row">10,000</th><td>0.918</td><td>4.908</td></tr><tr><th scope="row">20,000</th><td>2.657</td><td>14.323</td></tr></tbody></table>
+</details></figcaption>
+</figure>
+<figure>
+<h2>Result throughput · results/s</h2>
+<div class="legend"><span>Batch drain rate</span></div>
+<svg viewBox="0 0 450 246" role="img" aria-label="Result throughput · results/s in results per second by concurrent transfers. Exact values follow in the data table.">
+<path d="M60 190.0H440" stroke="#d4dfef"/><text x="52" y="195.0" text-anchor="end">0</text>
+<path d="M60 147.5H440" stroke="#d4dfef"/><text x="52" y="152.5" text-anchor="end">3,000</text>
+<path d="M60 105.0H440" stroke="#d4dfef"/><text x="52" y="110.0" text-anchor="end">6,000</text>
+<path d="M60 62.5H440" stroke="#d4dfef"/><text x="52" y="67.5" text-anchor="end">9,000</text>
+<path d="M60 20.0H440" stroke="#d4dfef"/><text x="52" y="25.0" text-anchor="end">12,000</text>
+<text x="98" y="211">100</text>
+<rect x="80" y="164.8386" width="36" height="25.1614" fill="#2857d8"><title>100 transfers · Batch drain rate · 1776.1 results per second</title></rect>
+<text x="174" y="211">1,000</text>
+<rect x="156" y="98.2836" width="36" height="91.7164" fill="#2857d8"><title>1,000 transfers · Batch drain rate · 6474.1 results per second</title></rect>
+<text x="250" y="211">5,000</text>
+<rect x="232" y="67.5830" width="36" height="122.4170" fill="#2857d8"><title>5,000 transfers · Batch drain rate · 8641.2 results per second</title></rect>
+<text x="326" y="211">10,000</text>
+<rect x="308" y="71.9534" width="36" height="118.0466" fill="#2857d8"><title>10,000 transfers · Batch drain rate · 8332.7 results per second</title></rect>
+<text x="402" y="211">20,000</text>
+<rect x="384" y="41.7487" width="36" height="148.2513" fill="#2857d8"><title>20,000 transfers · Batch drain rate · 10464.8 results per second</title></rect>
+<text x="250" y="239">Concurrent transfers</text></svg>
+<figcaption>After releasing held copies, the harness counted arriving results until the batch finished. The highest rate was 10,464.8 results/s.
+<details><summary>View data in results per second</summary>
+<table><thead><tr><th>Transfers</th><th>Batch drain rate</th></tr></thead>
+<tbody><tr><th scope="row">100</th><td>1776.1</td></tr><tr><th scope="row">1,000</th><td>6474.1</td></tr><tr><th scope="row">5,000</th><td>8641.2</td></tr><tr><th scope="row">10,000</th><td>8332.7</td></tr><tr><th scope="row">20,000</th><td>10464.8</td></tr></tbody></table>
+</details></figcaption>
+</figure>
+    </div>
+    <article class="bench-notes">
+      <h2>What the harness measured</h2>
+      <p>The 23 December 2026 run used one four-CPU Linux host and a profiling build of rta based on <code>0909586</code> with local changes. The harness raised <code>max_active</code> to 20,000, kept the TLS session cache at 4,096 and sampled each concurrency level for 35 seconds.</p>
+      <p>Fake storage held each COPY open and emitted a progress marker every five seconds. With <code>strict_copy</code> enabled, the worker skipped metadata preparation and checksum verification. The resource plots cover the worker alone. Each group represents a separate test run at the labeled concurrency.</p>
+      <h2>What happened during a longer hold</h2>
+      <p>In a separate 153-second soak at 20,000 active transfers, RSS increased by 89.8 MiB between the first and last minute. File descriptors stayed at 20,010 and goroutines at 80,021. The harness stopped at its configured ceiling, so the worker’s saturation point remains unknown.</p>
+      <p>The default remains 2,000 active transfers per replica. Repeat the test on your target hardware before changing that limit.</p>
+      <div class="refs">Source <a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/README.md">Run the harness</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/results/results.json">Recorded samples</a><a href="https://github.com/dynamic-entropy/rta/blob/f0bc61a79d61f71349051a25e76f9b6474d18515/test/load/REPORT.md#soak">Soak results</a></div>
+      <a class="next" href="getting-started.html">Next &nbsp; / &nbsp; Get started →</a>
+    </article>
+  </main>
+  <footer class="wrap">Single-worker study · Simulated storage · 23 December 2026</footer>
+</body>
+</html>
