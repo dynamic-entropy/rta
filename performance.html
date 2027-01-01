@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Performance and validation · rta</title>
+  <meta name="description" content="On 24 December 2026, one rta worker completed two rounds of Rucio replication across XRootD and dCache. All 308 valid copies matched their source Adler-32 checksums. Four deliberately missing sources exercised the failure path.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="mark.svg" width="32" height="32" alt="">rta</a>
+      <nav aria-label="Documentation">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="how-it-works.html">Transfer flow</a>
+        <a href="recovery.html">Recovery</a>
+        <a href="operations.html">Operations</a>
+        <a href="performance.html" aria-current="page">Performance</a>
+        <a href="getting-started.html">Get started</a>
+      </nav>
+      <a class="git" href="https://github.com/dynamic-entropy/rta">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <div class="intro">
+      <div class="tag">rta &nbsp; / &nbsp; Performance</div>
+      <h1>Performance and validation</h1>
+      <p>On 24 December 2026, one rta worker completed two rounds of Rucio replication across XRootD and dCache. All 308 valid copies matched their source Adler-32 checksums. Four deliberately missing sources exercised the failure path.</p>
+    </div>
+    <div class="highlights">
+<div><strong>308 / 308</strong>Valid rules reached OK</div>
+<div><strong>84</strong>Peak simultaneous copies</div>
+<div><strong>0</strong>Lost leases or redeliveries</div>
+</div>
+    <div class="layout">
+      <aside><div class="tag">On this page</div>
+<a href="#testbed">Mixed testbed</a>
+<a href="#burst">Unshaped burst</a>
+<a href="#wan">WAN simulation</a>
+<a href="#dcache">dCache placement</a>
+<a href="#xrootd">XRootD checksum delays</a>
+<a href="#followup">Accounting and limits</a>
+
+      </aside>
+      <article>
+<section id="testbed">
+<h2>Mixed testbed</h2>
+<p>The testbed used six AlmaLinux 9.9 virtual machines. One ran the control services. Five provided storage behind three Rucio storage elements. The dCache manager and WebDAV door shared a machine with the largest of the three pools.</p>
+<figure>
+  <div class="scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img src="testbed.svg" alt="Blue arrows show control traffic. Green arrows show the tested routes between storage systems. Rates are per-host egress limits during the shaped phase."></div>
+  <figcaption>Blue arrows show control traffic. Green arrows show the tested routes between storage systems. Rates are per-host egress limits during the shaped phase. <a href="testbed.svg">Open diagram ↗</a></figcaption>
+</figure>
+<p>Rucio submitted replication rules round-robin across all six directions. The harness weighted XRootD A, XRootD B and dCache 1:2:4 by their combined vCPU counts. All successful copies used pull mode and completed on the first attempt.</p>
+<p>The weighted run used rta <code>c65d1a98</code>, Rucio <code>2bf05ea63</code> and XRootD’s checksum-job fix <code>62ce9565</code> with the standard four checksum slots. The single JetStream replica makes these measurements specific to this testbed.</p>
+</section>
+<section id="burst">
+<h2>Unshaped burst</h2>
+<p><strong>224 × 16 MiB.</strong> The storage endpoints transferred 3.5 GiB in an 8.86-second transfer window. The final rule reached OK 17.4 seconds after rule creation began. Transfers peaked at 30 in flight. The 15-second Prometheus scrape caught only 15 active at once.</p>
+<figure class="plot">
+<h3>Burst · 16 MiB per file</h3>
+<div class="measure key"><span>Route (copies)</span><span>0 – 2.5 seconds</span><span>p50</span><span>p95</span></div>
+<div class="measure"><span>XRootD A → XRootD B <small>(16)</small></span>
+<div class="track" aria-hidden="true"><i style="width:4.000%"></i><b style="width:2.800%"></b></div>
+<span>0.07</span><span>0.10</span></div>
+<div class="measure"><span>XRootD A → dCache <small>(32)</small></span>
+<div class="track" aria-hidden="true"><i style="width:90.800%"></i><b style="width:21.200%"></b></div>
+<span>0.53</span><span>2.27</span></div>
+<div class="measure"><span>XRootD B → XRootD A <small>(16)</small></span>
+<div class="track" aria-hidden="true"><i style="width:4.000%"></i><b style="width:3.200%"></b></div>
+<span>0.08</span><span>0.10</span></div>
+<div class="measure"><span>XRootD B → dCache <small>(64)</small></span>
+<div class="track" aria-hidden="true"><i style="width:54.800%"></i><b style="width:20.400%"></b></div>
+<span>0.51</span><span>1.37</span></div>
+<div class="measure"><span>dCache → XRootD A <small>(32)</small></span>
+<div class="track" aria-hidden="true"><i style="width:15.200%"></i><b style="width:9.200%"></b></div>
+<span>0.23</span><span>0.38</span></div>
+<div class="measure"><span>dCache → XRootD B <small>(64)</small></span>
+<div class="track" aria-hidden="true"><i style="width:20.800%"></i><b style="width:10.800%"></b></div>
+<span>0.27</span><span>0.52</span></div>
+<figcaption>Transfer duration in seconds. Dark blue reaches the median, light blue reaches the 95th percentile. <a download href="transfer-durations.csv">All routes ↓ CSV</a></figcaption></figure>
+<p>Across all routes, the median was 0.31 s, p95 was 1.35 s and the slowest copy took 2.49 s. Both XRootD-to-XRootD routes had a p95 of 0.10 s. Writes to dCache showed the longest tail. No 30-second checksum delays appeared in this run.</p>
+<p><strong>Measurement note.</strong> The live subscriber missed the burst for an undetermined reason. All 224 results were recovered from the durable results stream. Overlapping start and finish timestamps provide the concurrency peak.</p>
+</section>
+<section id="wan">
+<h2>WAN simulation</h2>
+<p><strong>84 × 64 MiB.</strong> Each two-vCPU host had 20 Mbit/s of outbound capacity and each four-vCPU host had 40 Mbit/s. All 84 transfers overlapped. Their 517.2-second window excludes 256 seconds spent uploading source files before rule creation.</p>
+<figure class="plot">
+<h3>Shaped egress · 64 MiB per file</h3>
+<div class="measure key"><span>Route (copies)</span><span>0 – 550 seconds</span><span>p50</span><span>p95</span></div>
+<div class="measure"><span>XRootD A → XRootD B <small>(6)</small></span>
+<div class="track" aria-hidden="true"><i style="width:93.969%"></i><b style="width:93.953%"></b></div>
+<span>516.74</span><span>516.83</span></div>
+<div class="measure"><span>XRootD A → dCache <small>(12)</small></span>
+<div class="track" aria-hidden="true"><i style="width:93.902%"></i><b style="width:93.480%"></b></div>
+<span>514.14</span><span>516.46</span></div>
+<div class="measure"><span>XRootD B → XRootD A <small>(6)</small></span>
+<div class="track" aria-hidden="true"><i style="width:77.996%"></i><b style="width:76.836%"></b></div>
+<span>422.60</span><span>428.98</span></div>
+<div class="measure"><span>XRootD B → dCache <small>(24)</small></span>
+<div class="track" aria-hidden="true"><i style="width:77.349%"></i><b style="width:76.905%"></b></div>
+<span>422.98</span><span>425.42</span></div>
+<div class="measure"><span>dCache → XRootD A <small>(12)</small></span>
+<div class="track" aria-hidden="true"><i style="width:51.260%"></i><b style="width:45.742%"></b></div>
+<span>251.58</span><span>281.93</span></div>
+<div class="measure"><span>dCache → XRootD B <small>(24)</small></span>
+<div class="track" aria-hidden="true"><i style="width:51.427%"></i><b style="width:45.833%"></b></div>
+<span>252.08</span><span>282.85</span></div>
+<figcaption>Transfer duration in seconds. Dark blue reaches the median, light blue reaches the 95th percentile. <a download href="transfer-durations.csv">All routes ↓ CSV</a></figcaption></figure>
+<p>Source capacity and load varied together. XRootD A served 18 files, XRootD B served 30, and dCache served 36 across three pools with 80 Mbit/s of combined egress. The median for reads from dCache was about 252 seconds in either direction. The two charts use different scales and file sizes.</p>
+<p><strong>Failure injection.</strong> Four extra rules referenced absent sources. Each produced one initial <code>ENOENT</code> and three Rucio retries. All four reached STUCK within 26.3 seconds. The 16 FAILED results were separate attempts. JetStream recorded zero redeliveries.</p>
+<table><thead><tr><th>Worker metric</th><th>Burst</th><th>Shaped</th></tr></thead>
+<tbody>
+<tr><td>Peak RSS</td><td>31.6 MB</td><td>39.6 MB</td></tr>
+<tr><td>Peak CPU, one-minute rate</td><td>0.034 cores</td><td>0.023 cores</td></tr>
+<tr><td>Peak open file descriptors</td><td>64</td><td>111</td></tr>
+<tr><td>Peak goroutines</td><td>135</td><td>398</td></tr>
+<tr><td>Lease extensions</td><td>0</td><td>1,001</td></tr></tbody></table>
+<p>Resource peaks are sampled values. The shortest transfers can start and finish between scrapes. The shaped run’s live capture and stream replay agreed on all 100 results.</p>
+</section>
+<section id="dcache">
+<h2>dCache placement</h2>
+<p>Initial interoperability checks on 23 December used two pools. A 2 MiB pull in each direction returned the same Adler-32 digest, <code>a38c4cf6</code>. Rucio subsequently completed 4 MiB replication rules into dCache in 9.1 seconds and back to XRootD in 6.0 seconds.</p>
+<p>The next day’s weighted run added a third pool on the head node. The counts below include both uploaded source replicas and copied destinations, with each file counted once on its pool.</p>
+<figure class="plot"><h3>Files stored on each dCache pool</h3><div class="measure single"><span>Pool A · 12 GiB</span><div class="track" aria-hidden="true"><b style="width:56.154%"></b></div><span>73 files</span></div>
+<div class="measure single"><span>Pool B · 12 GiB</span><div class="track" aria-hidden="true"><b style="width:53.077%"></b></div><span>69 files</span></div>
+<div class="measure single"><span>Head + pool · 20 GiB</span><div class="track" aria-hidden="true"><b style="width:93.846%"></b></div><span>122 files</span></div>
+<figcaption>The 20 GiB pool stored 46% of 264 files and provided 45% of total pool capacity. <a download href="pool-placement.csv">Counts by phase ↓ CSV</a></figcaption></figure>
+<table><thead><tr><th>Pool</th><th>16 MiB files</th><th>64 MiB files</th></tr></thead>
+<tbody>
+<tr><td>Pool A</td><td>47</td><td>26</td></tr>
+<tr><td>Pool B</td><td>58</td><td>11</td></tr>
+<tr><td>Head + pool</td><td>87</td><td>35</td></tr></tbody></table>
+</section>
+<section id="xrootd">
+<h2>XRootD checksum delays</h2>
+<p>On 23 December the same five storage VMs all ran XRootD 6.2.3. Direct NATS submission let the harness issue a sharper burst than the Rucio submitter. Each run below submitted 200 jobs of 16 MiB and completed all 200.</p>
+<figure class="plot"><h3>Wall time for 200 jobs</h3><div class="measure single"><span>Unlimited · run 1</span><div class="track" aria-hidden="true"><b style="width:95.926%"></b></div><span>91.13 s</span></div>
+<div class="measure single"><span>Unlimited · run 2</span><div class="track" aria-hidden="true"><b style="width:64.411%"></b></div><span>61.19 s</span></div>
+<div class="measure single"><span>Cap of 16 · run 1</span><div class="track" aria-hidden="true"><b style="width:1.442%"></b></div><span>1.37 s</span></div>
+<div class="measure single"><span>Cap of 16 · run 2</span><div class="track" aria-hidden="true"><b style="width:2.105%"></b></div><span>2.00 s</span></div>
+<div class="measure single"><span>Cap of 10 · run 1</span><div class="track" aria-hidden="true"><b style="width:2.021%"></b></div><span>1.92 s</span></div>
+<div class="measure single"><span>Cap of 10 · run 2</span><div class="track" aria-hidden="true"><b style="width:1.400%"></b></div><span>1.33 s</span></div>
+<figcaption>Two runs per host concurrency setting. Bars start at zero and show total batch time, including time spent waiting for slots. <a download href="burst-times.csv">Batch times ↓ CSV</a></figcaption></figure>
+<p>In a separate trace, COPY finished within about two seconds, then destination checksum HEAD requests waited in roughly 30-second waves. Two of 200 requests timed out. Setting <code>per_host</code> to 10 or 16 kept all four capped batches at or below two seconds. The next day’s mixed run used patched XRootD and a different submission path, so it cannot isolate the effect of the patch.</p>
+<p>Two-worker tests also checked shared limits. Observed concurrency reached exactly three on a capped link (36/36 jobs completed) and six on a capped host (48/48). In a forced worker shutdown test, the survivor finished the 16-job batch in 133.4 seconds with no lost or duplicate results.</p>
+</section>
+<section id="followup">
+<h2>Accounting and limits</h2>
+<p>During the 84-file shaped run the worker reported 5,561,335,808 bytes against 5,637,144,576 expected. The checksums matched, but the result and Prometheus counter both undercounted by 1.35%. The last progress marker could arrive before the last byte.</p>
+<p>After the accounting fix, rta <code>52484928</code> ran with XRootD <code>3e577913</code> rebased onto 6.2.3. A separate 40 Mbit/s test used four files per route. All 24 results reported exactly 67,108,864 bytes. The counter increased by the expected 1,610,612,736 bytes.</p>
+<figure class="plot">
+<h3>Accounting retest · 64 MiB per file</h3>
+<div class="measure key"><span>Route (copies)</span><span>0 – 120 seconds</span><span>p50</span><span>p95</span></div>
+<div class="measure"><span>XRootD A → XRootD B <small>(4)</small></span>
+<div class="track" aria-hidden="true"><i style="width:94.892%"></i><b style="width:88.742%"></b></div>
+<span>106.49</span><span>113.87</span></div>
+<div class="measure"><span>XRootD A → dCache <small>(4)</small></span>
+<div class="track" aria-hidden="true"><i style="width:82.750%"></i><b style="width:66.483%"></b></div>
+<span>79.78</span><span>99.30</span></div>
+<div class="measure"><span>XRootD B → XRootD A <small>(4)</small></span>
+<div class="track" aria-hidden="true"><i style="width:90.742%"></i><b style="width:89.933%"></b></div>
+<span>107.92</span><span>108.89</span></div>
+<div class="measure"><span>XRootD B → dCache <small>(4)</small></span>
+<div class="track" aria-hidden="true"><i style="width:71.283%"></i><b style="width:60.333%"></b></div>
+<span>72.40</span><span>85.54</span></div>
+<div class="measure"><span>dCache → XRootD A <small>(4)</small></span>
+<div class="track" aria-hidden="true"><i style="width:35.683%"></i><b style="width:35.167%"></b></div>
+<span>42.20</span><span>42.82</span></div>
+<div class="measure"><span>dCache → XRootD B <small>(4)</small></span>
+<div class="track" aria-hidden="true"><i style="width:35.717%"></i><b style="width:34.167%"></b></div>
+<span>41.00</span><span>42.86</span></div>
+<figcaption>Transfer duration in seconds. Dark blue reaches the median, light blue reaches the 95th percentile. <a download href="transfer-durations.csv">All routes ↓ CSV</a></figcaption></figure>
+<h3>Site admission limits</h3>
+<p>In separate incoming and outgoing tests, XRootD A had a 5 MB/s admission limit. Each test used 18 files of 512 MiB with 400 Mbit/s network shaping. Both completed 18/18 with matching checksums. Eight jobs waited at peak while six unrelated dCache-to-XRootD B jobs could proceed.</p>
+<p>Holds lasted only about 0.5–2 seconds. The rate estimate decayed between progress markers about five seconds apart. The caps delayed new admissions briefly. They did not enforce a sustained bandwidth ceiling in these tests.</p>
+<p>For comparison, the <a href="operations.html#scale">simulated concurrency study</a> measures worker overhead with fake storage. Its 20,000-copy result has a different workload and scope.</p>
+</section>
+
+        <a class="next" href="getting-started.html">Next &nbsp; / &nbsp; Get started →</a>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap">Test records · 23–24 December 2026 &nbsp; / &nbsp; Aggregated measurements</footer>
+</body>
+</html>

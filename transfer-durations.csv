@@ -1,0 +1,19 @@
+run,file_MiB,source,destination,completed,min_s,p50_s,p95_s,max_s
+burst,16,XRootD A,XRootD B,16,0.05,0.07,0.10,0.10
+burst,16,XRootD A,dCache,32,0.12,0.53,2.27,2.49
+burst,16,XRootD B,XRootD A,16,0.06,0.08,0.10,0.10
+burst,16,XRootD B,dCache,64,0.14,0.51,1.37,2.20
+burst,16,dCache,XRootD A,32,0.11,0.23,0.38,0.42
+burst,16,dCache,XRootD B,64,0.08,0.27,0.52,0.69
+shaped,64,XRootD A,XRootD B,6,508.33,516.74,516.83,516.83
+shaped,64,XRootD A,dCache,12,504.20,514.14,516.46,516.46
+shaped,64,XRootD B,XRootD A,6,422.09,422.60,428.98,428.98
+shaped,64,XRootD B,dCache,24,283.71,422.98,425.42,428.45
+shaped,64,dCache,XRootD A,12,221.06,251.58,281.93,281.93
+shaped,64,dCache,XRootD B,24,163.64,252.08,282.85,282.89
+accounting-retest,64,XRootD A,XRootD B,4,104.08,106.49,113.87,113.87
+accounting-retest,64,XRootD A,dCache,4,43.16,79.78,99.30,99.30
+accounting-retest,64,XRootD B,XRootD A,4,92.63,107.92,108.89,108.89
+accounting-retest,64,XRootD B,dCache,4,29.08,72.40,85.54,85.54
+accounting-retest,64,dCache,XRootD A,4,15.84,42.20,42.82,42.82
+accounting-retest,64,dCache,XRootD B,4,23.58,41.00,42.86,42.86
