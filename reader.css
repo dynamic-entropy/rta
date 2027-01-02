@@ -107,7 +107,8 @@ body[data-md-color-scheme="slate"] {
 .md-typeset figure.plot { padding:1rem; font-variant-numeric:tabular-nums }
 .md-typeset figure.plot figcaption { padding:0; font-size:.9rem; font-weight:700; color:var(--ink) }
 .plot small { font-size:.7rem; font-weight:500; color:var(--md-default-fg-color--light) }
-.md-typeset .plot .scale { font-size:.72rem; color:var(--md-default-fg-color--light); margin:.15rem 0 .55rem }
+.md-typeset .plot .scale { white-space:nowrap; margin-left:.25rem }
+.md-typeset .plot figcaption { margin-bottom:.55rem }
 .plot .group { display:grid; grid-template-columns:minmax(0,30%) minmax(0,1fr); align-items:center; gap:.5rem; border-top:1px solid var(--line); padding:.38rem 0 }
 .plot .group strong { font-size:.73rem; font-weight:600 }
 .plot .bar {
@@ -129,6 +130,10 @@ body[data-md-color-scheme="slate"] {
 .readout { position:fixed; z-index:12; pointer-events:none; max-width:min(19rem,90vw); padding:.5rem .7rem; font-size:.72rem; border-radius:6px; background:#2e3842; color:white; border:1px solid #94a3b8 }
 .viewer { width:96vw; max-width:90rem; height:92vh; height:92dvh; padding:0; border:0; border-radius:12px; background:white }
 .viewer[open] { display:flex; flex-direction:column }
+body[data-md-color-scheme="default"] :is(.drawing img,.viewer img) { color-scheme:light }
+body[data-md-color-scheme="slate"] :is(.drawing img,.viewer img) { color-scheme:dark }
+body[data-md-color-scheme="slate"] :is(figure.drawing > a,.viewer) { background:var(--md-default-bg-color) }
+body[data-md-color-scheme="slate"] .viewer :is(.tools,button) { border-color:var(--line); color:var(--ink); background:var(--surface) }
 .viewer::backdrop { background:#0f172abd }
 .viewer .tools { display:flex; gap:.3rem; padding:.5rem; flex-wrap:wrap; border-bottom:1px solid #e2e8f0 }
 .viewer button { padding:.35rem .65rem; border:1px solid #cbd5e1; color:#334155; font-size:.8rem; border-radius:6px; cursor:pointer }

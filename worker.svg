@@ -1,5 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 556" font-family="Arial, sans-serif" text-anchor="middle" fill="#1e293b">
-<title>Worker execution path</title><desc>A lane delivery waits for a permit before the agent claims ACTIVE. The agent checks tokens, runs the engine, releases its permit and then publishes.</desc>
+<title>Worker execution path</title>
+<style>@media (prefers-color-scheme: dark) {svg {background:#0f172a}
+[fill="#1e293b"] {fill:#f1f5f9}
+[stroke="#1e293b"] {stroke:#f1f5f9}
+[fill="#475569"] {fill:#cbd5e1}
+[stroke="#475569"] {stroke:#cbd5e1}
+[fill="#6d28d9"] {fill:#c4b5fd}
+[stroke="#6d28d9"] {stroke:#c4b5fd}
+[fill="#0f766e"] {fill:#5eead4}
+[stroke="#0f766e"] {stroke:#5eead4}
+[fill="#b45309"] {fill:#fbbf24}
+[stroke="#b45309"] {stroke:#fbbf24}
+[fill="#f5f3ff"] {fill:#31294f}
+[stroke="#f5f3ff"] {stroke:#31294f}
+[fill="#e6f7f5"] {fill:#123c40}
+[stroke="#e6f7f5"] {stroke:#123c40}
+[fill="white"] {fill:#1e293b}
+[stroke="white"] {stroke:#1e293b}
+[fill="#fcfbff"] {fill:#0f172a}
+[stroke="#fcfbff"] {stroke:#0f172a}
+[fill="#cbd5e1"] {fill:#64748b}
+[stroke="#cbd5e1"] {stroke:#64748b}
+}</style><desc>A lane delivery waits for a permit before the agent claims ACTIVE. The agent checks tokens, runs the engine, releases its permit and then publishes.</desc>
 <defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#6d28d9" d="M0 0L6 3L0 6Z"/></marker>
 <marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#0f766e" d="M0 0L6 3L0 6Z"/></marker>
 <marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#475569" d="M0 0L6 3L0 6Z"/></marker>
