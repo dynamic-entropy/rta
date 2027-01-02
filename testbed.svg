@@ -1,53 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 550" font-family="Arial, sans-serif" text-anchor="middle" fill="#122443">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 550" font-family="Arial, sans-serif" text-anchor="middle" fill="#1e293b">
 <title>Mixed storage testbed</title><desc>One control VM directs six transfer routes between two XRootD sites and one three-pool dCache site. A separate observer scrapes worker metrics.</desc>
-<defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#2454d8" d="M0 0L6 3L0 6Z"/></marker>
-<marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#047660" d="M0 0L6 3L0 6Z"/></marker>
-<marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#536582" d="M0 0L6 3L0 6Z"/></marker>
-<marker id="aa34c10" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#a34c10" d="M0 0L6 3L0 6Z"/></marker>
+<defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#6d28d9" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#0f766e" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#475569" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="aa34c10" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#b45309" d="M0 0L6 3L0 6Z"/></marker>
 </defs>
-<rect x="8" y="8" width="824" height="166" rx="9" fill="#edf3ff" stroke="none"/>
-<text x="420" y="34" font-size="15" fill="#2454d8" font-weight="700" font-family="monospace">CONTROL VM   /   4 vCPU</text>
-<rect x="30.0" y="59" width="228" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="144" y="86" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Rucio 42.0.0</text>
-<text x="144" y="107" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Conveyor + PostgreSQL</text>
-<rect x="312.0" y="59" width="216" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="420" y="86" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">NATS 2.15.4</text>
-<text x="420" y="107" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">JetStream · 1 replica</text>
-<rect x="582.0" y="59" width="228" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="696" y="86" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">rta · 1 worker</text>
-<text x="696" y="107" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">500 active slots</text>
-<path d="M258 90H312" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="url(#a2454d8)" stroke-dasharray="none"/>
-<path d="M528 90H582" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="url(#a2454d8)" stroke-dasharray="none"/>
-<text x="420" y="151" font-size="15" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Replication rules   ·   Local token issuer   ·   Jobs and results</text>
-<path d="M696 121V195H144V238" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
-<path d="M420 195V238" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
-<path d="M696 195V238" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
-<text x="283" y="222" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">HTTPS control</text>
-<rect x="30.0" y="239" width="228" height="62" rx="9" fill="white" stroke="#047660"/>
-<text x="144" y="266" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">XRootD A</text>
-<text x="144" y="287" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">2 vCPU · 20 Mbit/s</text>
-<rect x="312.0" y="239" width="216" height="62" rx="9" fill="white" stroke="#047660"/>
-<text x="420" y="266" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">XRootD B</text>
-<text x="420" y="287" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">4 vCPU · 40 Mbit/s</text>
-<rect x="563" y="239" width="268" height="285" rx="9" fill="#e6f6f1" stroke="none"/>
-<rect x="582.0" y="239" width="228" height="62" rx="9" fill="white" stroke="#047660"/>
-<text x="696" y="266" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">dCache 11.2.13</text>
-<text x="696" y="287" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">WebDAV door + manager</text>
-<path d="M258 270H312" stroke="#047660" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="url(#a047660)" stroke-dasharray="none"/>
-<path d="M528 270H582" stroke="#047660" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="url(#a047660)" stroke-dasharray="none"/>
-<path d="M144 301V341H547V288H582" stroke="#047660" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="url(#a047660)" stroke-dasharray="none"/>
-<text x="306" y="369" font-size="15" fill="#047660" font-weight="700" font-family="Arial, sans-serif">Six directed HTTPS copy routes</text>
-<rect x="582.0" y="312" width="228" height="62" rx="9" fill="white" stroke="#047660"/>
-<text x="696" y="339" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Head + pool · 20 GiB</text>
-<text x="696" y="360" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">4 vCPU · 40 Mbit/s</text>
-<rect x="582.0" y="382" width="228" height="62" rx="9" fill="white" stroke="#047660"/>
-<text x="696" y="409" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Pool A · 12 GiB</text>
-<text x="696" y="430" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">2 vCPU · 20 Mbit/s</text>
-<rect x="582.0" y="452" width="228" height="62" rx="9" fill="white" stroke="#047660"/>
-<text x="696" y="479" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Pool B · 12 GiB</text>
-<text x="696" y="500" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">2 vCPU · 20 Mbit/s</text>
-<rect x="30" y="405" width="490" height="98" rx="9" fill="#f1f5fd" stroke="none"/>
-<text x="275" y="435" font-size="16" fill="#122443" font-weight="700" font-family="Arial, sans-serif">External monitoring</text>
-<text x="275" y="461" font-size="15" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Prometheus scrapes rta every 15 seconds.</text>
-<text x="275" y="483" font-size="15" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Grafana displays worker and process metrics.</text>
+<rect x="8" y="8" width="824" height="166" rx="9" fill="#f5f3ff" stroke="none"/>
+<text x="420" y="34" font-size="15" fill="#6d28d9" font-weight="700" font-family="monospace">CONTROL VM   /   4 vCPU</text>
+<rect x="30.0" y="59" width="228" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="144" y="86" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Rucio 42.0.0</text>
+<text x="144" y="107" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Conveyor + PostgreSQL</text>
+<rect x="312.0" y="59" width="216" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="420" y="86" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">NATS 2.15.4</text>
+<text x="420" y="107" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">JetStream · 1 replica</text>
+<rect x="582.0" y="59" width="228" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="696" y="86" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">rta · 1 worker</text>
+<text x="696" y="107" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">500 active slots</text>
+<path d="M258 90H312" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="url(#a2454d8)" stroke-dasharray="none"/>
+<path d="M528 90H582" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="url(#a2454d8)" stroke-dasharray="none"/>
+<text x="420" y="151" font-size="15" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Replication rules   ·   Local token issuer   ·   Jobs and results</text>
+<path d="M696 121V195H144V238" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<path d="M420 195V238" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<path d="M696 195V238" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="283" y="222" font-size="14" fill="#6d28d9" font-weight="700" font-family="Arial, sans-serif">HTTPS control</text>
+<rect x="30.0" y="239" width="228" height="62" rx="9" fill="white" stroke="#0f766e"/>
+<text x="144" y="266" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">XRootD A</text>
+<text x="144" y="287" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">2 vCPU · 20 Mbit/s</text>
+<rect x="312.0" y="239" width="216" height="62" rx="9" fill="white" stroke="#0f766e"/>
+<text x="420" y="266" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">XRootD B</text>
+<text x="420" y="287" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">4 vCPU · 40 Mbit/s</text>
+<rect x="563" y="239" width="268" height="285" rx="9" fill="#e6f7f5" stroke="none"/>
+<rect x="582.0" y="239" width="228" height="62" rx="9" fill="white" stroke="#0f766e"/>
+<text x="696" y="266" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">dCache 11.2.13</text>
+<text x="696" y="287" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">WebDAV door + manager</text>
+<path d="M258 270H312" stroke="#0f766e" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="url(#a047660)" stroke-dasharray="none"/>
+<path d="M528 270H582" stroke="#0f766e" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="url(#a047660)" stroke-dasharray="none"/>
+<path d="M144 301V341H547V288H582" stroke="#0f766e" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="url(#a047660)" stroke-dasharray="none"/>
+<text x="306" y="369" font-size="15" fill="#0f766e" font-weight="700" font-family="Arial, sans-serif">Six directed HTTPS copy routes</text>
+<rect x="582.0" y="312" width="228" height="62" rx="9" fill="white" stroke="#0f766e"/>
+<text x="696" y="339" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Head + pool · 20 GiB</text>
+<text x="696" y="360" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">4 vCPU · 40 Mbit/s</text>
+<rect x="582.0" y="382" width="228" height="62" rx="9" fill="white" stroke="#0f766e"/>
+<text x="696" y="409" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Pool A · 12 GiB</text>
+<text x="696" y="430" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">2 vCPU · 20 Mbit/s</text>
+<rect x="582.0" y="452" width="228" height="62" rx="9" fill="white" stroke="#0f766e"/>
+<text x="696" y="479" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Pool B · 12 GiB</text>
+<text x="696" y="500" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">2 vCPU · 20 Mbit/s</text>
+<rect x="30" y="405" width="490" height="98" rx="9" fill="#f5f3ff" stroke="none"/>
+<text x="275" y="435" font-size="16" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">External monitoring</text>
+<text x="275" y="461" font-size="15" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Prometheus scrapes rta every 15 seconds.</text>
+<text x="275" y="483" font-size="15" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Grafana displays worker and process metrics.</text>
 </svg>

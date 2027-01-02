@@ -1,84 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 533" font-family="Arial, sans-serif" text-anchor="middle" fill="#122443">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 533" font-family="Arial, sans-serif" text-anchor="middle" fill="#1e293b">
 <title>Rucio, NATS and the Go worker</title><desc>Jobs travel right and results travel left. The worker watches cancellations and shares leases through JetStream. Storage sites exchange file bytes directly.</desc>
-<defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#2454d8" d="M0 0L6 3L0 6Z"/></marker>
-<marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#047660" d="M0 0L6 3L0 6Z"/></marker>
-<marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#536582" d="M0 0L6 3L0 6Z"/></marker>
-<marker id="aa34c10" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#a34c10" d="M0 0L6 3L0 6Z"/></marker>
+<defs><marker id="a2454d8" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#6d28d9" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a047660" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#0f766e" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="a536582" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#475569" d="M0 0L6 3L0 6Z"/></marker>
+<marker id="aa34c10" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path fill="#b45309" d="M0 0L6 3L0 6Z"/></marker>
 </defs>
-<rect x="11" y="10" width="268" height="385" rx="14" fill="#f1f5fd" stroke="none"/>
-<text x="145" y="39" font-size="15" fill="#2454d8" font-weight="700" font-family="monospace">RUCIO CONVEYOR</text>
-<text x="145" y="60" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Python · companion fork</text>
-<rect x="396" y="10" width="268" height="385" rx="14" fill="#f1f5fd" stroke="none"/>
-<text x="530" y="39" font-size="15" fill="#2454d8" font-weight="700" font-family="monospace">NATS</text>
-<text x="530" y="60" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">JetStream + core NATS</text>
-<rect x="781" y="10" width="268" height="385" rx="14" fill="#f1f5fd" stroke="none"/>
-<text x="915" y="39" font-size="15" fill="#2454d8" font-weight="700" font-family="monospace">RTA REPLICAS</text>
-<text x="915" y="60" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Go · competing consumers</text>
-<rect x="23.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#536582"/>
-<text x="145" y="108" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">RTATransfertool</text>
-<text x="145" y="129" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Conveyor submitter</text>
-<rect x="408.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="530" y="108" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">RTA_JOBS</text>
-<text x="530" y="129" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">high / normal / low</text>
-<rect x="793.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="915" y="108" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Supervisor</text>
-<text x="915" y="129" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Lane selection + fetch</text>
-<rect x="23.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#536582"/>
-<text x="145" y="189" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">cancel / bulk_query</text>
-<text x="145" y="210" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Write cancel · read state</text>
-<rect x="408.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="530" y="189" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">JetStream KV</text>
-<text x="530" y="210" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">rta_cancel · rta_state · rta_limits</text>
-<rect x="793.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="915" y="189" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Admission + leases</text>
-<text x="915" y="210" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Permits · owner · heartbeat</text>
-<rect x="23.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#536582"/>
-<text x="145" y="270" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Token responder</text>
-<text x="145" y="291" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Receiver thread</text>
-<rect x="408.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="530" y="270" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Request / reply</text>
-<text x="530" y="291" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">rta.v1.token.&lt;vo&gt;</text>
-<rect x="793.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="915" y="270" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Token client</text>
-<text x="915" y="291" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Pickup + final checks</text>
-<rect x="23.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#536582"/>
-<text x="145" y="351" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">receiver_rta</text>
-<text x="145" y="372" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Apply result in Rucio DB</text>
-<rect x="408.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="530" y="351" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">RTA_RESULTS</text>
-<text x="530" y="372" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">rucio-&lt;vo&gt; consumer</text>
-<rect x="793.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="915" y="351" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Supervisor</text>
-<text x="915" y="372" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Publish result · ACK job</text>
-<path d="M268 112H407" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
-<text x="337.5" y="102" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">publish</text>
-<path d="M653 112H792" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
-<text x="722.5" y="102" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">pull delivery</text>
-<path d="M268 193H407" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
-<text x="337.5" y="183" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">put / get</text>
-<path d="M653 193H792" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
-<text x="722.5" y="183" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">watch / CAS</text>
-<path d="M407 274H268" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="5 4"/>
-<text x="337.5" y="264" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">refresh</text>
-<path d="M792 274H653" stroke="#536582" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="5 4"/>
-<text x="722.5" y="264" font-size="14" fill="#536582" font-weight="700" font-family="Arial, sans-serif">refresh</text>
-<path d="M407 355H268" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
-<text x="337.5" y="345" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">pull delivery</text>
-<path d="M792 355H653" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
-<text x="722.5" y="345" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">publish</text>
-<rect x="11" y="413" width="1038" height="108" rx="14" fill="#eaf8f5" stroke="none"/>
-<rect x="23.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#047660"/>
-<text x="145" y="463" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Source RSE</text>
-<text x="145" y="484" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Read endpoint</text>
-<rect x="408.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#047660"/>
-<text x="530" y="463" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">Destination RSE</text>
-<text x="530" y="484" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Write endpoint</text>
-<rect x="793.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#2454d8"/>
-<text x="915" y="463" font-size="17" fill="#122443" font-weight="700" font-family="Arial, sans-serif">TPC executor</text>
-<text x="915" y="484" font-size="14" fill="#536582" font-weight="400" font-family="Arial, sans-serif">Shared HTTP pool</text>
-<path d="M268 467H407" stroke="#047660" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="none" stroke-dasharray="none"/>
-<text x="337.5" y="457" font-size="14" fill="#047660" font-weight="700" font-family="Arial, sans-serif">file bytes</text>
-<path d="M792 467H653" stroke="#2454d8" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
-<text x="722.5" y="457" font-size="14" fill="#2454d8" font-weight="700" font-family="Arial, sans-serif">COPY (pull)</text>
-<text x="337" y="492" font-size="13" fill="#047660" font-weight="700" font-family="monospace">HTTPS</text>
+<rect x="11" y="10" width="268" height="385" rx="14" fill="#f5f3ff" stroke="none"/>
+<text x="145" y="39" font-size="15" fill="#6d28d9" font-weight="700" font-family="monospace">RUCIO CONVEYOR</text>
+<text x="145" y="60" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Python · companion fork</text>
+<rect x="396" y="10" width="268" height="385" rx="14" fill="#f5f3ff" stroke="none"/>
+<text x="530" y="39" font-size="15" fill="#6d28d9" font-weight="700" font-family="monospace">NATS</text>
+<text x="530" y="60" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">JetStream + core NATS</text>
+<rect x="781" y="10" width="268" height="385" rx="14" fill="#f5f3ff" stroke="none"/>
+<text x="915" y="39" font-size="15" fill="#6d28d9" font-weight="700" font-family="monospace">RTA REPLICAS</text>
+<text x="915" y="60" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Go · competing consumers</text>
+<rect x="23.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#475569"/>
+<text x="145" y="108" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">RTATransfertool</text>
+<text x="145" y="129" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Conveyor submitter</text>
+<rect x="408.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="530" y="108" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">RTA_JOBS</text>
+<text x="530" y="129" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">high / normal / low</text>
+<rect x="793.0" y="81" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="915" y="108" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Supervisor</text>
+<text x="915" y="129" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Lane selection + fetch</text>
+<rect x="23.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#475569"/>
+<text x="145" y="189" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">cancel / bulk_query</text>
+<text x="145" y="210" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Write cancel · read state</text>
+<rect x="408.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="530" y="189" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">JetStream KV</text>
+<text x="530" y="210" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">rta_cancel · rta_state · rta_limits</text>
+<rect x="793.0" y="162" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="915" y="189" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Admission + leases</text>
+<text x="915" y="210" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Permits · owner · heartbeat</text>
+<rect x="23.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#475569"/>
+<text x="145" y="270" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Token responder</text>
+<text x="145" y="291" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Receiver thread</text>
+<rect x="408.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="530" y="270" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Request / reply</text>
+<text x="530" y="291" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">rta.v1.token.&lt;vo&gt;</text>
+<rect x="793.0" y="243" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="915" y="270" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Token client</text>
+<text x="915" y="291" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Pickup + final checks</text>
+<rect x="23.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#475569"/>
+<text x="145" y="351" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">receiver_rta</text>
+<text x="145" y="372" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Apply result in Rucio DB</text>
+<rect x="408.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="530" y="351" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">RTA_RESULTS</text>
+<text x="530" y="372" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">rucio-&lt;vo&gt; consumer</text>
+<rect x="793.0" y="324" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="915" y="351" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Supervisor</text>
+<text x="915" y="372" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Publish result · ACK job</text>
+<path d="M268 112H407" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="337.5" y="102" font-size="14" fill="#6d28d9" font-weight="700" font-family="Arial, sans-serif">publish</text>
+<path d="M653 112H792" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="722.5" y="102" font-size="14" fill="#6d28d9" font-weight="700" font-family="Arial, sans-serif">pull delivery</text>
+<path d="M268 193H407" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
+<text x="337.5" y="183" font-size="14" fill="#475569" font-weight="700" font-family="Arial, sans-serif">put / get</text>
+<path d="M653 193H792" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="none"/>
+<text x="722.5" y="183" font-size="14" fill="#475569" font-weight="700" font-family="Arial, sans-serif">watch / CAS</text>
+<path d="M407 274H268" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="5 4"/>
+<text x="337.5" y="264" font-size="14" fill="#475569" font-weight="700" font-family="Arial, sans-serif">refresh</text>
+<path d="M792 274H653" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a536582)" marker-start="url(#a536582)" stroke-dasharray="5 4"/>
+<text x="722.5" y="264" font-size="14" fill="#475569" font-weight="700" font-family="Arial, sans-serif">refresh</text>
+<path d="M407 355H268" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="337.5" y="345" font-size="14" fill="#6d28d9" font-weight="700" font-family="Arial, sans-serif">pull delivery</text>
+<path d="M792 355H653" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="722.5" y="345" font-size="14" fill="#6d28d9" font-weight="700" font-family="Arial, sans-serif">publish</text>
+<rect x="11" y="413" width="1038" height="108" rx="14" fill="#e6f7f5" stroke="none"/>
+<rect x="23.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#0f766e"/>
+<text x="145" y="463" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Source RSE</text>
+<text x="145" y="484" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Read endpoint</text>
+<rect x="408.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#0f766e"/>
+<text x="530" y="463" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">Destination RSE</text>
+<text x="530" y="484" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Write endpoint</text>
+<rect x="793.0" y="436" width="244" height="62" rx="9" fill="white" stroke="#6d28d9"/>
+<text x="915" y="463" font-size="17" fill="#1e293b" font-weight="700" font-family="Arial, sans-serif">TPC executor</text>
+<text x="915" y="484" font-size="14" fill="#475569" font-weight="400" font-family="Arial, sans-serif">Shared HTTP pool</text>
+<path d="M268 467H407" stroke="#0f766e" stroke-width="2" fill="none" marker-end="url(#a047660)" marker-start="none" stroke-dasharray="none"/>
+<text x="337.5" y="457" font-size="14" fill="#0f766e" font-weight="700" font-family="Arial, sans-serif">file bytes</text>
+<path d="M792 467H653" stroke="#6d28d9" stroke-width="2" fill="none" marker-end="url(#a2454d8)" marker-start="none" stroke-dasharray="none"/>
+<text x="722.5" y="457" font-size="14" fill="#6d28d9" font-weight="700" font-family="Arial, sans-serif">COPY (pull)</text>
+<text x="337" y="492" font-size="13" fill="#0f766e" font-weight="700" font-family="monospace">HTTPS</text>
 </svg>

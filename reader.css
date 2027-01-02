@@ -1,35 +1,48 @@
+/* Colours and type follow Rucio: its slate site header, the purple and slate
+   scales of the WebUI, and the Inter and Rubik fonts of its documentation. */
+@font-face { font-family:"Inter"; src:url(fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap }
+@font-face { font-family:"Rubik"; src:url(fonts/rubik-latin-wght-normal.woff2) format("woff2"); font-weight:300 900; font-display:swap }
 :root {
-  --md-text-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --md-text-font: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
   --md-code-font: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --heading-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --slate: #2e3842;
+  --teal: #5eead4;
+}
+body {
+  --md-primary-fg-color: var(--slate);
+  --md-primary-fg-color--light: #475569;
+  --md-primary-fg-color--dark: #1e293b;
+  --md-primary-bg-color: #fff;
+  --md-primary-bg-color--light: #cbd5e1;
 }
 body[data-md-color-scheme="default"] {
-  --md-default-fg-color: #273b55;
-  --md-default-fg-color--light: #50627a;
-  --md-typeset-a-color: #174dc9;
-  --md-accent-fg-color: #0c48c4;
-  --ink: #102443;
-  --line: #dce5f2;
-  --surface: #f7faff;
-  --track: #dee7f5;
-  --ocean: #2857d8;
-  --spruce: #04765e;
+  --md-default-fg-color: #334155;
+  --md-default-fg-color--light: #475569;
+  --md-typeset-a-color: #6d28d9;
+  --md-accent-fg-color: #5b21b6;
+  --ink: #0f172a;
+  --line: #e2e8f0;
+  --surface: #f8f7ff;
+  --track: #e2e8f0;
+  --ocean: #7c3aed;
+  --spruce: #0f766e;
 }
 body[data-md-color-scheme="slate"] {
-  --md-default-bg-color: #101b2c;
-  --md-default-fg-color: #d5dfed;
-  --md-default-fg-color--light: #b6c6d9;
-  --md-primary-fg-color: #101b2c;
-  --md-typeset-a-color: #96bbff;
-  --md-accent-fg-color: #aacaff;
-  --ink: #f1f6ff;
-  --line: #354765;
-  --surface: #18263c;
-  --track: #354765;
-  --ocean: #89adff;
-  --spruce: #53daba;
+  --md-default-bg-color: #0f172a;
+  --md-default-fg-color: #e2e8f0;
+  --md-default-fg-color--light: #cbd5e1;
+  --md-typeset-a-color: #c4b5fd;
+  --md-accent-fg-color: #ddd6fe;
+  --ink: #f8fafc;
+  --line: #334155;
+  --surface: #1e293b;
+  --track: #334155;
+  --ocean: #a78bfa;
+  --spruce: #2dd4bf;
 }
 .md-grid { max-width: 70rem }
-.md-header { border-bottom: 1px solid var(--line); box-shadow:none }
+.md-header { box-shadow:none }
 .md-header__title { font-size:1.15rem; margin-left:.25rem; letter-spacing:-.03em }
 .md-header__button.md-logo img { width:1.6rem; height:1.6rem }
 .md-header__topic:first-child { font-weight:800 }
@@ -38,15 +51,25 @@ body[data-md-color-scheme="slate"] {
 .md-content, .md-content__inner { min-width:0 }
 .md-content__inner { padding-bottom:1.5rem }
 .md-typeset { font-size:.84rem; line-height:1.7; overflow-wrap:anywhere }
-.md-typeset :is(h1,h2,h3) { color:var(--ink); letter-spacing:-.025em; font-weight:700; line-height:1.23 }
-.md-typeset h1 { font-size:clamp(1.62rem, 3vw, 2.1rem); margin-bottom:.75rem; letter-spacing:-.04em }
+.md-typeset :is(h1,h2,h3) { font-family:var(--heading-font); color:var(--ink); letter-spacing:-.015em; font-weight:600; line-height:1.23 }
+.md-typeset h1 { font-size:clamp(1.62rem, 3vw, 2.1rem); margin-bottom:.75rem; letter-spacing:-.025em; font-weight:700 }
+.md-typeset :is(p,li,td) a:not(.md-button,.expand) { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:.18em }
+.md-typeset :is(p,li,td) a:not(.md-button):hover { text-decoration:none }
 .md-typeset h2 { font-size:1.27rem; margin:1.7em 0 .65em }
 .md-typeset h3 { font-size:1rem }
 .md-typeset p, .md-typeset > :is(ul,ol) { max-width:70ch }
 .md-typeset h1 + p { font-size:.94rem; line-height:1.6 }
 .md-typeset .md-button { border-radius:7px; padding:.52em 1em; margin:.25rem .25rem .25rem 0; font-size:.76rem; border:1px solid var(--line); color:var(--md-typeset-a-color) }
-.md-typeset .md-button--primary, .md-typeset .md-button:is(:focus,:hover) { background:#2355d4; color:white; border-color:#2355d4 }
+.md-typeset .md-button--primary { background:#7c3aed; color:white; border-color:#7c3aed }
+.md-typeset .md-button:is(:focus,:hover) { background:#6d28d9; color:white; border-color:#6d28d9 }
+.md-typeset .hero { position:relative; background:var(--slate); color:#e2e8f0; border-radius:.65rem; padding:2rem 12rem 1.7rem 2rem; margin:.4rem 0 2rem }
+.md-typeset .hero::after { content:""; position:absolute; right:2rem; top:50%; width:8rem; height:8rem; transform:translateY(-50%); background:url(mark.svg) center/contain no-repeat }
+.md-typeset .hero :is(h1,strong) { color:#fff }
+.md-typeset .hero h1 { margin-top:0 }
+.md-typeset .hero > p:last-child { margin-bottom:0 }
+.md-typeset .hero .md-button:not(.md-button--primary,:hover,:focus) { color:#fff; border-color:#64748b }
 .md-typeset :is(details,.admonition) { font-size:.78rem; box-shadow:none; border-radius:.4rem }
+.md-typeset .admonition-title { max-width:none }
 .md-typeset details { border:1px solid var(--line) }
 .md-typeset details.info summary { background:var(--surface) }
 .md-typeset pre > code { white-space:pre-wrap; overflow-wrap:anywhere; padding-right:2.1rem }
@@ -62,7 +85,7 @@ body[data-md-color-scheme="slate"] {
 .md-nav { font-size:.73rem }
 .md-nav__link { line-height:1.4 }
 .md-nav__link--active { font-weight:700 }
-:focus-visible { outline:2px solid #ed9226; outline-offset:3px }
+:focus-visible { outline:2px solid #8b5cf6; outline-offset:3px }
 @media(min-width:76.25em) {
   .md-sidebar--primary { border-right:1px solid var(--line) }
   .md-nav--primary > .md-nav__title { display:none }
@@ -76,7 +99,7 @@ body[data-md-color-scheme="slate"] {
   width:100%; margin:1.15rem 0; border:1px solid var(--line); border-radius:.65rem;
   display:block; background:var(--surface); text-align:left; overflow-wrap:anywhere;
 }
-.md-typeset figure.drawing > a { display:block; padding:.45rem; cursor:zoom-in; border-radius:.6rem .6rem 0 0; background:#fbfcff }
+.md-typeset figure.drawing > a { display:block; padding:.45rem; cursor:zoom-in; border-radius:.6rem .6rem 0 0; background:#fcfbff }
 .md-typeset figure.drawing img { display:block; width:100%; height:auto; max-width:100% }
 .md-typeset figure figcaption { margin:0; max-width:none; font-style:normal; text-align:left; font-size:.75rem; padding:.65rem .85rem }
 .drawing figcaption a { font-weight:600; white-space:nowrap; margin-left:.2rem }
@@ -103,17 +126,19 @@ body[data-md-color-scheme="slate"] {
 .md-typeset .plot summary { padding:.4rem 1.7rem .4rem .6rem; font-size:.72rem; background:none }
 .md-typeset .plot summary::before { display:none }
 .md-typeset .plot > a { font-size:.73rem; font-weight:600 }
-.readout { position:fixed; z-index:12; pointer-events:none; max-width:min(19rem,90vw); padding:.5rem .7rem; font-size:.72rem; border-radius:6px; background:#142843; color:white; border:1px solid #8199b6 }
+.readout { position:fixed; z-index:12; pointer-events:none; max-width:min(19rem,90vw); padding:.5rem .7rem; font-size:.72rem; border-radius:6px; background:#2e3842; color:white; border:1px solid #94a3b8 }
 .viewer { width:96vw; max-width:90rem; height:92vh; height:92dvh; padding:0; border:0; border-radius:12px; background:white }
 .viewer[open] { display:flex; flex-direction:column }
-.viewer::backdrop { background:#0b1737bd }
-.viewer .tools { display:flex; gap:.3rem; padding:.5rem; flex-wrap:wrap; border-bottom:1px solid #dce5f2 }
-.viewer button { padding:.35rem .65rem; border:1px solid #b1c3de; color:#173863; font-size:.8rem; border-radius:6px; cursor:pointer }
+.viewer::backdrop { background:#0f172abd }
+.viewer .tools { display:flex; gap:.3rem; padding:.5rem; flex-wrap:wrap; border-bottom:1px solid #e2e8f0 }
+.viewer button { padding:.35rem .65rem; border:1px solid #cbd5e1; color:#334155; font-size:.8rem; border-radius:6px; cursor:pointer }
 .viewer button:last-child { margin-left:auto }
 .viewer .canvas { overflow:auto; flex:1; display:flex }
 .viewer img { margin:auto; flex:none; max-width:none; width:100% }
 body:has(.viewer[open]) { overflow:hidden }
 @media(max-width:44em) {
+  .md-typeset .hero { padding:1.3rem 1.2rem }
+  .md-typeset .hero::after { display:none }
   .md-typeset { font-size:.83rem }
   .md-typeset figure.drawing > a { display:none }
   .md-typeset figure.drawing ol { display:block; padding:.65rem .9rem 0; margin:0; list-style:none; counter-reset:stage }
