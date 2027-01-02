@@ -61,6 +61,6 @@ COPY --from=accounts /etc/group /etc/group
 COPY --from=accounts /etc/shadow /etc/shadow
 COPY --from=accounts --chown=65532:65532 --chmod=2755 /home/rta /home/rta
 COPY --from=build /out/rta /usr/local/bin/rta
-COPY LICENSE NOTICE /usr/local/share/rta/
+COPY LICENSE /usr/local/share/rta/
 USER rta
 ENTRYPOINT ["rta"]

@@ -152,8 +152,7 @@ image-verify: build image
 		test -s /etc/ssl/certs/ca-certificates.crt && \
 		test -s /etc/ssl/cert.pem && \
 		test -s /usr/share/ca-certificates/mozilla/ISRG_Root_X1.crt && \
-		test -s /usr/local/share/rta/LICENSE && \
-		test -s /usr/local/share/rta/NOTICE'
+		test -s /usr/local/share/rta/LICENSE'
 
 # image-cross exports the binary stage for one platform. PLATFORM is
 # linux/amd64 or linux/arm64. The Go compile runs on the builder.
